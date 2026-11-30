@@ -480,7 +480,7 @@ describe('CalendarView · views and preferences', () => {
   it('switches the view from the menu and remembers it', async () => {
     renderCalendar()
     await userEvent.click(screen.getByRole('button', { name: 'Visualização: Mês' }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: /Semana/ }))
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: /Semana/ }))
     expect(push).toHaveBeenCalledWith('/calendario?modo=semana&data=2026-12-15', {
       scroll: false,
     })

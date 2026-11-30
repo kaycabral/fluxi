@@ -37,9 +37,18 @@ import {
   InputGroupAddon,
   InputGroupInput,
   List,
+  ListItemMedia,
   Typography,
 } from '@cbrl/design'
-import { ListChecks, Plus, Search, X } from 'lucide-react'
+import {
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  ListChecks,
+  Plus,
+  Search,
+  X,
+} from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useDeferredValue, useMemo, useState } from 'react'
 import { BankMark } from './bank-mark'
@@ -50,6 +59,12 @@ import { SelectionBar, useEntrySelection } from './selection-bar'
 import { transactionsHref } from './transactions-link'
 
 const PAGE_SIZE = 50
+
+const KIND_ICONS = {
+  income: ArrowDownLeft,
+  expense: ArrowUpRight,
+  transfer: ArrowLeftRight,
+} as const
 
 type Props = {
   /** The whole ledger (the list filters it on the client). */
@@ -149,7 +164,8 @@ export function SearchView({ data, today }: Props) {
             aria-label="Buscar transações"
           />
         </InputGroup>
-        <div className="flex items-center gap-2 self-end sm:self-auto">
+        {/* Phones: empty (filters live on the app bar, portaled from here). */}
+        <div className="flex items-center gap-2 self-end max-md:hidden sm:self-auto">
           {selecting && (
             <Button variant="secondary" size="sm" onClick={stopSelecting}>
               <ListChecks /> Concluir
@@ -169,7 +185,8 @@ export function SearchView({ data, today }: Props) {
         </div>
       </div>
       {chips.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
+        // Phones change or clear filters only from the app bar menu (Claude app).
+        <div className="flex flex-wrap items-center gap-2 max-md:hidden">
           {chips.map((chip) => (
             <FilterChip key={chip.key} chip={chip} onClear={() => clearChip(chip.key)} />
           ))}
@@ -205,6 +222,7 @@ export function SearchView({ data, today }: Props) {
               ? `${label(entry.accountId)} → ${label(entry.toAccountId)}`
               : label(entry.accountId)
           const isSelected = selected.has(entry.id)
+          const KindIcon = KIND_ICONS[entry.kind]
           return {
             leading: selecting ? (
               <Checkbox
@@ -213,13 +231,19 @@ export function SearchView({ data, today }: Props) {
                 onCheckedChange={() => toggleSelected(entry.id)}
               />
             ) : (
-              <span
-                aria-hidden
-                className={cn(
-                  'size-2.5 shrink-0 rounded-xs',
-                  budgetGroupDot(entry.budgetGroup, data.budgetGroups),
-                )}
-              />
+              <>
+                {/* Phones: the Claude app's icon tile; larger screens keep the group dot. */}
+                <ListItemMedia aria-hidden className="md:hidden">
+                  <KindIcon />
+                </ListItemMedia>
+                <span
+                  aria-hidden
+                  className={cn(
+                    'size-2.5 shrink-0 rounded-xs max-md:hidden',
+                    budgetGroupDot(entry.budgetGroup, data.budgetGroups),
+                  )}
+                />
+              </>
             ),
             title: entry.description,
             badge: (
@@ -234,10 +258,12 @@ export function SearchView({ data, today }: Props) {
             ),
             description: (
               <>
-                {/* The meta column (the date) only shows from `sm` up. */}
-                <span className="sm:hidden">{date} · </span>
-                {entry.fromBank && <BankMark className="mr-1" />}
-                {[entry.merchantName, account, category].filter(Boolean).join(' · ')}
+                {/* Phones: one short line, date · account (Claude's project list). */}
+                <span className="md:hidden">{[date, account].join(' · ')}</span>
+                <span className="max-md:hidden">
+                  {entry.fromBank && <BankMark className="mr-1" />}
+                  {[entry.merchantName, account, category].filter(Boolean).join(' · ')}
+                </span>
               </>
             ),
             meta: date,
@@ -247,7 +273,9 @@ export function SearchView({ data, today }: Props) {
               ) : (
                 <Money cents={valueCents} tone />
               ),
-            trailingHint: paid ? paidLabel(landing.amountCents) : undefined,
+            trailingHint: paid ? (
+              <span className="max-md:hidden">{paidLabel(landing.amountCents)}</span>
+            ) : undefined,
             // While selecting, the row is not a button: the checkbox is the control.
             onClick: selecting ? undefined : () => openEdit(targetFor(data, landing)),
           }

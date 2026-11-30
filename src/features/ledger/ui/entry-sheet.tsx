@@ -27,7 +27,17 @@ import type { EntryFields } from '@/features/ledger/core/schemas'
 import type { EditScope } from '@/features/ledger/core/scoped-edit'
 import type { EntryKind } from '@/features/ledger/core/types'
 import type { LedgerRefs } from '@/features/ledger/core/view'
-import { Button, cn, DateField, DialogDescription, DialogTitle, Input, Label } from '@cbrl/design'
+import { newId } from '@/lib/uuid'
+import {
+  Button,
+  cn,
+  DateField,
+  DialogDescription,
+  DialogTitle,
+  Input,
+  Label,
+  useIsMobile,
+} from '@cbrl/design'
 import {
   Banknote,
   Copy,
@@ -41,6 +51,7 @@ import {
 } from 'lucide-react'
 import { useState, useTransition } from 'react'
 import { KindToggle, PartsEditor, RefundCheckbox, TagsField, TitleInput } from './entry-fields'
+import { EntrySheetBar } from './entry-sheet-bar'
 import { MoneyInput } from './money-input'
 import { RepeatField } from './repeat-field'
 import type { ScopeRequest } from './scope-dialog'
@@ -70,9 +81,10 @@ export function EntryForm({
   offerUndo,
   onDone,
 }: EntryFormProps) {
+  const isMobile = useIsMobile()
   const [target, setTarget] = useState(initialTarget)
   const [values, setValues] = useState(initial)
-  const [entryId, setEntryId] = useState(() => crypto.randomUUID())
+  const [entryId, setEntryId] = useState(() => newId())
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
   const [similar, setSimilar] = useState<SimilarOffer | null>(null)
@@ -173,7 +185,7 @@ export function EntryForm({
           defaultBudgetGroup: defaultBudgetGroupOf(refs.budgetGroups),
         }),
       )
-      setEntryId(crypto.randomUUID())
+      setEntryId(newId())
     })
   }
 
@@ -215,7 +227,7 @@ export function EntryForm({
 
   function duplicate() {
     setTarget(null)
-    setEntryId(crypto.randomUUID())
+    setEntryId(newId())
     set({ description: `${values.description} (cópia)` })
   }
 
@@ -232,10 +244,23 @@ export function EntryForm({
         void save(false)
       }}
     >
-      <DialogTitle className="sr-only">
-        {target === null ? 'Nova transação' : 'Editar transação'}
-      </DialogTitle>
-      <DialogDescription className="sr-only">Preencha os dados da transação.</DialogDescription>
+      {isMobile ? (
+        <EntrySheetBar
+          editing={target !== null}
+          locked={locked}
+          pending={pending}
+          onClose={onDone}
+          onRemove={() => void remove()}
+          onDuplicate={duplicate}
+        />
+      ) : (
+        <>
+          <DialogTitle className="sr-only">
+            {target === null ? 'Nova transação' : 'Editar transação'}
+          </DialogTitle>
+          <DialogDescription className="sr-only">Preencha os dados da transação.</DialogDescription>
+        </>
+      )}
       {similar !== null && (
         <SimilarDialog
           offer={similar}
@@ -248,16 +273,18 @@ export function EntryForm({
       )}
 
       <div className="flex items-start gap-2 px-3 pt-3 md:gap-4 md:px-6 md:pt-4">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="mt-1 shrink-0 rounded-full"
-          aria-label="Fechar"
-          onClick={onDone}
-        >
-          <X />
-        </Button>
+        {!isMobile && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="mt-1 shrink-0 rounded-full"
+            aria-label="Fechar"
+            onClick={onDone}
+          >
+            <X />
+          </Button>
+        )}
         <div className="grid min-w-0 flex-1 gap-3 md:max-w-2xl">
           <TitleInput
             id="entry-description"
@@ -314,51 +341,54 @@ export function EntryForm({
             </p>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {target !== null && (
-            <>
-              {!locked && (
+        {/* Phones: these live on the sheet bar. */}
+        {!isMobile && (
+          <div className="flex shrink-0 items-center gap-1">
+            {target !== null && (
+              <>
+                {!locked && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="rounded-full"
+                    aria-label="Excluir"
+                    onClick={() => void remove()}
+                    disabled={pending}
+                  >
+                    <Trash2 />
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
                   className="rounded-full"
-                  aria-label="Excluir"
-                  onClick={() => void remove()}
+                  aria-label="Duplicar"
+                  onClick={duplicate}
                   disabled={pending}
                 >
-                  <Trash2 />
+                  <Copy />
                 </Button>
-              )}
+              </>
+            )}
+            {target === null && (
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
-                className="rounded-full"
-                aria-label="Duplicar"
-                onClick={duplicate}
+                className="hidden rounded-full sm:inline-flex"
+                onClick={() => void save(true)}
                 disabled={pending}
               >
-                <Copy />
+                Salvar e criar outro
               </Button>
-            </>
-          )}
-          {target === null && (
-            <Button
-              type="button"
-              variant="ghost"
-              className="hidden rounded-full sm:inline-flex"
-              onClick={() => void save(true)}
-              disabled={pending}
-            >
-              Salvar e criar outro
+            )}
+            <Button type="submit" className="rounded-full px-6" disabled={pending}>
+              {pending && <Loader2 className="animate-spin" />}
+              Salvar
             </Button>
-          )}
-          <Button type="submit" className="rounded-full px-6" disabled={pending}>
-            {pending && <Loader2 className="animate-spin" />}
-            Salvar
-          </Button>
-        </div>
+          </div>
+        )}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4 md:px-6">

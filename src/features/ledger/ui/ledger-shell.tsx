@@ -12,7 +12,7 @@ import { isoDate } from '@/features/ledger/core/format'
 import type { Month } from '@/features/ledger/core/month'
 import type { EditScope } from '@/features/ledger/core/scoped-edit'
 import type { LedgerRefs } from '@/features/ledger/core/view'
-import { Dialog, DialogContent } from '@cbrl/design'
+import { Dialog, DialogContent, SHEET_DIALOG_CLASS, useIsMobile } from '@cbrl/design'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { EntryForm } from './entry-sheet'
 import { ScopeDialog, type ScopeRequest } from './scope-dialog'
@@ -76,6 +76,7 @@ function isTyping(target: EventTarget | null): boolean {
  * Calendar's event page), the scope dialog, the N shortcut and "Desfazer" (Z), and exposes them to the views through {@link useLedgerUi}.
  */
 export function LedgerShell({ refs, children }: { refs: LedgerRefs; children: React.ReactNode }) {
+  const isMobile = useIsMobile()
   // How many rows the next cold load's skeletons draw (counts only).
   useEffect(() => {
     const active = refs.budgetGroups.filter((g) => !g.archived)
@@ -174,7 +175,12 @@ export function LedgerShell({ refs, children }: { refs: LedgerRefs; children: Re
               event.preventDefault()
             }
           }}
-          className="flex h-dvh max-h-dvh w-screen max-w-none flex-col gap-0 rounded-none border-0 p-0 sm:max-w-none"
+          // Phones: the Claude app's sheet; larger screens: the full-page editor.
+          className={
+            isMobile
+              ? SHEET_DIALOG_CLASS
+              : 'flex h-dvh max-h-dvh w-screen max-w-none flex-col gap-0 rounded-none border-0 p-0 sm:max-w-none'
+          }
         >
           {session !== null && (
             <EntryForm

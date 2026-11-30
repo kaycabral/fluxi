@@ -431,3 +431,44 @@ describe('editing', () => {
     })
   })
 })
+
+describe('entry editor on phones', () => {
+  const width = window.innerWidth
+  beforeEach(() => {
+    window.innerWidth = 390
+  })
+  afterEach(() => {
+    window.innerWidth = width
+  })
+
+  it('is a sheet with ✕, the title and the ✓ that saves', async () => {
+    renderShell()
+    await userEvent.click(screen.getByRole('button', { name: 'novo' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Nova transação' })
+    await userEvent.type(within(sheet).getByLabelText('Descrição'), 'Mercado')
+    await userEvent.type(within(sheet).getByLabelText('Valor'), '10')
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(actions.createEntryAction).toHaveBeenCalled())
+  })
+
+  it('duplicates and deletes from the bar when editing', async () => {
+    renderShell()
+    await userEvent.click(screen.getByRole('button', { name: 'editar avulso' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Editar transação' })
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Duplicar' }))
+    expect(within(sheet).getByDisplayValue(/\(cópia\)$/)).toBeInTheDocument()
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Fechar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await userEvent.click(screen.getByRole('button', { name: 'editar avulso' }))
+    const again = await screen.findByRole('dialog', { name: 'Editar transação' })
+    await userEvent.click(within(again).getByRole('button', { name: 'Excluir' }))
+    await waitFor(() => expect(actions.deleteEntryAction).toHaveBeenCalled())
+  })
+
+  it('has no delete for an entry the bank owns', async () => {
+    renderShell()
+    await userEvent.click(screen.getByRole('button', { name: 'editar do banco' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Editar transação' })
+    expect(within(sheet).queryByRole('button', { name: 'Excluir' })).not.toBeInTheDocument()
+  })
+})

@@ -26,13 +26,7 @@ import {
   Avatar,
   AvatarFallback,
   AvatarImage,
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  CreateDialog,
   DropdownMenu,
   DropdownMenuAccountHeader,
   DropdownMenuContent,
@@ -41,9 +35,10 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Field,
+  FieldLabel,
   initials,
   Input,
-  Label,
   SidebarMenuButton,
   USER_MENU_WIDTH,
 } from '@cbrl/design'
@@ -207,8 +202,7 @@ export function SpaceDialog({
   const [name, setName] = useState('')
   const [icon, setIcon] = useState<SpaceIconKey>(DEFAULT_SPACE_ICON)
   const [pending, run] = useAction()
-  const submit = (event: React.FormEvent) => {
-    event.preventDefault()
+  const submit = () =>
     run(
       () => createSpaceAction({ name, icon }),
       'Espaço criado.',
@@ -218,40 +212,34 @@ export function SpaceDialog({
         onOpenChange(false)
       },
     )
-  }
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <form onSubmit={submit} className="grid gap-4">
-          <DialogHeader>
-            <DialogTitle>Novo espaço</DialogTitle>
-            <DialogDescription>
-              Um espaço é um controle separado, com contas, transações e orçamento próprios. Nada
-              dele se soma aos outros espaços.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-1.5">
-            <Label htmlFor="space-name">Nome</Label>
-            <Input
-              id="space-name"
-              value={name}
-              maxLength={40}
-              placeholder="Ex.: Casa, Loja, Freela"
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
-          </div>
-          <fieldset className="grid gap-1.5">
-            <legend className="mb-1.5 text-sm font-medium">Ícone</legend>
-            <SpaceIconPicker value={icon} onChange={setIcon} />
-          </fieldset>
-          <DialogFooter>
-            <Button type="submit" disabled={pending || name.trim() === ''}>
-              Criar espaço
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <CreateDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Novo espaço"
+      description="Um espaço é um controle separado, com contas, transações e orçamento próprios. Nada dele se soma aos outros espaços."
+      submitLabel="Criar espaço"
+      canSubmit={name.trim() !== ''}
+      pending={pending}
+      onSubmit={submit}
+    >
+      <Field>
+        <FieldLabel htmlFor="space-name">Nome</FieldLabel>
+        <Input
+          id="space-name"
+          value={name}
+          maxLength={40}
+          placeholder="Ex.: Casa, Loja, Freela"
+          onChange={(e) => setName(e.target.value)}
+          required
+        />
+      </Field>
+      <fieldset className="grid gap-1.5">
+        <legend className="text-muted-foreground mb-1.5 text-sm font-medium max-md:px-1 max-md:text-base">
+          Ícone
+        </legend>
+        <SpaceIconPicker value={icon} onChange={setIcon} />
+      </fieldset>
+    </CreateDialog>
   )
 }

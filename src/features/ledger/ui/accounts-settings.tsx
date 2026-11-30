@@ -9,6 +9,7 @@ import {
 } from '@/features/ledger/adapters/actions/accounts'
 import { formatMoney, parseSignedMoneyInput } from '@/features/ledger/core/format'
 import { ACCOUNT_TYPE_LABELS } from '@/features/ledger/core/labels'
+import { newId } from '@/lib/uuid'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,14 +19,20 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AppBarActions,
+  AppBarButton,
   Button,
+  CreateDialog,
+  Field,
+  FieldError,
+  FieldLabel,
   Input,
   SettingsEmpty,
   SettingsGroup,
   SettingsItem,
   cn,
 } from '@cbrl/design'
-import { Link2, Plus } from 'lucide-react'
+import { Archive, Link2, Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { focusOnMount, useAction } from './budget/shared'
 import { OptionSelect } from './selects'
@@ -58,16 +65,22 @@ export function AccountsSettings({
       onChanged,
     )
 
-  const [adding, setAdding] = useState(active.length === 0)
+  const [adding, setAdding] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
-  const newAccount = adding ? null : (
-    <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
+  // Larger screens: the button by the first title. Phones: "+" on the app bar.
+  const newAccount = (
+    <Button variant="outline" size="sm" className="max-md:hidden" onClick={() => setAdding(true)}>
       <Plus /> Nova conta
     </Button>
   )
 
   return (
     <div className="grid gap-6">
+      <AppBarActions>
+        <AppBarButton aria-label="Nova conta" onClick={() => setAdding(true)}>
+          <Plus />
+        </AppBarButton>
+      </AppBarActions>
       {active.length === 0 ? (
         <SettingsGroup title="Contas" action={newAccount}>
           <SettingsEmpty>
@@ -103,10 +116,11 @@ export function AccountsSettings({
         ))
       )}
 
+      {/* Mounted on open, so each "Nova conta" starts blank. */}
       {adding && (
-        <NewAccountForm
+        <NewAccountDialog
           banks={data.banks}
-          onCancel={() => setAdding(false)}
+          onClose={() => setAdding(false)}
           onCreated={() => {
             setAdding(false)
             onChanged?.()
@@ -253,7 +267,9 @@ function AccountRow({
         onClick={() => setEditing(true)}
         aria-label={`Renomear ${account.name}`}
       >
-        Renomear
+        {/* Phones: icons, so the row fits the width. */}
+        <Pencil className="md:hidden" />
+        <span className="max-md:hidden">Renomear</span>
       </Button>
       <Button
         size="sm"
@@ -262,7 +278,8 @@ function AccountRow({
         onClick={onArchive}
         aria-label={`Arquivar ${account.name}`}
       >
-        Arquivar
+        <Archive className="md:hidden" />
+        <span className="max-md:hidden">Arquivar</span>
       </Button>
     </SettingsItem>
   )
@@ -271,14 +288,14 @@ function AccountRow({
 const NEW_BANK = '__new__'
 const TYPE_OPTIONS = Object.entries(ACCOUNT_TYPE_LABELS)
 
-/** "Nova conta": the fields as settings rows, created with the small button by the title. */
-function NewAccountForm({
+/** "Nova conta" in the app's create dialog: an existing bank or a new one. */
+function NewAccountDialog({
   banks,
-  onCancel,
+  onClose,
   onCreated,
 }: {
   banks: AccountsData['banks']
-  onCancel: () => void
+  onClose: () => void
   onCreated: () => void
 }) {
   const [pending, run] = useAction()
@@ -300,8 +317,8 @@ function NewAccountForm({
     run(
       () =>
         addAccountAction({
-          id: crypto.randomUUID(),
-          bankId: isNewBank ? crypto.randomUUID() : bank,
+          id: newId(),
+          bankId: isNewBank ? newId() : bank,
           newBankName: isNewBank ? bankName : null,
           name,
           type,
@@ -313,91 +330,74 @@ function NewAccountForm({
   }
 
   return (
-    <form
-      aria-label="Nova conta"
-      onSubmit={(event) => {
-        event.preventDefault()
-        submit()
-      }}
+    <CreateDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title="Nova conta"
+      submitLabel="Criar conta"
+      canSubmit={name.trim() !== '' && (!isNewBank || bankName.trim() !== '')}
+      pending={pending}
+      onSubmit={submit}
     >
-      <SettingsGroup
-        title="Nova conta"
-        action={
-          <span className="flex gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={pending}>
-              Cancelar
-            </Button>
-            <Button type="submit" size="sm" disabled={pending}>
-              Criar conta
-            </Button>
-          </span>
-        }
-      >
-        {banks.length > 0 && (
-          <SettingsItem htmlFor="new-account-bank" label="Banco">
-            <OptionSelect
-              id="new-account-bank"
-              options={[...banks.map((b) => [b.id, b.name] as const), [NEW_BANK, 'Novo banco…']]}
-              value={bank}
-              onValueChange={setBank}
-            />
-          </SettingsItem>
-        )}
-        {isNewBank && (
-          <SettingsItem
-            htmlFor="new-account-bank-name"
-            label={banks.length > 0 ? 'Nome do banco' : 'Banco'}
-          >
-            <Input
-              id="new-account-bank-name"
-              ref={focusOnMount}
-              value={bankName}
-              onChange={(e) => setBankName(e.target.value)}
-              placeholder="Ex.: Nubank"
-              required
-            />
-          </SettingsItem>
-        )}
-        <SettingsItem htmlFor="new-account-name" label="Nome da conta">
+      {banks.length > 0 && (
+        <Field>
+          <FieldLabel htmlFor="new-account-bank">Banco</FieldLabel>
+          <OptionSelect
+            id="new-account-bank"
+            options={[...banks.map((b) => [b.id, b.name] as const), [NEW_BANK, 'Novo banco…']]}
+            value={bank}
+            onValueChange={setBank}
+          />
+        </Field>
+      )}
+      {isNewBank && (
+        <Field>
+          <FieldLabel htmlFor="new-account-bank-name">
+            {banks.length > 0 ? 'Nome do banco' : 'Banco'}
+          </FieldLabel>
           <Input
-            id="new-account-name"
-            ref={isNewBank ? undefined : focusOnMount}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Ex.: Conta corrente"
+            id="new-account-bank-name"
+            ref={focusOnMount}
+            value={bankName}
+            onChange={(e) => setBankName(e.target.value)}
+            placeholder="Ex.: Nubank"
             required
           />
-        </SettingsItem>
-        <SettingsItem htmlFor="new-account-type" label="Tipo">
-          <OptionSelect
-            id="new-account-type"
-            options={TYPE_OPTIONS}
-            value={type}
-            onValueChange={setType}
-          />
-        </SettingsItem>
-        <SettingsItem
-          htmlFor="new-account-opening"
-          label="Saldo inicial"
-          description={
-            error === null ? undefined : (
-              <span id="new-account-error" className="text-destructive">
-                {error}
-              </span>
-            )
-          }
-        >
-          <Input
-            id="new-account-opening"
-            inputMode="decimal"
-            value={opening}
-            onChange={(e) => setOpening(e.target.value)}
-            placeholder="0,00"
-            aria-invalid={error !== null}
-            aria-describedby={error === null ? undefined : 'new-account-error'}
-          />
-        </SettingsItem>
-      </SettingsGroup>
-    </form>
+        </Field>
+      )}
+      <Field>
+        <FieldLabel htmlFor="new-account-name">Nome da conta</FieldLabel>
+        <Input
+          id="new-account-name"
+          ref={isNewBank ? undefined : focusOnMount}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Ex.: Conta corrente"
+          required
+        />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="new-account-type">Tipo</FieldLabel>
+        <OptionSelect
+          id="new-account-type"
+          options={TYPE_OPTIONS}
+          value={type}
+          onValueChange={setType}
+        />
+      </Field>
+      <Field data-invalid={error !== null || undefined}>
+        <FieldLabel htmlFor="new-account-opening">Saldo inicial</FieldLabel>
+        <Input
+          id="new-account-opening"
+          inputMode="decimal"
+          value={opening}
+          onChange={(e) => setOpening(e.target.value)}
+          placeholder="0,00"
+          aria-invalid={error !== null}
+          aria-describedby={error === null ? undefined : 'new-account-error'}
+        />
+        {error !== null && <FieldError id="new-account-error">{error}</FieldError>}
+      </Field>
+    </CreateDialog>
   )
 }

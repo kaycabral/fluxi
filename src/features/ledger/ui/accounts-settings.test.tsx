@@ -32,18 +32,20 @@ const account = (
 afterEach(() => vi.resetAllMocks())
 
 describe('AccountsSettings', () => {
-  it('says when the space has no active account and opens the form for the first one', () => {
+  it('says when the space has no active account and creates the first from "Nova conta"', async () => {
     render(<AccountsSettings data={{ banks: [], accounts: [] }} />)
     expect(screen.getByText(/^Nenhuma conta ativa neste espaço\./)).toBeInTheDocument()
-    const form = screen.getByRole('form', { name: 'Nova conta' })
+    await userEvent.click(screen.getByRole('button', { name: 'Nova conta' }))
+    const dialog = screen.getByRole('dialog', { name: 'Nova conta' })
     // No bank yet: the bank is typed, not picked.
-    expect(within(form).getByLabelText('Banco')).toHaveRole('textbox')
+    expect(within(dialog).getByLabelText('Banco')).toHaveRole('textbox')
   })
 
   it('creates the first account in a new bank', async () => {
     addAccountAction.mockResolvedValue({ ok: true })
     const onChanged = vi.fn()
     render(<AccountsSettings data={{ banks: [], accounts: [] }} onChanged={onChanged} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Nova conta' }))
     await userEvent.type(screen.getByLabelText('Banco'), 'Nubank')
     await userEvent.type(screen.getByLabelText('Nome da conta'), 'Conta corrente')
     await userEvent.type(screen.getByLabelText('Saldo inicial'), '-12,50')
@@ -62,7 +64,7 @@ describe('AccountsSettings', () => {
   it('adds an account to an existing bank from "Nova conta", refusing a bad opening balance', async () => {
     addAccountAction.mockResolvedValue({ ok: true })
     render(<AccountsSettings data={{ banks: [BANK], accounts: [account({})] }} />)
-    expect(screen.queryByRole('form', { name: 'Nova conta' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Nova conta' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Nova conta' }))
     await userEvent.type(screen.getByLabelText('Nome da conta'), 'Poupança')
     await userEvent.type(screen.getByLabelText('Saldo inicial'), 'abc')
@@ -78,7 +80,7 @@ describe('AccountsSettings', () => {
     )
     await userEvent.click(screen.getByRole('button', { name: 'Nova conta' }))
     await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
-    expect(screen.queryByRole('form', { name: 'Nova conta' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Nova conta' })).not.toBeInTheDocument()
   })
 
   it('keeps the name on Escape or blank, and explains a connected account', async () => {

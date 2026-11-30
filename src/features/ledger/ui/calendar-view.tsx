@@ -22,17 +22,20 @@ import type { Landing } from '@/features/ledger/core/occurrence'
 import type { EditScope } from '@/features/ledger/core/scoped-edit'
 import { projectSpan, targetFor, type LedgerData } from '@/features/ledger/core/view'
 import {
+  AppBarActions,
+  AppBarButton,
   Button,
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
-  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
   FloatingAction,
 } from '@cbrl/design'
-import { ChevronDown, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { CalendarRange, ChevronDown, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useOptimistic, useState, useTransition } from 'react'
@@ -279,40 +282,65 @@ function ViewMenu({
   onView: (view: CalendarViewMode) => void
   onPrefs: (prefs: CalendarPrefs) => void
 }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="lg" aria-label={`Visualização: ${VIEW_LABELS[view]}`}>
-          {VIEW_LABELS[view]} <ChevronDown />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
+  const label = `Visualização: ${VIEW_LABELS[view]}`
+  const content = (
+    <DropdownMenuContent align="end" className="w-60">
+      <DropdownMenuRadioGroup
+        value={view}
+        onValueChange={(next) => {
+          const option = CALENDAR_VIEWS.find((v) => v === next)
+          if (option) onView(option)
+        }}
+      >
         {CALENDAR_VIEWS.map((option) => (
-          <DropdownMenuItem key={option} onSelect={() => onView(option)}>
+          <DropdownMenuRadioItem key={option} value={option}>
             {VIEW_LABELS[option]}
             <DropdownMenuShortcut>{VIEW_SHORTCUTS[option]}</DropdownMenuShortcut>
-          </DropdownMenuItem>
+          </DropdownMenuRadioItem>
         ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuCheckboxItem
-          checked={prefs.weekends}
-          onCheckedChange={(checked) => onPrefs({ ...prefs, weekends: checked === true })}
-        >
-          Mostrar fins de semana
-        </DropdownMenuCheckboxItem>
-        <DropdownMenuCheckboxItem
-          checked={prefs.paid}
-          onCheckedChange={(checked) => onPrefs({ ...prefs, paid: checked === true })}
-        >
-          Mostrar pagos e recebidos
-        </DropdownMenuCheckboxItem>
-        <DropdownMenuCheckboxItem
-          checked={prefs.skipped}
-          onCheckedChange={(checked) => onPrefs({ ...prefs, skipped: checked === true })}
-        >
-          Mostrar ignorados
-        </DropdownMenuCheckboxItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </DropdownMenuRadioGroup>
+      <DropdownMenuSeparator />
+      <DropdownMenuCheckboxItem
+        checked={prefs.weekends}
+        onCheckedChange={(checked) => onPrefs({ ...prefs, weekends: checked === true })}
+      >
+        Mostrar fins de semana
+      </DropdownMenuCheckboxItem>
+      <DropdownMenuCheckboxItem
+        checked={prefs.paid}
+        onCheckedChange={(checked) => onPrefs({ ...prefs, paid: checked === true })}
+      >
+        Mostrar pagos e recebidos
+      </DropdownMenuCheckboxItem>
+      <DropdownMenuCheckboxItem
+        checked={prefs.skipped}
+        onCheckedChange={(checked) => onPrefs({ ...prefs, skipped: checked === true })}
+      >
+        Mostrar ignorados
+      </DropdownMenuCheckboxItem>
+    </DropdownMenuContent>
+  )
+  return (
+    <>
+      {/* Phones: a round button on the right of the app bar. */}
+      <AppBarActions>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <AppBarButton aria-label={label}>
+              <CalendarRange />
+            </AppBarButton>
+          </DropdownMenuTrigger>
+          {content}
+        </DropdownMenu>
+      </AppBarActions>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" size="lg" aria-label={label} className="max-md:hidden">
+            {VIEW_LABELS[view]} <ChevronDown />
+          </Button>
+        </DropdownMenuTrigger>
+        {content}
+      </DropdownMenu>
+    </>
   )
 }

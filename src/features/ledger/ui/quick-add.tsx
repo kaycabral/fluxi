@@ -8,6 +8,7 @@ import {
 } from '@/features/ledger/core/entry-form'
 import { dayLongLabel } from '@/features/ledger/core/format'
 import type { EntryKind } from '@/features/ledger/core/types'
+import { newId } from '@/lib/uuid'
 import { Button } from '@cbrl/design'
 import { Banknote, Clock, Loader2, Repeat, Wallet, X } from 'lucide-react'
 import { useState, useTransition } from 'react'
@@ -39,7 +40,7 @@ export function QuickAddForm({ date, onDone }: { date: string; onDone: () => voi
     installments: '',
   })
   const [accountId, setAccountId] = useState(() => defaultAccountOf(refs))
-  const [entryId] = useState(() => crypto.randomUUID())
+  const [entryId] = useState(() => newId())
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
   const accounts = refs.accounts.filter((a) => !a.archived)

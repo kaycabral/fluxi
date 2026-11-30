@@ -23,6 +23,7 @@ import {
   SettingsItem,
   Skeleton,
   ThemeSetting,
+  openHashSection,
   useHashSection,
   type SettingsAccount,
 } from '@cbrl/design'
@@ -103,6 +104,9 @@ const isLocal = (key: SectionKey): key is LocalKey =>
 const SECTION_KEYS: readonly SectionKey[] = SECTIONS.map((s) => s.key)
 
 export const settingsHash = (section: SectionKey) => `#${SETTINGS_HASH}/${section}`
+
+/** Opens the settings on a section from code (works even if the hash is already there). */
+export const openSettings = (section: SectionKey) => openHashSection(SETTINGS_HASH, section)
 
 type Read<T> = { ok: true; data: T } | { ok: false; error: string }
 type Loaded =

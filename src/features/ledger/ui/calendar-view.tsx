@@ -257,7 +257,7 @@ export function CalendarView({
         <FloatingAction onClick={() => openNew()}>
           <Plus /> Nova transação
         </FloatingAction>
-        <div className="bg-card mx-1 mb-1 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border md:mx-3 md:mb-3">
+        <div className="bg-card flex min-h-0 flex-1 flex-col overflow-hidden border-t md:mx-3 md:mb-3 md:rounded-2xl md:border">
           {view === 'month' && <MonthGrid />}
           {(view === 'week' || view === 'day' || view === 'four_days') && (
             <DayColumns view={view} />

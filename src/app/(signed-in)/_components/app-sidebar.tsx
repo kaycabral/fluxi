@@ -18,7 +18,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { NAV_LABEL, NAV_SECTIONS } from './nav'
-import { settingsHash, SettingsModal } from './settings-modal'
+import { openSettings, settingsHash, SettingsModal } from './settings-modal'
 import { SIDEBAR_ATTRIBUTE, SIDEBAR_COOKIE } from './sidebar-state'
 
 const renderNavLink: AppShellNavLink = (item, { onNavigate, children }) => (
@@ -77,7 +77,7 @@ export function AppSidebar({
         avatarUrl: account.avatarUrl,
         label: 'Configurações',
         onOpen: () => {
-          window.location.hash = settingsHash('conta')
+          openSettings('conta')
         },
       }}
       footer={
@@ -126,7 +126,7 @@ function useSettingsShortcut() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === ',' && (event.ctrlKey || event.metaKey)) {
         event.preventDefault()
-        window.location.hash = settingsHash('conta')
+        openSettings('conta')
       }
     }
     window.addEventListener('keydown', onKeyDown)

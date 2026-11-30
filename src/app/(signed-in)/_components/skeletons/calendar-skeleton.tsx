@@ -247,7 +247,7 @@ export function CalendarSkeleton() {
             </Button>
           </div>
         </header>
-        <div className="bg-card mx-1 mb-1 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border md:mx-3 md:mb-3">
+        <div className="bg-card flex min-h-0 flex-1 flex-col overflow-hidden border-t md:mx-3 md:mb-3 md:rounded-2xl md:border">
           <MonthSkeleton />
           <ColumnsSkeleton view="week" count={7} />
           <ColumnsSkeleton view="four_days" count={4} />

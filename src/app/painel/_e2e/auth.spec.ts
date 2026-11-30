@@ -34,10 +34,15 @@ test.describe('signed in', () => {
     await expect(menu).toContainText(user.email)
     await expect(menu.getByRole('menuitem', { name: 'Sair' })).toBeVisible()
     await menu.getByRole('menuitem', { name: 'Configurações' }).click()
+    await expect(page).toHaveURL(/\/painel#configuracoes\/geral$/)
+    const settings = page.getByRole('dialog', { name: 'Geral' })
+    await expect(settings.getByRole('radiogroup', { name: 'Tema' })).toBeVisible()
+    await settings.getByRole('searchbox', { name: 'Buscar configurações' }).fill('conexao')
+    await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/painel#configuracoes\/conexoes$/)
-    const settings = page.getByRole('dialog', { name: 'Conexões' })
-    await expect(settings).toBeVisible()
-    await expect(settings).toContainText('Nenhuma conexão ainda.')
+    await expect(page.getByRole('dialog', { name: 'Conexões' })).toContainText(
+      'Nenhuma conexão ainda.',
+    )
     await page.keyboard.press('Escape')
     await expect(settings).toBeHidden()
     await expect(page).toHaveURL(/\/painel$/)

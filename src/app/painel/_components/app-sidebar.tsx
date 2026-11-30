@@ -84,7 +84,7 @@ export function AppSidebar({
               <SidebarMenuItem>
                 <SpaceAccountMenu account={account} spaces={spaces}>
                   <DropdownMenuItem asChild>
-                    <a href={settingsHash('conexoes')}>
+                    <a href={settingsHash('geral')}>
                       <Settings aria-hidden />
                       Configurações
                     </a>
@@ -118,7 +118,7 @@ export function AppSidebar({
           >
             {children}
           </div>
-          <SettingsModal />
+          <SettingsModal account={account} />
         </SidebarInset>
       </SidebarProvider>
     </TooltipProvider>

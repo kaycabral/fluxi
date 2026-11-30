@@ -30,6 +30,8 @@ vi.mock('@/features/ledger/adapters/actions/accounts', () => ({
   setAccountArchivedAction: (i: unknown) => setAccountArchivedAction(i),
   renameAccountAction: (i: unknown) => renameAccountAction(i),
 }))
+const signOut = vi.fn<(options?: { scope?: 'local' | 'global' }) => Promise<void>>()
+vi.mock('@/hooks/use-sign-out', () => ({ useSignOut: () => signOut }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const PERSONAL = { id: '00000000-0000-4000-8000-000000000001', name: 'Pessoal' } as const
@@ -51,9 +53,11 @@ const DATA: ConnectionsData = {
   accounts: [],
 }
 
+const ACCOUNT = { name: 'Ana Souza', email: 'ana@example.com', avatarUrl: null }
+
 function openAt(hash: string) {
   window.history.replaceState(null, '', `/painel${hash}`)
-  render(<SettingsModal />)
+  render(<SettingsModal account={ACCOUNT} />)
 }
 
 afterEach(() => {
@@ -94,6 +98,54 @@ describe('SettingsModal', () => {
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(window.location.hash).toBe('')
+  })
+
+  it('shows the theme choice under Geral without loading anything', async () => {
+    openAt(settingsHash('geral'))
+    const dialog = await screen.findByRole('dialog', { name: 'Geral' })
+    const theme = within(dialog).getByRole('radiogroup', { name: 'Tema' })
+    expect(
+      within(theme)
+        .getAllByRole('radio')
+        .map((r) => r.getAttribute('aria-label')),
+    ).toEqual(['Sistema', 'Claro', 'Escuro'])
+    expect(loadConnectionsAction).not.toHaveBeenCalled()
+  })
+
+  it('shows the account and signs out here or everywhere', async () => {
+    signOut.mockResolvedValue()
+    openAt(settingsHash('conta'))
+    const dialog = await screen.findByRole('dialog', { name: 'Conta' })
+    expect(dialog).toHaveTextContent('Ana Souza')
+    expect(dialog).toHaveTextContent('ana@example.com')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Sair' }))
+    expect(signOut).toHaveBeenLastCalledWith()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Sair de todos' }))
+    expect(signOut).toHaveBeenLastCalledWith({ scope: 'global' })
+  })
+
+  it('filters the sections by name or keyword, ignoring accents', async () => {
+    loadRulesAction.mockReturnValue(new Promise<RulesLoaded>(() => undefined))
+    openAt(settingsHash('geral'))
+    await screen.findByRole('dialog', { name: 'Geral' })
+    const nav = screen.getByRole('navigation', { name: 'Seções de configuração' })
+    const search = screen.getByRole('searchbox', { name: 'Buscar configurações' })
+
+    await userEvent.type(search, 'aparencia')
+    expect(
+      within(nav)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Geral'])
+
+    await userEvent.clear(search)
+    await userEvent.type(search, 'categoria{Enter}')
+    expect(window.location.hash).toBe('#configuracoes/regras')
+
+    await userEvent.clear(search)
+    await userEvent.type(search, 'xyz')
+    expect(within(nav).queryAllByRole('button')).toEqual([])
+    expect(within(nav).getByRole('status')).toHaveTextContent('Nada encontrado')
   })
 
   it('ignores an unknown section and a load that ends after closing', async () => {
@@ -189,7 +241,7 @@ describe('SettingsModal', () => {
     setAccountArchivedAction.mockResolvedValue({ ok: true })
     renameAccountAction.mockResolvedValue({ ok: true })
     openAt(settingsHash('contas'))
-    const dialog = await screen.findByRole('dialog', { name: 'Contas' })
+    const dialog = await screen.findByRole('dialog', { name: 'Contas bancárias' })
     const btg = await within(dialog).findByRole('region', { name: 'BTG' })
     expect(within(btg).getByText(/Conta corrente · saldo hoje/)).toBeInTheDocument()
     expect(within(btg).getByRole('button', { name: 'Arquivar Cartão' })).toBeDisabled()
@@ -220,7 +272,7 @@ describe('SettingsModal', () => {
   it('offers to retry when the accounts cannot be loaded', async () => {
     loadAccountsAction.mockRejectedValue(new Error('down'))
     openAt(settingsHash('contas'))
-    const dialog = await screen.findByRole('dialog', { name: 'Contas' })
+    const dialog = await screen.findByRole('dialog', { name: 'Contas bancárias' })
     expect(await within(dialog).findByText('Não foi possível carregar as contas.')).toBeVisible()
     expect(within(dialog).getByRole('button', { name: 'Tentar de novo' })).toBeVisible()
   })

@@ -113,16 +113,18 @@ describe('AppSidebar', () => {
     ])
     expect(within(menu).getByRole('menuitem', { name: 'Configurações' })).toHaveAttribute(
       'href',
-      '#configuracoes/conexoes',
+      '#configuracoes/geral',
     )
     expect(within(menu).getByRole('menuitem', { name: 'Telas antigas' })).toHaveAttribute(
       'href',
       '/painel/linha-do-tempo',
     )
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'Configurações' }))
-    expect(await screen.findByRole('dialog', { name: 'Conexões' })).toHaveTextContent(
-      'Nenhuma conexão ainda.',
-    )
+    expect(
+      within(await screen.findByRole('dialog', { name: 'Geral' })).getByRole('radiogroup', {
+        name: 'Tema',
+      }),
+    ).toBeVisible()
     window.history.replaceState(null, '', '/painel')
     await userEvent.keyboard('{Escape}')
     await userEvent.click(

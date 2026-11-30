@@ -1,5 +1,8 @@
 'use client'
 
+import { AccountSettings, type SettingsAccount } from '@/components/app-chrome/account-settings'
+import { SettingsDialog } from '@/components/app-chrome/settings-dialog'
+import { ThemeSetting } from '@/components/app-chrome/theme-setting'
 import { loadAccountsAction, type AccountsData } from '@/features/ledger/adapters/actions/accounts'
 import { loadRulesAction } from '@/features/ledger/adapters/actions/categorize'
 import type { CategorizationRule } from '@/features/ledger/core/similar'
@@ -10,7 +13,9 @@ import {
   type ConnectionsData,
 } from '@/features/spaces/adapters/actions/spaces'
 import { BankConnections } from '@/features/spaces/ui/bank-connections'
-import { Button, SettingsDialog, Skeleton, useHashSection } from '@cbrl/design'
+import { useSignOut } from '@/hooks/use-sign-out'
+import { Button, SettingsSection, Skeleton, useHashSection } from '@cbrl/design'
+import { CircleUser, Landmark, Link2, SlidersHorizontal, Wand2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 /**
@@ -24,26 +29,48 @@ const SETTINGS_HASH = 'configuracoes'
 
 const SECTIONS = [
   {
+    key: 'geral',
+    label: 'Geral',
+    icon: SlidersHorizontal,
+    keywords: ['aparência', 'tema', 'modo', 'claro', 'escuro', 'sistema', 'cores'],
+  },
+  {
+    key: 'conta',
+    label: 'Conta',
+    icon: CircleUser,
+    keywords: ['perfil', 'nome', 'e-mail', 'email', 'sair', 'sessão', 'dispositivos', 'logout'],
+  },
+  {
     key: 'contas',
-    label: 'Contas',
+    label: 'Contas bancárias',
+    icon: Landmark,
+    keywords: ['saldo', 'banco', 'renomear', 'arquivar', 'cartão'],
     description:
       'As contas deste espaço por banco, com o saldo de hoje. Renomeie ou arquive as que não usa mais.',
   },
   {
     key: 'conexoes',
     label: 'Conexões',
+    icon: Link2,
+    keywords: ['banco', 'open finance', 'sincronizar', 'espaço', 'conectar'],
     description:
       'Escolha em qual espaço entram os dados de cada conexão; as contas do banco com movimento entram no Fluxi sozinhas. Sem espaço, a conexão não é sincronizada.',
   },
   {
     key: 'regras',
     label: 'Regras',
+    icon: Wand2,
+    keywords: ['categoria', 'categorizar', 'classificar', 'automático', 'grupo'],
     description:
       'Transações novas do banco com essa descrição e valor na faixa ganham a categoria e o grupo sozinhos. Nunca mudam o que você já classificou.',
   },
 ] as const
 
 type SectionKey = (typeof SECTIONS)[number]['key']
+/** Sections drawn from what the client already has (no server load). */
+type LocalKey = Extract<SectionKey, 'geral' | 'conta'>
+type LoadedKey = Exclude<SectionKey, LocalKey>
+const isLocal = (key: SectionKey): key is LocalKey => key === 'geral' || key === 'conta'
 
 const SECTION_KEYS: readonly SectionKey[] = SECTIONS.map((s) => s.key)
 
@@ -55,7 +82,7 @@ type Loaded =
   | { key: 'contas'; read: Read<AccountsData> }
   | { key: 'regras'; read: Read<CategorizationRule[]> }
 
-async function loadSection(key: SectionKey): Promise<Loaded> {
+async function loadSection(key: LoadedKey): Promise<Loaded> {
   if (key === 'contas') {
     const read = await loadAccountsAction().catch(() => ({
       ok: false as const,
@@ -110,13 +137,55 @@ function ConnectionsSection({ data, reload }: { data: ConnectionsData; reload: (
   )
 }
 
-export function SettingsModal() {
+function GeneralSection() {
+  return (
+    <SettingsSection title="Aparência" description="Siga o tema do sistema ou escolha um fixo.">
+      <ThemeSetting labels={{ group: 'Tema', system: 'Sistema', light: 'Claro', dark: 'Escuro' }} />
+    </SettingsSection>
+  )
+}
+
+function AccountSection({ account }: { account: SettingsAccount }) {
+  const signOut = useSignOut()
+  return (
+    <AccountSettings
+      account={account}
+      onSignOut={() => signOut()}
+      onSignOutEverywhere={() => signOut({ scope: 'global' })}
+      labels={{
+        signOut: 'Sair',
+        signOutTitle: 'Sair',
+        signOutDescription: 'Encerra a sessão neste dispositivo.',
+        signOutEverywhere: 'Sair de todos',
+        signOutEverywhereTitle: 'Sair de todos os dispositivos',
+        signOutEverywhereDescription: 'Encerra todas as sessões desta conta, inclusive esta.',
+      }}
+    />
+  )
+}
+
+function LoadedSection({ loaded, reload }: { loaded: Loaded | null; reload: () => void }) {
+  if (loaded !== null) return <SectionBody loaded={loaded} reload={reload} />
+  return (
+    <div className="flex flex-col gap-4" aria-label="Carregando">
+      <Skeleton className="h-4 w-full max-w-md" />
+      <Skeleton className="h-40 w-full" />
+    </div>
+  )
+}
+
+function LocalSection({ section, account }: { section: LocalKey; account: SettingsAccount }) {
+  if (section === 'geral') return <GeneralSection />
+  return <AccountSection account={account} />
+}
+
+export function SettingsModal({ account }: { account: SettingsAccount }) {
   const { section: key, open, close } = useHashSection(SETTINGS_HASH, SECTION_KEYS)
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const requestId = useRef(0)
 
   const load = useCallback(async () => {
-    if (key === null) return
+    if (key === null || isLocal(key)) return
     const id = ++requestId.current
     const result = await loadSection(key)
     if (id === requestId.current) setLoaded(result)
@@ -125,7 +194,7 @@ export function SettingsModal() {
   useEffect(() => {
     requestId.current++
     setLoaded(null)
-    if (key !== null) void load()
+    void load()
   }, [key, load])
 
   if (key === null) return null
@@ -138,15 +207,17 @@ export function SettingsModal() {
       sections={SECTIONS}
       value={key}
       onValueChange={open}
-      navLabel="Seções de configuração"
+      labels={{
+        nav: 'Seções de configuração',
+        search: 'Buscar configurações',
+        searchPlaceholder: 'Buscar',
+        noResults: 'Nada encontrado',
+      }}
     >
-      {loaded === null ? (
-        <div className="flex flex-col gap-4" aria-label="Carregando">
-          <Skeleton className="h-4 w-full max-w-md" />
-          <Skeleton className="h-40 w-full" />
-        </div>
+      {isLocal(key) ? (
+        <LocalSection section={key} account={account} />
       ) : (
-        <SectionBody loaded={loaded} reload={() => void load()} />
+        <LoadedSection loaded={loaded} reload={() => void load()} />
       )}
     </SettingsDialog>
   )

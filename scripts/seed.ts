@@ -9,8 +9,10 @@
 import { fluxiDb, fluxiSchema, personalScope } from '@/db'
 import { seedDemoGoals } from '@/db/demo-goals'
 import { seedDemoLedger } from '@/db/demo-ledger'
+import { localAppUrl } from '@/db/local-app-role'
 import * as fluxiSchemaGoals from '@/db/schema-goals'
 import { monthOf } from '@/features/ledger/core/format'
+import { DEV_USER } from '@/lib/dev-user'
 import { readLocalSupabase } from '@cbrl/supabase/local'
 
 import { ensureAuthUser } from '@e2e/seed'
@@ -21,13 +23,10 @@ Object.assign(process.env, {
   NEXT_PUBLIC_SUPABASE_URL: local.apiUrl,
   SUPABASE_SECRET_KEY: local.secretKey,
   POSTGRES_URL: local.dbUrl,
+  FLUXI_DATABASE_URL: localAppUrl(local.dbUrl),
 })
 
-const USER = {
-  email: 'dev@fluxi.local',
-  password: 'fluxi-dev-password',
-  displayName: 'Usuário Dev',
-}
+const USER = DEV_USER
 const PORT = 3004
 
 async function main(): Promise<void> {

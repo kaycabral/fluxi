@@ -1,48 +1,38 @@
 'use client'
 
-import { BrandLink } from '@/components/brand-link'
 import type { Space } from '@/features/spaces/core/space'
-import { SpaceAccountMenu, type MenuAccount } from '@/features/spaces/ui/space-account-menu'
+import { type MenuAccount, SpaceAccountMenu } from '@/features/spaces/ui/space-account-menu'
 import { useSignOut } from '@/hooks/use-sign-out'
 import { writeBrowserCookie } from '@/lib/browser-cookie'
 import {
+  AppShell,
+  type AppShellNavLink,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  isNavItemActive,
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarHeader,
-  SidebarInset,
+  DropdownMenuShortcut,
   SidebarMenu,
-  SidebarMenuButton,
   SidebarMenuItem,
-  SidebarProvider,
-  SidebarRail,
-  SidebarTrigger,
-  TooltipProvider,
-  useSidebar,
 } from '@cbrl/design'
 import { History, LogOut, Settings } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useState } from 'react'
-import { NAV } from './nav'
+import { useEffect, useState } from 'react'
+import { NAV_LABEL, NAV_SECTIONS } from './nav'
 import { settingsHash, SettingsModal } from './settings-modal'
 import { SIDEBAR_ATTRIBUTE, SIDEBAR_COOKIE } from './sidebar-state'
 
+const renderNavLink: AppShellNavLink = (item, { onNavigate, children }) => (
+  <Link href={{ pathname: item.href }} onClick={onNavigate}>
+    {children}
+  </Link>
+)
+
 /**
- * Chrome of the new layout, composed from the `@cbrl/design` sidebar
- * primitives in Oilio's arrangement: the brand on top, the pages (dashboard,
- * calendar, entries, budget) below it and, at the bottom, one menu whose
- * trigger is the current space and that holds the account, the spaces and the
- * account actions ("Configurações" opens the settings modal, the MVP screens
- * outside production, "Sair"). The header only has "Criar". On desktop the
- * sidebar collapses only by its rail (the edge) or Ctrl/⌘+B — no header
- * button; on mobile, where the sidebar is off-canvas, the header keeps the
- * trigger that opens it.
+ * The painel's chrome: the design system's `AppShell` (the Claude-app shell —
+ * toolbar, peek, spacing — owned by the DS; nothing here restyles it). The
+ * app only supplies its data: the pages, the space + account menu at the
+ * bottom ("Configurações" opens the settings modal, the MVP screens outside
+ * production, "Sair") and the expanded state remembered in a cookie.
  */
 export function AppSidebar({
   legacyScreens,
@@ -70,102 +60,61 @@ export function AppSidebar({
   }
   const pathname = usePathname()
   const signOut = useSignOut()
+  useSettingsShortcut()
 
   return (
-    <TooltipProvider delayDuration={0}>
-      <SidebarProvider open={open} onOpenChange={changeOpen}>
-        <Sidebar collapsible="icon">
-          <SidebarBrand />
-          <SidebarContent>
-            <Nav pathname={pathname} />
-          </SidebarContent>
-          <SidebarFooter>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SpaceAccountMenu account={account} spaces={spaces}>
-                  <DropdownMenuItem asChild>
-                    <a href={settingsHash('conexoes')}>
-                      <Settings aria-hidden />
-                      Configurações
-                    </a>
-                  </DropdownMenuItem>
-                  {legacyScreens && (
-                    <DropdownMenuItem asChild>
-                      <Link href="/painel/linha-do-tempo">
-                        <History aria-hidden />
-                        Telas antigas
-                      </Link>
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => void signOut()}>
-                    <LogOut aria-hidden />
-                    Sair
-                  </DropdownMenuItem>
-                </SpaceAccountMenu>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarFooter>
-          <SidebarRail />
-        </Sidebar>
-        <SidebarInset>
-          <header className="border-border bg-card/60 z-30 flex h-14 shrink-0 items-center gap-3 border-b px-4 backdrop-blur md:hidden">
-            <SidebarTrigger className="md:hidden" aria-label="Abrir menu" />
-          </header>
-          <div
-            data-slot="app-scroll"
-            className="min-h-0 flex-1 [scrollbar-gutter:stable] overflow-y-auto overscroll-contain has-[[data-fills-viewport]]:[scrollbar-gutter:auto]"
-          >
-            {children}
-          </div>
-          <SettingsModal />
-        </SidebarInset>
-      </SidebarProvider>
-    </TooltipProvider>
-  )
-}
-
-/** The brand on top of the sidebar (also drawn by the loading shell). */
-export function SidebarBrand() {
-  return (
-    <SidebarHeader>
-      {/* Open: the mark lines up with the nav icons' left edge. Collapsed
-          (3rem rail): 4px each side centers the 24px mark over the
-          icons. Same 200ms linear as the sidebar width, so it glides. */}
-      <div className="flex items-center gap-2 px-2 py-1.5 transition-[padding] duration-200 ease-linear group-data-[collapsible=icon]:px-1 motion-reduce:transition-none">
-        <BrandLink href="/painel" className="text-base font-bold tracking-tight">
-          <span className="group-data-[collapsible=icon]:sr-only">Fluxi</span>
-        </BrandLink>
-      </div>
-    </SidebarHeader>
-  )
-}
-
-/** The pages (also drawn by the loading shell, already navigable). */
-export function Nav({ pathname }: { pathname: string }) {
-  const { setOpenMobile } = useSidebar()
-  return (
-    <nav aria-label="Seções">
-      <SidebarGroup>
-        <SidebarGroupContent>
-          <SidebarMenu>
-            {NAV.map((item) => (
-              <SidebarMenuItem key={item.href}>
-                <SidebarMenuButton
-                  asChild
-                  isActive={isNavItemActive(item, pathname)}
-                  tooltip={item.label}
-                >
-                  <Link href={{ pathname: item.href }} onClick={() => setOpenMobile(false)}>
-                    <item.icon />
-                    <span>{item.label}</span>
+    <AppShell
+      sections={NAV_SECTIONS}
+      navLabel={NAV_LABEL}
+      pathname={pathname}
+      renderNavLink={renderNavLink}
+      open={open}
+      onOpenChange={changeOpen}
+      footer={
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SpaceAccountMenu account={account} spaces={spaces}>
+              <DropdownMenuItem asChild>
+                <a href={settingsHash('conta')} aria-keyshortcuts="Control+Comma">
+                  <Settings aria-hidden />
+                  Configurações
+                  <DropdownMenuShortcut aria-hidden>Ctrl+,</DropdownMenuShortcut>
+                </a>
+              </DropdownMenuItem>
+              {legacyScreens && (
+                <DropdownMenuItem asChild>
+                  <Link href="/painel/linha-do-tempo">
+                    <History aria-hidden />
+                    Telas antigas
                   </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
-          </SidebarMenu>
-        </SidebarGroupContent>
-      </SidebarGroup>
-    </nav>
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => void signOut()}>
+                <LogOut aria-hidden />
+                Sair
+              </DropdownMenuItem>
+            </SpaceAccountMenu>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      }
+    >
+      {children}
+      <SettingsModal account={account} space={spaces?.current ?? null} />
+    </AppShell>
   )
+}
+
+/** Ctrl/⌘+, opens the settings (as in the Claude app). */
+function useSettingsShortcut() {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === ',' && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault()
+        window.location.hash = settingsHash('conta')
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 }

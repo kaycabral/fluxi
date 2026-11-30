@@ -100,7 +100,7 @@ const spaceNameSchema = z
   .max(40, 'Nome muito longo.')
 const spaceIconSchema = z.enum(SPACE_ICONS, 'Ícone inválido.')
 
-/** "Novo espaço…": any name; the kind is never chosen (every user has exactly one personal space). */
+/** "Novo espaço": any name; the kind is never chosen (every user has exactly one personal space). */
 export const createSpaceSchema = z.object({
   name: spaceNameSchema,
   icon: spaceIconSchema.default(DEFAULT_SPACE_ICON),

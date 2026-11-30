@@ -199,7 +199,7 @@ export function TrafficLight({
   const range = monthRange(first, last)
 
   return (
-    <TooltipProvider delayDuration={150}>
+    <TooltipProvider>
       <div ref={measure} className={cn('@container grid gap-3', className)}>
         <div className="flex items-center justify-end gap-2">
           <div className="flex items-center gap-1">

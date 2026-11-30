@@ -19,14 +19,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
   Input,
-  Label,
+  SettingsEmpty,
+  SettingsGroup,
+  SettingsItem,
   cn,
 } from '@cbrl/design'
-import { ChevronDown, Link2, Plus } from 'lucide-react'
+import { Link2, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { focusOnMount, useAction } from './budget/shared'
 import { OptionSelect } from './selects'
@@ -59,73 +58,97 @@ export function AccountsSettings({
       onChanged,
     )
 
+  const [adding, setAdding] = useState(active.length === 0)
+  const [showArchived, setShowArchived] = useState(false)
+  const newAccount = adding ? null : (
+    <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
+      <Plus /> Nova conta
+    </Button>
+  )
+
   return (
     <div className="grid gap-6">
       {active.length === 0 ? (
-        <p className="text-muted-foreground text-sm">
-          Nenhuma conta ativa neste espaço. Crie a primeira para começar a lançar transações.
-        </p>
+        <SettingsGroup title="Contas" action={newAccount}>
+          <SettingsEmpty>
+            Nenhuma conta ativa neste espaço. Crie a primeira para começar a lançar transações.
+          </SettingsEmpty>
+        </SettingsGroup>
       ) : (
-        banks.map((bank) => (
-          <section key={bank.id} aria-label={bank.name} className="grid gap-1">
-            <h3 className="text-muted-foreground text-xs font-medium uppercase">{bank.name}</h3>
-            <ul className="divide-y">
-              {active
-                .filter((a) => a.bankId === bank.id)
-                .map((account) => (
-                  <AccountRow
-                    key={`${account.id}-${account.name}`}
-                    account={account}
-                    disabled={pending}
-                    onRename={(name) =>
-                      run(
-                        () => renameAccountAction({ id: account.id, name }),
-                        'Conta renomeada.',
-                        onChanged,
-                      )
-                    }
-                    onArchive={() => setArchiving(account)}
-                  />
-                ))}
-            </ul>
-          </section>
+        banks.map((bank, index) => (
+          <SettingsGroup
+            key={bank.id}
+            title={bank.name}
+            listLabel={bank.name}
+            action={index === 0 ? newAccount : null}
+          >
+            {active
+              .filter((a) => a.bankId === bank.id)
+              .map((account) => (
+                <AccountRow
+                  key={`${account.id}-${account.name}`}
+                  account={account}
+                  disabled={pending}
+                  onRename={(name) =>
+                    run(
+                      () => renameAccountAction({ id: account.id, name }),
+                      'Conta renomeada.',
+                      onChanged,
+                    )
+                  }
+                  onArchive={() => setArchiving(account)}
+                />
+              ))}
+          </SettingsGroup>
         ))
       )}
 
-      <NewAccount banks={data.banks} startOpen={active.length === 0} onChanged={onChanged} />
+      {adding && (
+        <NewAccountForm
+          banks={data.banks}
+          onCancel={() => setAdding(false)}
+          onCreated={() => {
+            setAdding(false)
+            onChanged?.()
+          }}
+        />
+      )}
 
       {archived.length > 0 && (
-        <Collapsible className="grid gap-2">
-          <CollapsibleTrigger className="text-muted-foreground flex w-fit cursor-pointer items-center gap-1 text-sm [&[data-state=open]>svg]:rotate-180">
-            Arquivadas ({archived.length})
-            <ChevronDown className="size-4 transition-transform" aria-hidden />
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            <ul className="divide-y" aria-label="Contas arquivadas">
-              {archived.map((account) => (
-                <li key={account.id} className="flex items-center justify-between gap-2 py-2">
-                  <div className="min-w-0 text-sm">
-                    <p className="truncate">
-                      {bankName(account.bankId)} · {account.name}
-                    </p>
-                    <p className="text-muted-foreground text-xs">
-                      {ACCOUNT_TYPE_LABELS[account.type]} · fora dos saldos e totais
-                    </p>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={pending}
-                    onClick={() => archive(account, false)}
-                    aria-label={`Desarquivar ${account.name}`}
-                  >
-                    Desarquivar
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </CollapsibleContent>
-        </Collapsible>
+        <SettingsGroup
+          title="Arquivadas"
+          listLabel={showArchived ? 'Contas arquivadas' : undefined}
+          action={
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-expanded={showArchived}
+              onClick={() => setShowArchived((v) => !v)}
+            >
+              {showArchived ? 'Esconder' : `Mostrar (${archived.length})`}
+            </Button>
+          }
+        >
+          {showArchived &&
+            archived.map((account) => (
+              <SettingsItem
+                key={account.id}
+                as="li"
+                label={`${bankName(account.bankId)} · ${account.name}`}
+                description={`${ACCOUNT_TYPE_LABELS[account.type]} · fora dos saldos e totais`}
+              >
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={() => archive(account, false)}
+                  aria-label={`Desarquivar ${account.name}`}
+                >
+                  Desarquivar
+                </Button>
+              </SettingsItem>
+            ))}
+        </SettingsGroup>
       )}
 
       {archiving !== null && (
@@ -177,9 +200,10 @@ function AccountRow({
     else setName(account.name)
   }
   return (
-    <li className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0 flex-1 text-sm">
-        {editing ? (
+    <SettingsItem
+      as="li"
+      label={
+        editing ? (
           <Input
             aria-label={`Nome de ${account.name}`}
             value={name}
@@ -196,14 +220,16 @@ function AccountRow({
             }}
           />
         ) : (
-          <p className="flex items-center gap-1 truncate">
-            {account.name}
+          <span className="flex items-center gap-1">
+            <span className="truncate">{account.name}</span>
             {account.connected && (
               <Link2 className="text-muted-foreground size-3.5" aria-label="Vinculada ao banco" />
             )}
-          </p>
-        )}
-        <p className="text-muted-foreground text-xs">
+          </span>
+        )
+      }
+      description={
+        <>
           {ACCOUNT_TYPE_LABELS[account.type]} · saldo hoje{' '}
           <span className={cn(account.balanceCents < 0 && 'text-destructive')}>
             {formatMoney(account.balanceCents)}
@@ -211,71 +237,41 @@ function AccountRow({
           {account.connected && (account.numberHints?.length ?? 0) > 0 && (
             <> · vinculada a {account.numberHints?.map((h) => `••${h}`).join(', ')}</>
           )}
-        </p>
-      </div>
-      <div className="flex gap-1">
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={disabled}
-          onClick={() => setEditing(true)}
-          aria-label={`Renomear ${account.name}`}
-        >
-          Renomear
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={disabled || account.connected}
-          title={account.connected ? 'Desvincule em Conexões antes de arquivar' : undefined}
-          onClick={onArchive}
-          aria-label={`Arquivar ${account.name}`}
-        >
-          Arquivar
-        </Button>
-      </div>
-      {account.connected && (
-        <p className="text-muted-foreground text-xs sm:hidden">
-          Vinculada ao banco: desvincule em Conexões antes de arquivar.
-        </p>
-      )}
-    </li>
+          {account.connected && (
+            <>
+              <br />
+              Vinculada ao banco: desvincule em Conexões antes de arquivar.
+            </>
+          )}
+        </>
+      }
+    >
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={disabled}
+        onClick={() => setEditing(true)}
+        aria-label={`Renomear ${account.name}`}
+      >
+        Renomear
+      </Button>
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={disabled || account.connected}
+        onClick={onArchive}
+        aria-label={`Arquivar ${account.name}`}
+      >
+        Arquivar
+      </Button>
+    </SettingsItem>
   )
 }
 
 const NEW_BANK = '__new__'
 const TYPE_OPTIONS = Object.entries(ACCOUNT_TYPE_LABELS)
 
-/** "Nova conta": a button that opens the form (open from the start while the space has no account). */
-function NewAccount({
-  banks,
-  startOpen,
-  onChanged,
-}: {
-  banks: AccountsData['banks']
-  startOpen: boolean
-  onChanged?: () => void
-}) {
-  const [open, setOpen] = useState(startOpen)
-  if (!open) {
-    return (
-      <Button variant="outline" size="sm" className="w-fit" onClick={() => setOpen(true)}>
-        <Plus /> Nova conta
-      </Button>
-    )
-  }
-  return (
-    <NewAccountForm
-      banks={banks}
-      onCancel={() => setOpen(false)}
-      onCreated={() => {
-        setOpen(false)
-        onChanged?.()
-      }}
-    />
-  )
-}
-
+/** "Nova conta": the fields as settings rows, created with the small button by the title. */
 function NewAccountForm({
   banks,
   onCancel,
@@ -319,29 +315,39 @@ function NewAccountForm({
   return (
     <form
       aria-label="Nova conta"
-      className="grid gap-3 rounded-md border p-3"
       onSubmit={(event) => {
         event.preventDefault()
         submit()
       }}
     >
-      <div className="grid gap-3 sm:grid-cols-2">
+      <SettingsGroup
+        title="Nova conta"
+        action={
+          <span className="flex gap-2">
+            <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={pending}>
+              Cancelar
+            </Button>
+            <Button type="submit" size="sm" disabled={pending}>
+              Criar conta
+            </Button>
+          </span>
+        }
+      >
         {banks.length > 0 && (
-          <div className="grid gap-1">
-            <Label htmlFor="new-account-bank">Banco</Label>
+          <SettingsItem htmlFor="new-account-bank" label="Banco">
             <OptionSelect
               id="new-account-bank"
               options={[...banks.map((b) => [b.id, b.name] as const), [NEW_BANK, 'Novo banco…']]}
               value={bank}
               onValueChange={setBank}
             />
-          </div>
+          </SettingsItem>
         )}
         {isNewBank && (
-          <div className="grid gap-1">
-            <Label htmlFor="new-account-bank-name">
-              {banks.length > 0 ? 'Nome do banco' : 'Banco'}
-            </Label>
+          <SettingsItem
+            htmlFor="new-account-bank-name"
+            label={banks.length > 0 ? 'Nome do banco' : 'Banco'}
+          >
             <Input
               id="new-account-bank-name"
               ref={focusOnMount}
@@ -350,10 +356,9 @@ function NewAccountForm({
               placeholder="Ex.: Nubank"
               required
             />
-          </div>
+          </SettingsItem>
         )}
-        <div className="grid gap-1">
-          <Label htmlFor="new-account-name">Nome da conta</Label>
+        <SettingsItem htmlFor="new-account-name" label="Nome da conta">
           <Input
             id="new-account-name"
             ref={isNewBank ? undefined : focusOnMount}
@@ -362,18 +367,26 @@ function NewAccountForm({
             placeholder="Ex.: Conta corrente"
             required
           />
-        </div>
-        <div className="grid gap-1">
-          <Label htmlFor="new-account-type">Tipo</Label>
+        </SettingsItem>
+        <SettingsItem htmlFor="new-account-type" label="Tipo">
           <OptionSelect
             id="new-account-type"
             options={TYPE_OPTIONS}
             value={type}
             onValueChange={setType}
           />
-        </div>
-        <div className="grid gap-1">
-          <Label htmlFor="new-account-opening">Saldo inicial</Label>
+        </SettingsItem>
+        <SettingsItem
+          htmlFor="new-account-opening"
+          label="Saldo inicial"
+          description={
+            error === null ? undefined : (
+              <span id="new-account-error" className="text-destructive">
+                {error}
+              </span>
+            )
+          }
+        >
           <Input
             id="new-account-opening"
             inputMode="decimal"
@@ -383,21 +396,8 @@ function NewAccountForm({
             aria-invalid={error !== null}
             aria-describedby={error === null ? undefined : 'new-account-error'}
           />
-        </div>
-      </div>
-      {error !== null && (
-        <p id="new-account-error" className="text-destructive text-sm">
-          {error}
-        </p>
-      )}
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={pending}>
-          Cancelar
-        </Button>
-        <Button type="submit" size="sm" disabled={pending}>
-          Criar conta
-        </Button>
-      </div>
+        </SettingsItem>
+      </SettingsGroup>
     </form>
   )
 }

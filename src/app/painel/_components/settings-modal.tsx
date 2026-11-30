@@ -9,8 +9,21 @@ import {
   loadConnectionsAction,
   type ConnectionsData,
 } from '@/features/spaces/adapters/actions/spaces'
+import type { Space } from '@/features/spaces/core/space'
 import { BankConnections } from '@/features/spaces/ui/bank-connections'
-import { Button, SettingsDialog, Skeleton, useHashSection } from '@cbrl/design'
+import { SpaceSettings } from '@/features/spaces/ui/space-settings'
+import {
+  AccountSettings,
+  Button,
+  SettingsDialog,
+  SettingsGroup,
+  SettingsItem,
+  Skeleton,
+  ThemeSetting,
+  useHashSection,
+  type SettingsAccount,
+} from '@cbrl/design'
+import { CircleUser, Landmark, Layers, Link2, Palette, Wand2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 /**
@@ -24,26 +37,63 @@ const SETTINGS_HASH = 'configuracoes'
 
 const SECTIONS = [
   {
+    key: 'conta',
+    label: 'Conta',
+    icon: CircleUser,
+    group: 'conta',
+    keywords: ['perfil', 'nome', 'e-mail', 'email', 'sair', 'sessão', 'aparelhos', 'logout'],
+  },
+  {
+    key: 'aparencia',
+    label: 'Aparência',
+    icon: Palette,
+    group: 'app',
+    keywords: ['geral', 'tema', 'modo', 'claro', 'escuro', 'sistema', 'cores'],
+  },
+  {
+    key: 'espaco',
+    group: 'fluxi',
+    label: 'Espaço',
+    icon: Layers,
+    keywords: ['nome', 'ícone', 'icone', 'espaço', 'renomear'],
+    description:
+      'O nome e o ícone deste espaço. As contas, transações e o orçamento continuam os mesmos.',
+  },
+  {
     key: 'contas',
-    label: 'Contas',
+    group: 'fluxi',
+    label: 'Contas bancárias',
+    icon: Landmark,
+    keywords: ['saldo', 'banco', 'renomear', 'arquivar', 'cartão'],
     description:
       'As contas deste espaço por banco, com o saldo de hoje. Renomeie ou arquive as que não usa mais.',
   },
   {
     key: 'conexoes',
+    group: 'fluxi',
     label: 'Conexões',
+    icon: Link2,
+    keywords: ['banco', 'open finance', 'sincronizar', 'espaço', 'conectar'],
     description:
       'Escolha em qual espaço entram os dados de cada conexão; as contas do banco com movimento entram no Fluxi sozinhas. Sem espaço, a conexão não é sincronizada.',
   },
   {
     key: 'regras',
+    group: 'fluxi',
     label: 'Regras',
+    icon: Wand2,
+    keywords: ['categoria', 'categorizar', 'classificar', 'automático', 'grupo'],
     description:
       'Transações novas do banco com essa descrição e valor na faixa ganham a categoria e o grupo sozinhos. Nunca mudam o que você já classificou.',
   },
 ] as const
 
 type SectionKey = (typeof SECTIONS)[number]['key']
+/** Sections drawn from what the client already has (no server load). */
+type LocalKey = Extract<SectionKey, 'aparencia' | 'conta' | 'espaco'>
+type LoadedKey = Exclude<SectionKey, LocalKey>
+const isLocal = (key: SectionKey): key is LocalKey =>
+  key === 'aparencia' || key === 'conta' || key === 'espaco'
 
 const SECTION_KEYS: readonly SectionKey[] = SECTIONS.map((s) => s.key)
 
@@ -55,7 +105,7 @@ type Loaded =
   | { key: 'contas'; read: Read<AccountsData> }
   | { key: 'regras'; read: Read<CategorizationRule[]> }
 
-async function loadSection(key: SectionKey): Promise<Loaded> {
+async function loadSection(key: LoadedKey): Promise<Loaded> {
   if (key === 'contas') {
     const read = await loadAccountsAction().catch(() => ({
       ok: false as const,
@@ -110,13 +160,66 @@ function ConnectionsSection({ data, reload }: { data: ConnectionsData; reload: (
   )
 }
 
-export function SettingsModal() {
+function AppearanceSection() {
+  return (
+    <SettingsGroup title="Geral">
+      <SettingsItem label="Tema">
+        <ThemeSetting />
+      </SettingsItem>
+    </SettingsGroup>
+  )
+}
+
+function AccountSection({ account }: { account: SettingsAccount }) {
+  return <AccountSettings account={account} />
+}
+
+function LoadedSection({ loaded, reload }: { loaded: Loaded | null; reload: () => void }) {
+  if (loaded !== null) return <SectionBody loaded={loaded} reload={reload} />
+  return (
+    <div className="flex flex-col gap-4" aria-label="Carregando">
+      <Skeleton className="h-4 w-full max-w-md" />
+      <Skeleton className="h-40 w-full" />
+    </div>
+  )
+}
+
+function LocalSection({
+  section,
+  account,
+  space,
+}: {
+  section: LocalKey
+  account: SettingsAccount
+  space: Space | null
+}) {
+  if (section === 'aparencia') return <AppearanceSection />
+  if (section === 'espaco') {
+    // Keyed by id only: the refresh after a save must not remount the form
+    // (a pending icon save would be lost), only a switch of space resets it.
+    return space === null ? (
+      <p className="text-muted-foreground text-sm">Não foi possível carregar o espaço.</p>
+    ) : (
+      <SpaceSettings key={space.id} space={space} />
+    )
+  }
+  return <AccountSection account={account} />
+}
+
+export function SettingsModal({
+  account,
+  space = null,
+}: {
+  account: SettingsAccount
+  /** The current space (Configurações → Espaço); null when it could not be read. */
+  space?: Space | null
+}) {
   const { section: key, open, close } = useHashSection(SETTINGS_HASH, SECTION_KEYS)
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const requestId = useRef(0)
 
   const load = useCallback(async () => {
-    if (key === null) return
+    if (key === null || isLocal(key)) return
     const id = ++requestId.current
     const result = await loadSection(key)
     if (id === requestId.current) setLoaded(result)
@@ -125,7 +228,7 @@ export function SettingsModal() {
   useEffect(() => {
     requestId.current++
     setLoaded(null)
-    if (key !== null) void load()
+    void load()
   }, [key, load])
 
   if (key === null) return null
@@ -138,15 +241,11 @@ export function SettingsModal() {
       sections={SECTIONS}
       value={key}
       onValueChange={open}
-      navLabel="Seções de configuração"
     >
-      {loaded === null ? (
-        <div className="flex flex-col gap-4" aria-label="Carregando">
-          <Skeleton className="h-4 w-full max-w-md" />
-          <Skeleton className="h-40 w-full" />
-        </div>
+      {isLocal(key) ? (
+        <LocalSection section={key} account={account} space={space} />
       ) : (
-        <SectionBody loaded={loaded} reload={() => void load()} />
+        <LoadedSection loaded={loaded} reload={() => void load()} />
       )}
     </SettingsDialog>
   )

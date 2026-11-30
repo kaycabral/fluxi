@@ -102,27 +102,19 @@ describe('AppSidebar', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((i) => i.textContent?.trim()),
-    ).toEqual([
-      'Pessoal',
-      'Loja',
-      'Novo espaço…',
-      'Editar espaço…',
-      'Configurações',
-      'Telas antigas',
-      'Sair',
-    ])
+    ).toEqual(['Pessoal', 'Loja', 'Novo espaço', 'ConfiguraçõesCtrl+,', 'Telas antigas', 'Sair'])
     expect(within(menu).getByRole('menuitem', { name: 'Configurações' })).toHaveAttribute(
       'href',
-      '#configuracoes/conexoes',
+      '#configuracoes/conta',
     )
     expect(within(menu).getByRole('menuitem', { name: 'Telas antigas' })).toHaveAttribute(
       'href',
       '/painel/linha-do-tempo',
     )
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'Configurações' }))
-    expect(await screen.findByRole('dialog', { name: 'Conexões' })).toHaveTextContent(
-      'Nenhuma conexão ainda.',
-    )
+    expect(
+      within(await screen.findByRole('region', { name: 'Conta' })).getByText('Perfil'),
+    ).toBeVisible()
     window.history.replaceState(null, '', '/painel')
     await userEvent.keyboard('{Escape}')
     await userEvent.click(
@@ -132,9 +124,10 @@ describe('AppSidebar', () => {
     expect(signOut).toHaveBeenCalledOnce()
   })
 
-  it('puts the brand on top and the space menu at the bottom, never in the header', () => {
+  it('has no brand on top and puts the space menu at the bottom, never in the header', () => {
     renderSidebar(true, true, WORK)
-    expect(screen.getByRole('link', { name: /Fluxi/ })).toHaveAttribute('href', '/painel')
+    // No brand on top of the sidebar, as in the Claude app.
+    expect(screen.queryByRole('link', { name: /Fluxi/ })).not.toBeInTheDocument()
     const trigger = screen.getByRole('button', {
       name: 'Espaço: Loja. Trocar de espaço e abrir a conta',
     })
@@ -150,7 +143,7 @@ describe('AppSidebar', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((i) => i.textContent?.trim()),
-    ).toEqual(['Configurações', 'Telas antigas', 'Sair'])
+    ).toEqual(['ConfiguraçõesCtrl+,', 'Telas antigas', 'Sair'])
   })
 
   it('hides the old screens when they are off (production)', async () => {
@@ -166,23 +159,15 @@ describe('AppSidebar', () => {
     expect(within(header).queryByRole('button', { name: /Criar|Nova transação/ })).toBeNull()
   })
 
-  it('has no collapse button in the header besides the mobile-only trigger', () => {
-    renderSidebar()
-    const header = screen.getByRole('banner')
-    const toggle = within(header).getByRole('button', { name: 'Abrir menu' })
-    expect(toggle).toHaveClass('md:hidden')
-    expect(within(header).getAllByRole('button')).toHaveLength(1)
-  })
-
-  it('remembers each toggle of the sidebar (rail) in this browser', async () => {
+  it('remembers each toggle of the sidebar in this browser', async () => {
     window.history.replaceState(null, '', '/painel')
     const { unmount } = renderSidebar(true, false)
-    // Started collapsed (as the cookie said), so the rail expands it.
-    await userEvent.click(screen.getByRole('button', { name: 'Toggle Sidebar' }))
+    // Started collapsed (as the cookie said), so the toggle expands it.
+    await userEvent.click(screen.getByRole('button', { name: 'Mostrar barra lateral' }))
     expect(document.cookie).toContain('fluxi_sidebar=open')
     unmount()
     renderSidebar()
-    await userEvent.click(screen.getByRole('button', { name: 'Toggle Sidebar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ocultar barra lateral' }))
     expect(document.cookie).toContain('fluxi_sidebar=collapsed')
   })
 

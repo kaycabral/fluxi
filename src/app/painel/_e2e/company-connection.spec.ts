@@ -50,9 +50,9 @@ test.describe('company connection', () => {
 
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/painel#configuracoes/conexoes')
-    const settings = page.getByRole('dialog', { name: 'Conexões' })
+    const settings = page.getByRole('region', { name: 'Conexões' })
     await expect(settings.getByText(INSTITUTION, { exact: true })).toBeVisible()
-    await expect(settings.getByText('Conta de empresa.', { exact: false })).toBeVisible()
+    await expect(settings.getByText('Conta de empresa', { exact: true })).toBeVisible()
     await snap(page)
 
     await settings.getByRole('button', { name: `Criar espaço “${SUGGESTED}”` }).click()

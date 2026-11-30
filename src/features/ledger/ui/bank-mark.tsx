@@ -23,7 +23,7 @@ export function BankMark({ className, tooltip = true }: { className?: string; to
   )
   if (!tooltip) return icon
   return (
-    <TooltipProvider delayDuration={150}>
+    <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>{icon}</TooltipTrigger>
         <TooltipContent>{BANK_MARK_LABEL}</TooltipContent>

@@ -145,7 +145,7 @@ function EditablePayButton({ landing }: { landing: Landing }) {
 
   return (
     <ButtonGroup aria-label={`${action}: ${name}`} className="ml-auto">
-      <TooltipProvider delayDuration={150}>
+      <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -235,7 +235,7 @@ export function UnpayButton({ landing }: { landing: Landing }) {
 function EditableUnpayButton({ landing }: { landing: Landing }) {
   const { pending, run } = usePaymentWrite(landing)
   return (
-    <TooltipProvider delayDuration={150}>
+    <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button

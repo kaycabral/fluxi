@@ -28,14 +28,14 @@ import {
   CardHeader,
   CardTitle,
   cn,
+  FloatingAction,
   Typography,
 } from '@cbrl/design'
 import { Plus } from 'lucide-react'
 import Link from 'next/link'
-import { useCallback, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { brl, duration, short } from './format'
 import { GoalDialog } from './goal-dialog'
-import { useNewGoalRequest } from './new-goal-request'
 
 /**
  * "Objetivos": each `minimum` budget group (Investimento, Metas) is a pot split
@@ -91,8 +91,6 @@ export function GoalsView({
     [goals, data.budgetGroups, months, today, balances, version],
   )
   const [editing, setEditing] = useState<Goal | GoalKind | null>(null)
-  // The phone shell's "Novo objetivo" opens the same dialog as the button below.
-  useNewGoalRequest(useCallback(() => setEditing('purchase'), []))
   const groupOf = (key: string) => data.budgetGroups.find((g) => g.key === key)
   const late = pots
     .flatMap((p) => p.plans)
@@ -101,7 +99,7 @@ export function GoalsView({
 
   return (
     <div className="grid gap-4">
-      {/* Phones: the app bar shows the title and the drawer holds the create action. */}
+      {/* Phones: the app bar shows the title and the create action floats. */}
       <div className="flex items-start justify-between gap-3 max-md:sr-only">
         <div className="grid gap-1">
           <Typography variant="pageTitle" as="h1">
@@ -115,6 +113,9 @@ export function GoalsView({
           <Plus /> Novo objetivo
         </Button>
       </div>
+      <FloatingAction onClick={() => setEditing('purchase')}>
+        <Plus /> Novo objetivo
+      </FloatingAction>
 
       <BaselineStrip base={base} version={version} />
 

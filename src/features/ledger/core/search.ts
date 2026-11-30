@@ -452,3 +452,29 @@ export function pickerRange(
     max: `${(bounds?.last ?? today).slice(0, 4)}-12-31`,
   }
 }
+
+export type PeriodPreset = {
+  key: 'this_month' | 'last_month' | 'last_3_months' | 'this_year'
+  label: string
+  from: string
+  to: string
+}
+
+/** Quick periods of the filters menu, relative to `today` (`YYYY-MM-DD`). */
+export function periodPresets(today: string): PeriodPreset[] {
+  const month: Month = today.slice(0, 7)
+  const lastDay = (m: Month) => `${m}-${String(daysInMonth(m)).padStart(2, '0')}`
+  const previous = addMonths(month, -1)
+  const year = today.slice(0, 4)
+  return [
+    { key: 'this_month', label: 'Este mês', from: `${month}-01`, to: lastDay(month) },
+    { key: 'last_month', label: 'Mês passado', from: `${previous}-01`, to: lastDay(previous) },
+    {
+      key: 'last_3_months',
+      label: 'Últimos 3 meses',
+      from: `${addMonths(month, -2)}-01`,
+      to: lastDay(month),
+    },
+    { key: 'this_year', label: 'Este ano', from: `${year}-01-01`, to: `${year}-12-31` },
+  ]
+}

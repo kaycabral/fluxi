@@ -12,6 +12,7 @@ import {
   monthQuery,
   orderedRange,
   parseSearchParams,
+  periodPresets,
   pickerRange,
   searchAccountIds,
   searchOccurrences,
@@ -405,5 +406,20 @@ describe('budgetGroupMonthQuery', () => {
       from: '2027-02-01',
       to: '2027-02-28',
     })
+  })
+})
+
+describe('periodPresets', () => {
+  it('spans whole months and the year around today', () => {
+    expect(periodPresets('2026-03-15')).toEqual([
+      { key: 'this_month', label: 'Este mês', from: '2026-03-01', to: '2026-03-31' },
+      { key: 'last_month', label: 'Mês passado', from: '2026-02-01', to: '2026-02-28' },
+      { key: 'last_3_months', label: 'Últimos 3 meses', from: '2026-01-01', to: '2026-03-31' },
+      { key: 'this_year', label: 'Este ano', from: '2026-01-01', to: '2026-12-31' },
+    ])
+  })
+
+  it('crosses the year in January', () => {
+    expect(periodPresets('2026-01-10')[1]).toMatchObject({ from: '2025-12-01', to: '2025-12-31' })
   })
 })

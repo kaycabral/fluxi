@@ -88,7 +88,8 @@ describe('selection mode in Transações', () => {
         <SearchView data={sampleData()} today="2026-12-15" />
       </LedgerShell>,
     )
-    await userEvent.click(screen.getByRole('button', { name: /Selecionar/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Filtros/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Selecionar' }))
     // Two rows of different entries (selection is per entry, not occurrence).
     const items = within(screen.getByRole('list')).getAllByRole('listitem')
     const name = (item: HTMLElement) => item.textContent?.split(/\d/)[0]

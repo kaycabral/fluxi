@@ -42,6 +42,8 @@ const SECTIONS = [
   {
     key: 'conta',
     label: 'Conta',
+    // Phones: "Perfil", as in the Claude app.
+    mobileLabel: 'Perfil',
     icon: CircleUser,
     group: 'conta',
     keywords: ['perfil', 'nome', 'e-mail', 'email', 'sair', 'sessão', 'aparelhos', 'logout'],
@@ -254,6 +256,8 @@ export function SettingsModal({
         value={key}
         onValueChange={open}
         appearance="aparencia"
+        // Phones: the app's own sections sit under "App", as in the Claude app.
+        groupLabels={{ conta: 'Conta', fluxi: 'App' }}
         workspaces={
           spaces === null
             ? undefined

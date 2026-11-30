@@ -62,6 +62,23 @@ async function openFilters() {
   await userEvent.click(screen.getByRole('button', { name: /Filtros/ }))
 }
 
+/** Picks `option` inside the `filter` drill of the filters menu (it closes on pick). */
+async function pick(filter: string, option: string) {
+  await openFilters()
+  await userEvent.click(await screen.findByRole('menuitem', { name: new RegExp(`^${filter}`) }))
+  await userEvent.click(await screen.findByRole('menuitemradio', { name: option }))
+}
+
+async function typePeriod(from: string, to: string) {
+  await pick('Período', 'Personalizado…')
+  const dialog = within(await screen.findByRole('dialog', { name: 'Período' }))
+  await userEvent.clear(dialog.getByLabelText('De'))
+  await userEvent.type(dialog.getByLabelText('De'), from)
+  await userEvent.clear(dialog.getByLabelText('Até'))
+  await userEvent.type(dialog.getByLabelText('Até'), to)
+  await userEvent.click(dialog.getByRole('button', { name: 'Aplicar' }))
+}
+
 beforeEach(() => history.replaceState(null, '', '/painel/transacoes'))
 
 afterEach(() => vi.clearAllMocks())
@@ -96,9 +113,7 @@ describe('SearchView', () => {
 
   it('sorts newest first when asked', async () => {
     renderSearch()
-    await openFilters()
-    await userEvent.click(screen.getByLabelText('Ordenar'))
-    await userEvent.click(await screen.findByRole('option', { name: 'Mais recentes primeiro' }))
+    await pick('Ordenar por', 'Mais recentes primeiro')
     expect(remembered().sort).toBe('desc')
     const iso = rows().map((r) => {
       const d = r.textContent?.match(/\d{2}\/\d{2}\/\d{2}/)?.[0] ?? ''
@@ -151,9 +166,7 @@ describe('SearchView', () => {
 
   it('filters by day range', async () => {
     renderSearch()
-    await openFilters()
-    await userEvent.type(screen.getByLabelText('De'), '01/01/2027')
-    await userEvent.type(screen.getByLabelText('Até'), '31/01/2027')
+    await typePeriod('01/01/2027', '31/01/2027')
     expect(remembered()).toMatchObject({ from: '2027-01-01', to: '2027-01-31' })
     expect(rows().every((r) => r.textContent?.includes('/01/27'))).toBe(true)
     expect(
@@ -163,22 +176,19 @@ describe('SearchView', () => {
 
   it('keeps Até on or after De', async () => {
     renderSearch({ from: '2026-12-01', to: '2027-01-31' })
-    await openFilters()
-    expect(screen.getByLabelText('De')).toHaveValue('01/12/2026')
-    expect(screen.getByLabelText('Até')).toHaveValue('31/01/2027')
-    await userEvent.clear(screen.getByLabelText('Até'))
-    await userEvent.type(screen.getByLabelText('Até'), '01/11/2026')
+    await pick('Período', 'Personalizado…')
+    const dialog = within(await screen.findByRole('dialog', { name: 'Período' }))
+    expect(dialog.getByLabelText('De')).toHaveValue('01/12/2026')
+    expect(dialog.getByLabelText('Até')).toHaveValue('31/01/2027')
+    await userEvent.clear(dialog.getByLabelText('Até'))
+    await userEvent.type(dialog.getByLabelText('Até'), '01/11/2026')
+    await userEvent.click(dialog.getByRole('button', { name: 'Aplicar' }))
     expect(remembered()).toMatchObject({ from: '2026-12-01', to: '2026-12-01' })
   })
 
   it('remembers the filters behind the Filtros button', async () => {
     renderSearch()
-    expect(screen.queryByLabelText('Tipo')).not.toBeInTheDocument()
-    await openFilters()
-    const pick = async (field: string, option: string) => {
-      await userEvent.click(screen.getByLabelText(field))
-      await userEvent.click(await screen.findByRole('option', { name: option }))
-    }
+    expect(screen.queryByRole('menuitem', { name: /^Tipo/ })).not.toBeInTheDocument()
     await pick('Tipo', 'Saídas')
     await pick('Grupo', 'Conforto')
     await pick('Tag', '#casa')
@@ -199,9 +209,7 @@ describe('SearchView', () => {
 
   it('goes back to every budget group with Todos', async () => {
     renderSearch({ budgetGroup: 'comfort' })
-    await openFilters()
-    await userEvent.click(screen.getByLabelText('Grupo'))
-    await userEvent.click(await screen.findByRole('option', { name: 'Todos' }))
+    await pick('Grupo', 'Todos')
     expect(remembered().budgetGroup).toBe('')
   })
 
@@ -264,11 +272,13 @@ describe('SearchView', () => {
     expect(remembered()).toEqual({ ...EMPTY_SEARCH_QUERY, text: 'luz' })
   })
 
-  it('resets the filters from the popover', async () => {
+  it('picks a quick period and resets the filters from the menu', async () => {
     renderSearch({ budgetGroup: 'comfort' })
+    await pick('Período', 'Este ano')
+    expect(remembered().from).toMatch(/^\d{4}-01-01$/)
     await openFilters()
-    const clear = screen.getAllByRole('button', { name: 'Limpar filtros' }).at(-1)
-    await userEvent.click(clear ?? document.body)
+    expect(screen.getByRole('menuitem', { name: /^Período\s*Este ano/ })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Limpar filtros' }))
     expect(remembered()).toEqual(EMPTY_SEARCH_QUERY)
   })
 

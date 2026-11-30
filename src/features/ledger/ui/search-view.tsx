@@ -16,18 +16,12 @@ import {
   searchOccurrences,
   searchTotals,
   searchWindow,
-  SORT_LABELS,
   type ActiveFilter,
-  type KindFilter,
-  type MoneyFilter,
   type Occurrence,
   type SearchQuery,
   type SearchTotals,
-  type SortOrder,
-  type StatusFilter,
 } from '@/features/ledger/core/search'
 import {
-  distinctTags,
   installmentLabel,
   projectWindow,
   targetFor,
@@ -38,70 +32,24 @@ import {
   Button,
   Checkbox,
   cn,
-  DateField,
-  Field,
-  FieldGroup,
-  FieldLabel,
+  FloatingAction,
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
   List,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
   Typography,
 } from '@cbrl/design'
-import { ListChecks, Plus, Search, SlidersHorizontal, X } from 'lucide-react'
+import { ListChecks, Plus, Search, X } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useDeferredValue, useMemo, useState } from 'react'
 import { BankMark } from './bank-mark'
 import { useLedgerUi } from './ledger-shell'
 import { Money } from './money'
+import { SearchFiltersMenu } from './search-filters-menu'
 import { SelectionBar, useEntrySelection } from './selection-bar'
-import { AccountSelect, BudgetGroupSelect, CategorySelect, OptionSelect } from './selects'
 import { transactionsHref } from './transactions-link'
 
 const PAGE_SIZE = 50
-
-const SORT_OPTIONS = [
-  ['asc', SORT_LABELS.asc],
-  ['desc', SORT_LABELS.desc],
-] as const
-
-function isSort(value: string): value is SortOrder {
-  return value === 'desc' || value === 'asc'
-}
-
-const KIND_OPTIONS = [
-  ['', 'Todos'],
-  ['income', 'Entradas'],
-  ['expense', 'Saídas'],
-  ['transfer', 'Transferências'],
-] as const
-
-const STATUS_OPTIONS = [
-  ['', 'Todos'],
-  ['paid', 'Pagos'],
-  ['unpaid', 'Não pagos'],
-] as const
-
-const MONEY_OPTIONS = [
-  ['', 'Tudo'],
-  ['available', 'Disponível'],
-  ['benefit', 'Benefícios'],
-] as const
-
-function isKind(value: string): value is KindFilter {
-  return KIND_OPTIONS.some(([k]) => k === value)
-}
-
-function isStatus(value: string): value is StatusFilter {
-  return STATUS_OPTIONS.some(([k]) => k === value)
-}
-
-function isMoney(value: string): value is MoneyFilter {
-  return MONEY_OPTIONS.some(([k]) => k === value)
-}
 
 type Props = {
   /** The whole ledger (the list filters it on the client). */
@@ -173,7 +121,7 @@ export function SearchView({ data, today }: Props) {
     // One column that may shrink below its content: the list rows truncate
     // instead of widening the page on a phone.
     <div className="grid grid-cols-1 gap-4">
-      {/* Phones: the app bar shows the title and the drawer holds the create action. */}
+      {/* Phones: the app bar shows the title and the create action floats. */}
       <div className="flex items-start justify-between gap-3 max-md:sr-only">
         <div className="grid min-w-0 gap-1">
           <Typography variant="pageTitle" as="h1">
@@ -185,6 +133,9 @@ export function SearchView({ data, today }: Props) {
           <Plus /> Nova transação
         </Button>
       </div>
+      <FloatingAction onClick={() => openNew()}>
+        <Plus /> Nova transação
+      </FloatingAction>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <InputGroup className="sm:max-w-xs">
           <InputGroupAddon align="inline-start">
@@ -199,19 +150,19 @@ export function SearchView({ data, today }: Props) {
           />
         </InputGroup>
         <div className="flex items-center gap-2 self-end sm:self-auto">
-          <Button
-            variant={selecting ? 'secondary' : 'outline'}
-            size="sm"
-            aria-pressed={selecting}
-            onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
-          >
-            <ListChecks /> {selecting ? 'Concluir' : 'Selecionar'}
-          </Button>
-          <FiltersPopover
+          {selecting && (
+            <Button variant="secondary" size="sm" onClick={stopSelecting}>
+              <ListChecks /> Concluir
+            </Button>
+          )}
+          <SearchFiltersMenu
             data={data}
             query={query}
-            count={chips.length}
+            chips={chips}
+            today={today}
             range={pickerRange(bounds, today)}
+            selecting={selecting}
+            onToggleSelecting={() => (selecting ? stopSelecting() : setSelecting(true))}
             onChange={update}
             onClear={clearFilters}
           />
@@ -386,156 +337,5 @@ function FilterChip({ chip, onClear }: { chip: ActiveFilter; onClear: () => void
       {chip.label}
       <X />
     </Button>
-  )
-}
-
-function FiltersPopover({
-  data,
-  query,
-  count,
-  range,
-  onChange,
-  onClear,
-}: {
-  data: LedgerData
-  query: SearchQuery
-  /** Years the pickers' month/year selects offer (those with occurrences). */
-  range: { min: string; max: string }
-  /** Filters in use (search text aside), shown on the button. */
-  count: number
-  onChange: (patch: Partial<SearchQuery>) => void
-  onClear: () => void
-}) {
-  const tags = distinctTags(data.entries)
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button variant="outline" size="sm">
-          <SlidersHorizontal /> Filtros
-          {count > 0 && <Badge>{count}</Badge>}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-80">
-        <FieldGroup className="gap-3">
-          <Field>
-            <FieldLabel htmlFor="q-sort">Ordenar</FieldLabel>
-            <OptionSelect
-              id="q-sort"
-              options={SORT_OPTIONS}
-              value={query.sort}
-              onValueChange={(sort) => {
-                if (isSort(sort)) onChange({ sort })
-              }}
-            />
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field>
-              <FieldLabel htmlFor="q-from">De</FieldLabel>
-              <DateField
-                id="q-from"
-                value={query.from}
-                min={range.min}
-                max={range.max}
-                captionLayout="dropdown"
-                placeholder="Início"
-                onValueChange={(from) => onChange({ from })}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="q-to">Até</FieldLabel>
-              <DateField
-                id="q-to"
-                value={query.to}
-                min={range.min}
-                max={range.max}
-                captionLayout="dropdown"
-                placeholder="Fim"
-                onValueChange={(to) => onChange({ to })}
-              />
-            </Field>
-          </div>
-          <Field>
-            <FieldLabel htmlFor="q-kind">Tipo</FieldLabel>
-            <OptionSelect
-              id="q-kind"
-              options={KIND_OPTIONS}
-              value={query.kind}
-              onValueChange={(kind) => {
-                if (isKind(kind)) onChange({ kind })
-              }}
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="q-account">Banco ou conta</FieldLabel>
-            <AccountSelect
-              id="q-account"
-              banks={data.banks}
-              accounts={data.accounts}
-              withBanks
-              allLabel="Todas as contas"
-              value={query.account}
-              onValueChange={(account) => onChange({ account })}
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="q-money">Dinheiro</FieldLabel>
-            <OptionSelect
-              id="q-money"
-              options={MONEY_OPTIONS}
-              value={query.money}
-              onValueChange={(money) => {
-                if (isMoney(money)) onChange({ money })
-              }}
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="q-category">Categoria</FieldLabel>
-            <CategorySelect
-              id="q-category"
-              categories={data.categories}
-              withGroups
-              emptyLabel="Todas"
-              value={query.category}
-              onValueChange={(category) => onChange({ category })}
-            />
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field>
-              <FieldLabel htmlFor="q-budget-group">Grupo</FieldLabel>
-              <BudgetGroupSelect
-                id="q-budget-group"
-                allLabel="Todos"
-                value={query.budgetGroup}
-                budgetGroups={data.budgetGroups}
-                onValueChange={(budgetGroup) => onChange({ budgetGroup })}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="q-tag">Tag</FieldLabel>
-              <OptionSelect
-                id="q-tag"
-                options={[['', 'Todas'], ...tags.map((t) => [t, `#${t}`] as const)]}
-                value={query.tag}
-                onValueChange={(tag) => onChange({ tag })}
-              />
-            </Field>
-          </div>
-          <Field>
-            <FieldLabel htmlFor="q-status">Status</FieldLabel>
-            <OptionSelect
-              id="q-status"
-              options={STATUS_OPTIONS}
-              value={query.status}
-              onValueChange={(status) => {
-                if (isStatus(status)) onChange({ status })
-              }}
-            />
-          </Field>
-          <Button variant="ghost" size="sm" disabled={count === 0} onClick={onClear}>
-            Limpar filtros
-          </Button>
-        </FieldGroup>
-      </PopoverContent>
-    </Popover>
   )
 }

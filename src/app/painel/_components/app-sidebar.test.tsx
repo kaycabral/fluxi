@@ -2,11 +2,10 @@ import { LedgerShell } from '@/features/ledger/ui/ledger-shell'
 import { sampleRefs } from '@/features/ledger/ui/test-fixtures'
 import { switchSpaceAction } from '@/features/spaces/adapters/actions/spaces'
 import type { Space } from '@/features/spaces/core/space'
-import type { AppShellAction } from '@cbrl/design'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AppSidebar, createActionFor } from './app-sidebar'
+import { AppSidebar } from './app-sidebar'
 
 const signOut = vi.fn()
 let pathname = '/painel'
@@ -191,12 +190,12 @@ describe('AppSidebar', () => {
       pathname = '/painel'
     })
 
-    it('puts the page create action in the drawer', async () => {
+    it('keeps the create action out of the drawer (each page floats its own)', async () => {
       pathname = '/painel/transacoes'
       renderSidebar()
       await userEvent.click(screen.getByRole('button', { name: 'Abrir menu' }))
-      await userEvent.click(await screen.findByRole('button', { name: 'Nova transação' }))
-      expect(await screen.findByRole('dialog', { name: 'Nova transação' })).toBeInTheDocument()
+      const drawer = within(await screen.findByRole('dialog'))
+      expect(drawer.queryByRole('button', { name: 'Nova transação' })).toBeNull()
     })
 
     it('opens the settings from the initials, with the spaces and "Sair"', async () => {
@@ -216,27 +215,5 @@ describe('AppSidebar', () => {
       await userEvent.click(within(sheet).getByRole('button', { name: 'Sair' }))
       expect(signOut).toHaveBeenCalled()
     })
-  })
-})
-
-const select = (action: AppShellAction | undefined) => {
-  if (action !== undefined && 'onSelect' in action) action.onSelect()
-}
-
-describe('createActionFor', () => {
-  it('maps each page to its own create flow', () => {
-    const openNew = vi.fn()
-    select(createActionFor('/painel/calendario/2026-11', openNew))
-    expect(openNew).toHaveBeenCalledOnce()
-    expect(createActionFor('/painel/transacoes', openNew)?.label).toBe('Nova transação')
-    const goal = vi.fn()
-    window.addEventListener('fluxi:new-goal', goal)
-    const action = createActionFor('/painel/objetivos', openNew)
-    expect(action?.label).toBe('Novo objetivo')
-    select(action)
-    expect(goal).toHaveBeenCalledOnce()
-    window.removeEventListener('fluxi:new-goal', goal)
-    expect(createActionFor('/painel', openNew)).toBeUndefined()
-    expect(createActionFor('/painel/orcamento', openNew)).toBeUndefined()
   })
 })

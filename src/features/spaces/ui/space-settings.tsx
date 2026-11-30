@@ -51,7 +51,7 @@ export function SpaceIconPicker({
  */
 export function SpaceSettings({ space }: { space: Space }) {
   const [icon, setIcon] = useState<SpaceIconKey>(space.icon)
-  const { formProps, error, pending, saveSoon } = useAutosaveForm({
+  const { formProps, error, pending, saveSoon, saveAction } = useAutosaveForm({
     submit: (formData) =>
       updateSpaceAction({
         id: space.id,
@@ -68,6 +68,8 @@ export function SpaceSettings({ space }: { space: Space }) {
 
   return (
     <form {...formProps}>
+      {/* Phones: the ✓ on the settings bar saves (larger screens save on blur). */}
+      {saveAction}
       <SettingsGroup title="Espaço">
         <SettingsItem htmlFor="space-settings-name" label="Nome" description={error ?? undefined}>
           <Input

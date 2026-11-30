@@ -66,6 +66,47 @@ describe('useGoogleSignIn', () => {
     expect(startSignIn).toHaveBeenCalledOnce()
   })
 
+  describe('in development', () => {
+    const assign = vi.fn<(url: string) => void>()
+
+    function stubDev(status: number): ReturnType<typeof vi.fn> {
+      vi.stubEnv('NODE_ENV', 'development')
+      vi.stubGlobal('location', { ...window.location, assign })
+      const fetchMock = vi.fn(() => Promise.resolve(new Response(null, { status })))
+      vi.stubGlobal('fetch', fetchMock)
+      return fetchMock
+    }
+
+    afterEach(() => {
+      vi.unstubAllEnvs()
+      vi.unstubAllGlobals()
+    })
+
+    it('signs in as the seeded dev user and opens the app', async () => {
+      const fetchMock = stubDev(200)
+
+      const { result } = renderHook(() => useGoogleSignIn())
+      await act(() => result.current.signIn())
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/e2e-signin',
+        expect.objectContaining({ method: 'POST' }),
+      )
+      expect(assign).toHaveBeenCalledWith('/painel')
+      expect(startSignIn).not.toHaveBeenCalled()
+    })
+
+    it('falls back to Google when the test sign-in route is off', async () => {
+      stubDev(404)
+
+      const { result } = renderHook(() => useGoogleSignIn())
+      await act(() => result.current.signIn())
+
+      expect(assign).not.toHaveBeenCalled()
+      expect(startSignIn).toHaveBeenCalledOnce()
+    })
+  })
+
   it('returns to the safe next param', () => {
     searchParams = new URLSearchParams({ next: '/painel?mes=2026-11' })
 

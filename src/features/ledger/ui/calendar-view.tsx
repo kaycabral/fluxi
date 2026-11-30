@@ -30,6 +30,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
+  FloatingAction,
 } from '@cbrl/design'
 import { ChevronDown, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import Link from 'next/link'
@@ -239,7 +240,7 @@ export function CalendarView({
               onView={(next) => go(next, date)}
               onPrefs={savePrefs}
             />
-            {/* Phones: the drawer holds the create action. */}
+            {/* Phones: the create action floats (below). */}
             <Button
               size="lg"
               onClick={() => openNew()}
@@ -250,6 +251,9 @@ export function CalendarView({
             </Button>
           </div>
         </header>
+        <FloatingAction onClick={() => openNew()}>
+          <Plus /> Nova transação
+        </FloatingAction>
         <div className="bg-card mx-1 mb-1 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border md:mx-3 md:mb-3">
           {view === 'month' && <MonthGrid />}
           {(view === 'week' || view === 'day' || view === 'four_days') && (

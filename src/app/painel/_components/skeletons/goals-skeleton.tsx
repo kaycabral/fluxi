@@ -31,7 +31,8 @@ export function GoalsSkeleton() {
       <LoadingStatus />
       <Main {...SKELETON_ROOT}>
         <div className="grid gap-4">
-          <div className="flex items-start justify-between gap-3">
+          {/* Phones: the app bar shows the title and the drawer holds the create action. */}
+          <div className="flex items-start justify-between gap-3 max-md:sr-only">
             <div className="grid gap-1">
               <Typography variant="pageTitle" as="h1">
                 <VisualText text="Objetivos" />

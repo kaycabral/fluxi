@@ -25,7 +25,8 @@ export function BudgetView({
 }) {
   return (
     <div className="grid gap-4">
-      <Typography variant="pageTitle" as="h1">
+      {/* Phones: the app bar shows the title. */}
+      <Typography variant="pageTitle" as="h1" className="max-md:sr-only">
         Orçamento
       </Typography>
       <div className="grid gap-4">

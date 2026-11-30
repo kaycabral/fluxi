@@ -285,7 +285,8 @@ export function DashboardView({
   )
 
   const header = (
-    <div className="flex flex-wrap items-end justify-between gap-3">
+    // Phones: the app bar shows the title.
+    <div className="flex flex-wrap items-end justify-between gap-3 max-md:sr-only">
       <div className="grid gap-1">
         <Typography variant="pageTitle" as="h1">
           Painel

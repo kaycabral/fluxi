@@ -21,7 +21,8 @@ export function TransactionsSkeleton() {
       <LoadingStatus />
       <Main {...SKELETON_ROOT}>
         <div className="grid grid-cols-1 gap-4">
-          <div className="flex items-start justify-between gap-3">
+          {/* Phones: the app bar shows the title and the drawer holds the create action. */}
+          <div className="flex items-start justify-between gap-3 max-md:sr-only">
             <div className="grid min-w-0 gap-1">
               <Typography variant="pageTitle" as="h1">
                 <VisualText text="Transações" />

@@ -109,7 +109,7 @@ export function BudgetSkeleton() {
       <LoadingStatus />
       <Main {...SKELETON_ROOT}>
         <div className="grid gap-4">
-          <Typography variant="pageTitle" as="h1">
+          <Typography variant="pageTitle" as="h1" className="max-md:sr-only">
             <VisualText text="Orçamento" />
           </Typography>
           <div className="grid gap-4">

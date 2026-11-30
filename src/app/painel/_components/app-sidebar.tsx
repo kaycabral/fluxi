@@ -166,11 +166,7 @@ export function Nav({ pathname }: { pathname: string }) {
           <SidebarMenu>
             {NAV.map((item) => (
               <SidebarMenuItem key={item.href}>
-                <SidebarMenuButton
-                  asChild
-                  isActive={isNavItemActive(item, pathname)}
-                  tooltip={item.label}
-                >
+                <SidebarMenuButton asChild isActive={isNavItemActive(item, pathname)}>
                   <Link href={{ pathname: item.href }} onClick={() => setOpenMobile(false)}>
                     <item.icon />
                     <span>{item.label}</span>

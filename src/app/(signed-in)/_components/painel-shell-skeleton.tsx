@@ -97,7 +97,7 @@ export function PainelShellSkeleton() {
     <>
       {/* The one status screen readers hear; the drawing below is inert. */}
       <LoadingStatus />
-      <div {...SKELETON_ROOT} className="h-dvh w-full overflow-hidden">
+      <div {...SKELETON_ROOT} className="h-app w-full overflow-hidden">
         <div className="contents [html[data-sidebar=collapsed]_&]:hidden">
           <ShellSkeleton open pathname={pathname} />
         </div>

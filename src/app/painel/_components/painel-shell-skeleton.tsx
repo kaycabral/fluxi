@@ -111,7 +111,7 @@ function ShellSidebar({ pathname }: { pathname: string }) {
 export function PainelShellSkeleton() {
   const pathname = usePathname()
   return (
-    <TooltipProvider delayDuration={0}>
+    <TooltipProvider>
       <LoadingStatus />
       <div {...SKELETON_ROOT} className="flex h-dvh w-full overflow-hidden">
         <SidebarProvider open className="h-auto w-auto [html[data-sidebar=collapsed]_&]:hidden">

@@ -77,7 +77,7 @@ function BankList({
   health: Readonly<Record<string, ConnectionHealth>>
 }) {
   return (
-    <TooltipProvider delayDuration={150}>
+    <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
           <button

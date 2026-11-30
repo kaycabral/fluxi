@@ -32,7 +32,7 @@ export function HealthDot({ health }: { health: ConnectionHealth }) {
 /** The dot with its own tooltip: the reason and, when known, the next update. */
 export function ConnectionHealthDot({ health }: { health: ConnectionHealth }) {
   return (
-    <TooltipProvider delayDuration={150}>
+    <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
           <button

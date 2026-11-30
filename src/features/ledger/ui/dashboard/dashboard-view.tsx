@@ -93,7 +93,7 @@ function BalanceChart({ balances, today }: { balances: MonthBalance[]; today: Mo
   const up = Math.max(0, ...values)
   const down = Math.max(0, ...values.map((v) => -v))
   return (
-    <TooltipProvider delayDuration={150}>
+    <TooltipProvider>
       <div className="flex min-h-0 flex-1 flex-col gap-2">
         <div
           className="flex min-h-0 flex-1 items-stretch gap-1"

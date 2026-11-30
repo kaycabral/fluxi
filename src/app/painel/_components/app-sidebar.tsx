@@ -76,7 +76,7 @@ export function AppSidebar({
   useSettingsShortcut()
 
   return (
-    <TooltipProvider delayDuration={0}>
+    <TooltipProvider>
       <SidebarProvider open={open} onOpenChange={changeOpen}>
         <SidebarPeekProvider>
           <AppToolbar />

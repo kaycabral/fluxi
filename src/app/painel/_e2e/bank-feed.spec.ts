@@ -149,6 +149,9 @@ test.describe('bank feed in the ledger', () => {
     expect(await fits()).toBe(true)
     await snap(page, 'ui4-conexoes-1280')
     await page.setViewportSize({ width: 390, height: 844 })
+    // Phones open the settings on their home list; the section is one tap away.
+    await page.getByRole('button', { name: 'Conexões' }).click()
+    await expect(settings.getByText(BANK, { exact: true })).toBeVisible()
     expect(await fits()).toBe(true)
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),

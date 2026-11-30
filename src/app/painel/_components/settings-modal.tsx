@@ -4,16 +4,16 @@ import { loadAccountsAction, type AccountsData } from '@/features/ledger/adapter
 import { loadRulesAction } from '@/features/ledger/adapters/actions/categorize'
 import type { CategorizationRule } from '@/features/ledger/core/similar'
 import { AccountsSettings } from '@/features/ledger/ui/accounts-settings'
+import { useAction } from '@/features/ledger/ui/budget/shared'
 import { RulesSettings } from '@/features/ledger/ui/rules-settings'
 import {
   loadConnectionsAction,
+  switchSpaceAction,
   type ConnectionsData,
 } from '@/features/spaces/adapters/actions/spaces'
-import { useAction } from '@/features/ledger/ui/budget/shared'
-import { switchSpaceAction } from '@/features/spaces/adapters/actions/spaces'
 import { switcherSpaces, type Space } from '@/features/spaces/core/space'
-import { SpaceDialog } from '@/features/spaces/ui/space-account-menu'
 import { BankConnections } from '@/features/spaces/ui/bank-connections'
+import { SpaceDialog } from '@/features/spaces/ui/space-account-menu'
 import { SpaceSettings } from '@/features/spaces/ui/space-settings'
 import {
   AccountSettings,
@@ -245,40 +245,43 @@ export function SettingsModal({
   if (key === null) return null
 
   return (
-    <SettingsDialog
-      open
-      // The dialog is only rendered open, so any change of it is a close.
-      onOpenChange={close}
-      sections={SECTIONS}
-      value={key}
-      onValueChange={open}
-      appearance="aparencia"
-      workspaces={
-        spaces === null
-          ? undefined
-          : {
-              items: switcherSpaces(spaces.all).map((s) => ({
-                id: s.id,
-                name: s.name,
-                description: s.kind === 'personal' ? (account.email ?? undefined) : 'Empresa',
-                avatarUrl: s.kind === 'personal' ? account.avatarUrl : null,
-              })),
-              current: spaces.current.id,
-              onSelect: (id) => {
-                if (id !== spaces.current.id) run(() => switchSpaceAction(id))
-              },
-              onAdd: () => setCreating(true),
-              addLabel: 'Novo espaço',
-            }
-      }
-      signOut={onSignOut ? { onSelect: onSignOut } : undefined}
-    >
-      {isLocal(key) ? (
-        <LocalSection section={key} account={account} space={space} />
-      ) : (
-        <LoadedSection loaded={loaded} reload={() => void load()} />
-      )}
+    <>
+      <SettingsDialog
+        open
+        // The dialog is only rendered open, so any change of it is a close.
+        onOpenChange={close}
+        sections={SECTIONS}
+        value={key}
+        onValueChange={open}
+        appearance="aparencia"
+        workspaces={
+          spaces === null
+            ? undefined
+            : {
+                items: switcherSpaces(spaces.all).map((s) => ({
+                  id: s.id,
+                  name: s.name,
+                  description: s.kind === 'personal' ? (account.email ?? undefined) : 'Empresa',
+                  avatarUrl: s.kind === 'personal' ? account.avatarUrl : null,
+                })),
+                current: spaces.current.id,
+                onSelect: (id) => {
+                  if (id !== spaces.current.id) run(() => switchSpaceAction(id))
+                },
+                onAdd: () => setCreating(true),
+                addLabel: 'Novo espaço',
+              }
+        }
+        signOut={onSignOut ? { onSelect: onSignOut } : undefined}
+      >
+        {isLocal(key) ? (
+          <LocalSection section={key} account={account} space={space} />
+        ) : (
+          <LoadedSection loaded={loaded} reload={() => void load()} />
+        )}
+      </SettingsDialog>
+      {/* Outside the sheet: its phone home list does not render the children. */}
       <SpaceDialog open={creating} onOpenChange={setCreating} />
-    </SettingsDialog>
+    </>
   )
 }

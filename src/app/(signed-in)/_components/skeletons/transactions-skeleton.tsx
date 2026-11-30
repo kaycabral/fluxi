@@ -9,7 +9,7 @@ import {
   VisualText,
 } from '@/app/(signed-in)/_components/skeletons/parts'
 import { InputGroup, InputGroupAddon, List, Main, Skeleton, Typography } from '@cbrl/design'
-import { ListChecks, Search, SlidersHorizontal } from 'lucide-react'
+import { ListFilter, Search } from 'lucide-react'
 
 /** Rows shown while loading: a screenful (the real page lists 50 per page). */
 const ROWS = Array.from({ length: 12 }, (_, i) => i)
@@ -21,7 +21,7 @@ export function TransactionsSkeleton() {
       <LoadingStatus />
       <Main {...SKELETON_ROOT}>
         <div className="grid grid-cols-1 gap-4">
-          {/* Phones: the app bar shows the title and the drawer holds the create action. */}
+          {/* Phones: the app bar shows the title and the create action floats. */}
           <div className="flex items-start justify-between gap-3 max-md:sr-only">
             <div className="grid min-w-0 gap-1">
               <Typography variant="pageTitle" as="h1">
@@ -52,26 +52,21 @@ export function TransactionsSkeleton() {
                 <VisualText text="Buscar por descrição" />
               </span>
             </InputGroup>
-            <div className="flex items-center gap-2 self-end sm:self-auto">
-              <ButtonSkeleton
-                variant="outline"
-                size="sm"
-                icon={<ListChecks />}
-                label="Selecionar"
-              />
-              <ButtonSkeleton
-                variant="outline"
-                size="sm"
-                icon={<SlidersHorizontal />}
-                label="Filtros"
-              />
+            {/* Phones filter (and select) from the app bar menu. */}
+            <div className="flex items-center gap-2 self-end max-md:hidden sm:self-auto">
+              <ButtonSkeleton variant="outline" size="sm" icon={<ListFilter />} label="Filtros" />
             </div>
           </div>
           <List
             items={ROWS}
             getKey={(i) => String(i)}
             renderItem={() => ({
-              leading: <Skeleton className="size-2.5 shrink-0 rounded-xs" />,
+              leading: (
+                <>
+                  <Skeleton className="size-9 shrink-0 rounded-lg md:hidden" />
+                  <Skeleton className="size-2.5 shrink-0 rounded-xs max-md:hidden" />
+                </>
+              ),
               title: <TextSkeleton sample="Descrição da transação" />,
               badge: (
                 <span className="hidden gap-1 sm:flex">

@@ -2,7 +2,7 @@ import { LedgerShell } from '@/features/ledger/ui/ledger-shell'
 import { sampleRefs } from '@/features/ledger/ui/test-fixtures'
 import { switchSpaceAction } from '@/features/spaces/adapters/actions/spaces'
 import type { Space } from '@/features/spaces/core/space'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppSidebar } from './app-sidebar'
@@ -207,13 +207,15 @@ describe('AppSidebar', () => {
       const sheet = await screen.findByRole('dialog')
       await userEvent.click(within(sheet).getByRole('button', { name: /Pessoal/ }))
       expect(switchSpaceAction).not.toHaveBeenCalled()
-      await userEvent.click(within(sheet).getByRole('button', { name: /Loja/ }))
-      expect(switchSpaceAction).toHaveBeenCalledWith('s2')
       await userEvent.click(within(sheet).getByRole('button', { name: 'Novo espaço' }))
       expect(await screen.findByRole('dialog', { name: 'Novo espaço' })).toBeInTheDocument()
       await userEvent.keyboard('{Escape}')
       await userEvent.click(within(sheet).getByRole('button', { name: 'Sair' }))
       expect(signOut).toHaveBeenCalled()
+      // Switching spaces closes the settings: the change reads as applied.
+      await userEvent.click(within(sheet).getByRole('button', { name: /Loja/ }))
+      expect(switchSpaceAction).toHaveBeenCalledWith('s2')
+      await waitFor(() => expect(window.location.hash).toBe(''))
     })
   })
 })

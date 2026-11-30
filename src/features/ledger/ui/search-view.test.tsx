@@ -97,6 +97,21 @@ describe('SearchView', () => {
     expect(rows().length).toBeGreaterThan(0)
   })
 
+  it('floats the create action on phones', async () => {
+    const width = window.innerWidth
+    window.innerWidth = 390
+    try {
+      renderSearch()
+      const fab = screen
+        .getAllByRole('button', { name: 'Nova transação' })
+        .find((b) => b.dataset.slot === 'floating-action')
+      await userEvent.click(fab ?? document.body)
+      expect(await screen.findByRole('dialog', { name: 'Nova transação' })).toBeInTheDocument()
+    } finally {
+      window.innerWidth = width
+    }
+  })
+
   it('creates an entry from beside the title', async () => {
     renderSearch()
     await userEvent.click(screen.getByRole('button', { name: 'Nova transação' }))

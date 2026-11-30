@@ -22,12 +22,7 @@ import { parseBRLInput } from '@cbrl/br/money'
 import {
   Button,
   cn,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  CreateDialog,
   Input,
   Label,
   Select,
@@ -181,176 +176,154 @@ export function GoalDialog({
   const targetPlaceholder = placeholderFor(draft.kind, base)
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>{goal === null ? 'Novo objetivo' : goal.name}</DialogTitle>
-          <DialogDescription>
-            Diga o quê e quando. O quanto guardar vem do seu orçamento.
-          </DialogDescription>
-        </DialogHeader>
-
-        <form
-          id="goal-form"
-          className="grid gap-4"
-          onSubmit={(e) => {
-            e.preventDefault()
-            save()
-          }}
-        >
-          {goal === null && (
-            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo">
-              {(['purchase', 'recurring', 'emergency', 'independence'] as const).map((kind) => (
-                <button
-                  key={kind}
-                  type="button"
-                  role="radio"
-                  aria-checked={draft.kind === kind}
-                  onClick={() =>
-                    set({
-                      kind,
-                      budgetGroup: groupFor(kind, groups, draft.budgetGroup),
-                      name:
-                        draft.name === '' || isKindName(draft.name)
-                          ? defaultName(kind)
-                          : draft.name,
-                    })
-                  }
-                  className={cn(
-                    'focus-visible:ring-ring grid rounded-lg border p-2.5 text-left text-sm outline-none focus-visible:ring-2',
-                    draft.kind === kind && 'border-primary bg-primary/5',
-                  )}
-                >
-                  <span className="font-medium">{KIND_LABELS[kind]}</span>
-                  <span className="text-muted-foreground text-xs">{KIND_HINTS[kind]}</span>
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-1.5">
-              <Label htmlFor="goal-name">Nome</Label>
-              <Input
-                id="goal-name"
-                value={draft.name}
-                maxLength={60}
-                onChange={(e) => set({ name: e.target.value })}
-                placeholder="Carro novo"
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="goal-group">Sai do grupo</Label>
-              <Select value={draft.budgetGroup} onValueChange={(v) => set({ budgetGroup: v })}>
-                <SelectTrigger id="goal-group" className="w-full">
-                  <SelectValue placeholder="Escolha" />
-                </SelectTrigger>
-                <SelectContent>
-                  {potGroups.map((g) => (
-                    <SelectItem key={g.key} value={g.key}>
-                      {g.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="goal-target">{targetLabel}</Label>
-              <MoneyInput
-                id="goal-target"
-                value={draft.target}
-                onValueChange={(target) => set({ target })}
-                placeholder={targetPlaceholder}
-              />
-            </div>
-            {dated && (
-              <div className="grid gap-1.5">
-                <Label htmlFor="goal-month">
-                  {draft.kind === 'recurring' ? 'Próxima vez' : 'Até quando'}
-                </Label>
-                <Input
-                  id="goal-month"
-                  type="month"
-                  value={draft.targetMonth}
-                  min={addMonths(today, 1)}
-                  onChange={(e) => set({ targetMonth: e.target.value })}
-                />
-              </div>
-            )}
-            {draft.kind === 'independence' ? (
-              <div className="grid gap-1.5">
-                <Label htmlFor="goal-withdrawal">Taxa de retirada (% ao ano)</Label>
-                <Input
-                  id="goal-withdrawal"
-                  inputMode="decimal"
-                  value={draft.withdrawalPct}
-                  onChange={(e) => set({ withdrawalPct: e.target.value })}
-                />
-              </div>
-            ) : (
-              <div className="grid gap-1.5">
-                <Label htmlFor="goal-monthly">Fatia por mês</Label>
-                <MoneyInput
-                  id="goal-monthly"
-                  value={draft.monthly}
-                  onValueChange={(monthly) => set({ monthly })}
-                />
-              </div>
-            )}
-            <div className="grid gap-1.5">
-              <Label htmlFor="goal-initial">Já tenho guardado</Label>
-              <MoneyInput
-                id="goal-initial"
-                value={draft.initial}
-                onValueChange={(initial) => set({ initial })}
-                disabled={draft.accountId !== NO_ACCOUNT}
-              />
-            </div>
-            <div className="grid gap-1.5 sm:col-span-2">
-              <Label htmlFor="goal-account">Conta dedicada (opcional)</Label>
-              <Select value={draft.accountId} onValueChange={(v) => set({ accountId: v })}>
-                <SelectTrigger id="goal-account" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NO_ACCOUNT}>Nenhuma: saldo pelo que entra no grupo</SelectItem>
-                  {accounts.map((a) => (
-                    <SelectItem key={a.id} value={a.id}>
-                      {a.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <Preview plan={preview} base={base} today={today} />
-        </form>
-
-        <DialogFooter className="gap-2 sm:justify-between">
-          {goal !== null ? (
-            <Button
-              variant="ghost"
-              className="text-destructive"
-              onClick={remove}
-              disabled={pending}
+    <CreateDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={goal === null ? 'Novo objetivo' : goal.name}
+      description="Diga o quê e quando. O quanto guardar vem do seu orçamento."
+      submitLabel="Salvar"
+      canSubmit={draft.budgetGroup !== ''}
+      pending={pending}
+      onSubmit={save}
+      className="md:max-h-[90svh] md:max-w-xl md:overflow-y-auto"
+    >
+      {goal === null && (
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo">
+          {(['purchase', 'recurring', 'emergency', 'independence'] as const).map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              role="radio"
+              aria-checked={draft.kind === kind}
+              onClick={() =>
+                set({
+                  kind,
+                  budgetGroup: groupFor(kind, groups, draft.budgetGroup),
+                  name:
+                    draft.name === '' || isKindName(draft.name) ? defaultName(kind) : draft.name,
+                })
+              }
+              className={cn(
+                'focus-visible:ring-ring grid rounded-lg border p-2.5 text-left text-sm outline-none focus-visible:ring-2',
+                draft.kind === kind && 'border-primary bg-primary/5',
+              )}
             >
-              Excluir
-            </Button>
-          ) : (
-            <span />
-          )}
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={onClose}>
-              Cancelar
-            </Button>
-            <Button type="submit" form="goal-form" disabled={pending || draft.budgetGroup === ''}>
-              Salvar
-            </Button>
+              <span className="font-medium">{KIND_LABELS[kind]}</span>
+              <span className="text-muted-foreground text-xs">{KIND_HINTS[kind]}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
+        <div className="grid gap-1.5">
+          <Label htmlFor="goal-name">Nome</Label>
+          <Input
+            id="goal-name"
+            value={draft.name}
+            maxLength={60}
+            onChange={(e) => set({ name: e.target.value })}
+            placeholder="Carro novo"
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="goal-group">Sai do grupo</Label>
+          <Select value={draft.budgetGroup} onValueChange={(v) => set({ budgetGroup: v })}>
+            <SelectTrigger id="goal-group" className="w-full">
+              <SelectValue placeholder="Escolha" />
+            </SelectTrigger>
+            <SelectContent>
+              {potGroups.map((g) => (
+                <SelectItem key={g.key} value={g.key}>
+                  {g.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="goal-target">{targetLabel}</Label>
+          <MoneyInput
+            id="goal-target"
+            value={draft.target}
+            onValueChange={(target) => set({ target })}
+            placeholder={targetPlaceholder}
+          />
+        </div>
+        {dated && (
+          <div className="grid gap-1.5">
+            <Label htmlFor="goal-month">
+              {draft.kind === 'recurring' ? 'Próxima vez' : 'Até quando'}
+            </Label>
+            <Input
+              id="goal-month"
+              type="month"
+              value={draft.targetMonth}
+              min={addMonths(today, 1)}
+              onChange={(e) => set({ targetMonth: e.target.value })}
+            />
           </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        )}
+        {draft.kind === 'independence' ? (
+          <div className="grid gap-1.5">
+            <Label htmlFor="goal-withdrawal">Taxa de retirada (% ao ano)</Label>
+            <Input
+              id="goal-withdrawal"
+              inputMode="decimal"
+              value={draft.withdrawalPct}
+              onChange={(e) => set({ withdrawalPct: e.target.value })}
+            />
+          </div>
+        ) : (
+          <div className="grid gap-1.5">
+            <Label htmlFor="goal-monthly">Fatia por mês</Label>
+            <MoneyInput
+              id="goal-monthly"
+              value={draft.monthly}
+              onValueChange={(monthly) => set({ monthly })}
+            />
+          </div>
+        )}
+        <div className="grid gap-1.5">
+          <Label htmlFor="goal-initial">Já tenho guardado</Label>
+          <MoneyInput
+            id="goal-initial"
+            value={draft.initial}
+            onValueChange={(initial) => set({ initial })}
+            disabled={draft.accountId !== NO_ACCOUNT}
+          />
+        </div>
+        <div className="grid gap-1.5 sm:col-span-2">
+          <Label htmlFor="goal-account">Conta dedicada (opcional)</Label>
+          <Select value={draft.accountId} onValueChange={(v) => set({ accountId: v })}>
+            <SelectTrigger id="goal-account" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_ACCOUNT}>Nenhuma: saldo pelo que entra no grupo</SelectItem>
+              {accounts.map((a) => (
+                <SelectItem key={a.id} value={a.id}>
+                  {a.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <Preview plan={preview} base={base} today={today} />
+      {goal !== null && (
+        <Button
+          type="button"
+          variant="ghost"
+          className="text-destructive justify-self-start"
+          onClick={remove}
+          disabled={pending}
+        >
+          Excluir
+        </Button>
+      )}
+    </CreateDialog>
   )
 }
 

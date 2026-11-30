@@ -270,7 +270,8 @@ export function SettingsModal({
                 })),
                 current: spaces.current.id,
                 onSelect: (id) => {
-                  if (id !== spaces.current.id) run(() => switchSpaceAction(id))
+                  // Closing once the switch lands says the change was applied.
+                  if (id !== spaces.current.id) run(() => switchSpaceAction(id), undefined, close)
                 },
                 onAdd: () => setCreating(true),
                 addLabel: 'Novo espaço',

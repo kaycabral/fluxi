@@ -1,19 +1,23 @@
 'use client'
 
+import { requestNewGoal } from '@/features/goals/ui/new-goal-request'
+import { useLedgerUi } from '@/features/ledger/ui/ledger-shell'
 import type { Space } from '@/features/spaces/core/space'
 import { type MenuAccount, SpaceAccountMenu } from '@/features/spaces/ui/space-account-menu'
 import { useSignOut } from '@/hooks/use-sign-out'
 import { writeBrowserCookie } from '@/lib/browser-cookie'
 import {
   AppShell,
+  type AppShellAction,
   type AppShellNavLink,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   SidebarMenu,
   SidebarMenuItem,
+  useIsMobile,
 } from '@cbrl/design'
-import { History, LogOut, Settings } from 'lucide-react'
+import { History, LogOut, Plus, Settings } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -60,7 +64,11 @@ export function AppSidebar({
   }
   const pathname = usePathname()
   const signOut = useSignOut()
+  const isMobile = useIsMobile()
+  const { openNew } = useLedgerUi()
   useSettingsShortcut()
+  // Phones only: the page's create button moves to the drawer (desktop keeps it in the page).
+  const primaryAction = isMobile ? createActionFor(pathname, openNew) : undefined
 
   return (
     <AppShell
@@ -70,6 +78,7 @@ export function AppSidebar({
       renderNavLink={renderNavLink}
       open={open}
       onOpenChange={changeOpen}
+      primaryAction={primaryAction}
       // Phones: the round initials open the settings straight away (Claude app).
       mobileAccount={{
         name: account.name,
@@ -118,6 +127,23 @@ export function AppSidebar({
       />
     </AppShell>
   )
+}
+
+const within = (pathname: string, base: string) =>
+  pathname === base || pathname.startsWith(`${base}/`)
+
+/**
+ * The current page's create action, as the phone drawer shows it: the same
+ * label and the same flow as the page's own button (hidden below `md`).
+ */
+export function createActionFor(pathname: string, openNew: () => void): AppShellAction | undefined {
+  if (within(pathname, '/painel/transacoes') || within(pathname, '/painel/calendario')) {
+    return { label: 'Nova transação', icon: Plus, onSelect: () => openNew() }
+  }
+  if (within(pathname, '/painel/objetivos')) {
+    return { label: 'Novo objetivo', icon: Plus, onSelect: requestNewGoal }
+  }
+  return undefined
 }
 
 /** Ctrl/⌘+, opens the settings (as in the Claude app). */

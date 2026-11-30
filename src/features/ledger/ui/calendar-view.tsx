@@ -239,7 +239,13 @@ export function CalendarView({
               onView={(next) => go(next, date)}
               onPrefs={savePrefs}
             />
-            <Button size="lg" onClick={() => openNew()} aria-keyshortcuts="N">
+            {/* Phones: the drawer holds the create action. */}
+            <Button
+              size="lg"
+              onClick={() => openNew()}
+              aria-keyshortcuts="N"
+              className="max-md:hidden"
+            >
               <Plus /> Nova transação
             </Button>
           </div>

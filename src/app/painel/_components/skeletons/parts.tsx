@@ -132,7 +132,8 @@ export function PageHeaderSkeleton({
   return (
     <div
       className={cn(
-        'flex justify-between gap-3',
+        // Phones: the app bar shows the title and the drawer holds the action.
+        'flex justify-between gap-3 max-md:sr-only',
         align === 'end' ? 'flex-wrap items-end' : 'items-start',
       )}
     >

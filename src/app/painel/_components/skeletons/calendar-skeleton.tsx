@@ -246,7 +246,7 @@ export function CalendarSkeleton() {
               ))}
               <ChevronDown />
             </Button>
-            <Button size="lg" disabled tabIndex={-1}>
+            <Button size="lg" disabled tabIndex={-1} className="max-md:hidden">
               <Plus /> <VisualText text="Nova transação" />
             </Button>
           </div>

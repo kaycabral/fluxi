@@ -26,7 +26,7 @@ import {
   Skeleton,
   TooltipProvider,
 } from '@cbrl/design'
-import { ChevronsUpDown, PanelLeftIcon } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ChevronsUpDown, PanelLeftIcon } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 
 /** The skeleton of the screen at `pathname` (the legacy screens get the generic one). */
@@ -64,12 +64,12 @@ export function GenericContentSkeleton() {
  */
 function ShellSidebar({ pathname }: { pathname: string }) {
   return (
-    <Sidebar collapsible="icon">
-      <SidebarHeader>
-        <div className="flex items-center gap-2 px-2 py-1.5 group-data-[collapsible=icon]:px-1">
+    <Sidebar collapsible="offcanvas">
+      <SidebarHeader className="md:pt-12">
+        <div className="flex items-center gap-2 px-2 py-1.5">
           <span className="inline-flex items-center gap-2 text-base font-bold tracking-tight">
             <BrandMark />
-            <VisualText text="Fluxi" className="group-data-[collapsible=icon]:sr-only" />
+            <VisualText text="Fluxi" />
           </span>
         </div>
       </SidebarHeader>
@@ -132,6 +132,15 @@ export function PainelShellSkeleton() {
           <ShellSidebar pathname={pathname} />
         </SidebarProvider>
         <SidebarInset>
+          {/* The toolbar's place (toggle, back, forward), inert until it loads. */}
+          <div className="fixed top-0 left-0 z-50 hidden h-12 items-center gap-0.5 px-2 md:flex">
+            {[PanelLeftIcon, ChevronLeft, ChevronRight].map((Icon, i) => (
+              <Button key={i} variant="ghost" size="icon-sm" disabled tabIndex={-1}>
+                <Icon />
+              </Button>
+            ))}
+          </div>
+          <div aria-hidden className="hidden h-12 shrink-0 md:block" />
           <header className="border-border bg-card/60 z-30 flex h-14 shrink-0 items-center gap-3 border-b px-4 backdrop-blur md:hidden">
             <Button variant="ghost" size="icon-sm" disabled tabIndex={-1}>
               <PanelLeftIcon />

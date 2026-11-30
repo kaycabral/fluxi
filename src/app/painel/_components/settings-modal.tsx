@@ -1,7 +1,11 @@
 'use client'
 
 import { AccountSettings, type SettingsAccount } from '@/components/app-chrome/account-settings'
-import { SettingsDialog } from '@/components/app-chrome/settings-dialog'
+import {
+  SettingsDialog,
+  SettingsGroup,
+  SettingsItem,
+} from '@/components/app-chrome/settings-dialog'
 import { ThemeSetting } from '@/components/app-chrome/theme-setting'
 import { loadAccountsAction, type AccountsData } from '@/features/ledger/adapters/actions/accounts'
 import { loadRulesAction } from '@/features/ledger/adapters/actions/categorize'
@@ -13,9 +17,8 @@ import {
   type ConnectionsData,
 } from '@/features/spaces/adapters/actions/spaces'
 import { BankConnections } from '@/features/spaces/ui/bank-connections'
-import { useSignOut } from '@/hooks/use-sign-out'
-import { Button, SettingsSection, Skeleton, useHashSection } from '@cbrl/design'
-import { CircleUser, Landmark, Link2, SlidersHorizontal, Wand2 } from 'lucide-react'
+import { Button, Skeleton, useHashSection } from '@cbrl/design'
+import { CircleUser, Landmark, Link2, Palette, Wand2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 /**
@@ -29,19 +32,22 @@ const SETTINGS_HASH = 'configuracoes'
 
 const SECTIONS = [
   {
-    key: 'geral',
-    label: 'Geral',
-    icon: SlidersHorizontal,
-    keywords: ['aparência', 'tema', 'modo', 'claro', 'escuro', 'sistema', 'cores'],
-  },
-  {
     key: 'conta',
     label: 'Conta',
     icon: CircleUser,
-    keywords: ['perfil', 'nome', 'e-mail', 'email', 'sair', 'sessão', 'dispositivos', 'logout'],
+    group: 'conta',
+    keywords: ['perfil', 'nome', 'e-mail', 'email', 'sair', 'sessão', 'aparelhos', 'logout'],
+  },
+  {
+    key: 'aparencia',
+    label: 'Aparência',
+    icon: Palette,
+    group: 'app',
+    keywords: ['geral', 'tema', 'modo', 'claro', 'escuro', 'sistema', 'cores'],
   },
   {
     key: 'contas',
+    group: 'fluxi',
     label: 'Contas bancárias',
     icon: Landmark,
     keywords: ['saldo', 'banco', 'renomear', 'arquivar', 'cartão'],
@@ -50,6 +56,7 @@ const SECTIONS = [
   },
   {
     key: 'conexoes',
+    group: 'fluxi',
     label: 'Conexões',
     icon: Link2,
     keywords: ['banco', 'open finance', 'sincronizar', 'espaço', 'conectar'],
@@ -58,6 +65,7 @@ const SECTIONS = [
   },
   {
     key: 'regras',
+    group: 'fluxi',
     label: 'Regras',
     icon: Wand2,
     keywords: ['categoria', 'categorizar', 'classificar', 'automático', 'grupo'],
@@ -68,9 +76,9 @@ const SECTIONS = [
 
 type SectionKey = (typeof SECTIONS)[number]['key']
 /** Sections drawn from what the client already has (no server load). */
-type LocalKey = Extract<SectionKey, 'geral' | 'conta'>
+type LocalKey = Extract<SectionKey, 'aparencia' | 'conta'>
 type LoadedKey = Exclude<SectionKey, LocalKey>
-const isLocal = (key: SectionKey): key is LocalKey => key === 'geral' || key === 'conta'
+const isLocal = (key: SectionKey): key is LocalKey => key === 'aparencia' || key === 'conta'
 
 const SECTION_KEYS: readonly SectionKey[] = SECTIONS.map((s) => s.key)
 
@@ -137,29 +145,23 @@ function ConnectionsSection({ data, reload }: { data: ConnectionsData; reload: (
   )
 }
 
-function GeneralSection() {
+function AppearanceSection() {
   return (
-    <SettingsSection title="Aparência" description="Siga o tema do sistema ou escolha um fixo.">
-      <ThemeSetting labels={{ group: 'Tema', system: 'Sistema', light: 'Claro', dark: 'Escuro' }} />
-    </SettingsSection>
+    <SettingsGroup title="Geral">
+      <SettingsItem label="Tema">
+        <ThemeSetting
+          labels={{ group: 'Tema', system: 'Sistema', light: 'Claro', dark: 'Escuro' }}
+        />
+      </SettingsItem>
+    </SettingsGroup>
   )
 }
 
 function AccountSection({ account }: { account: SettingsAccount }) {
-  const signOut = useSignOut()
   return (
     <AccountSettings
       account={account}
-      onSignOut={() => signOut()}
-      onSignOutEverywhere={() => signOut({ scope: 'global' })}
-      labels={{
-        signOut: 'Sair',
-        signOutTitle: 'Sair',
-        signOutDescription: 'Encerra a sessão neste dispositivo.',
-        signOutEverywhere: 'Sair de todos',
-        signOutEverywhereTitle: 'Sair de todos os dispositivos',
-        signOutEverywhereDescription: 'Encerra todas as sessões desta conta, inclusive esta.',
-      }}
+      labels={{ profile: 'Perfil', photo: 'Foto de perfil', name: 'Nome', email: 'E-mail' }}
     />
   )
 }
@@ -175,7 +177,7 @@ function LoadedSection({ loaded, reload }: { loaded: Loaded | null; reload: () =
 }
 
 function LocalSection({ section, account }: { section: LocalKey; account: SettingsAccount }) {
-  if (section === 'geral') return <GeneralSection />
+  if (section === 'aparencia') return <AppearanceSection />
   return <AccountSection account={account} />
 }
 
@@ -208,9 +210,11 @@ export function SettingsModal({ account }: { account: SettingsAccount }) {
       value={key}
       onValueChange={open}
       labels={{
+        title: 'Configurações',
+        clearSearch: 'Limpar busca',
         nav: 'Seções de configuração',
         search: 'Buscar configurações',
-        searchPlaceholder: 'Buscar',
+        searchPlaceholder: 'Procurar',
         noResults: 'Nada encontrado',
       }}
     >

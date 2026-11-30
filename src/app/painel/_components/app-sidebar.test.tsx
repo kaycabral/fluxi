@@ -107,13 +107,13 @@ describe('AppSidebar', () => {
       'Loja',
       'Novo espaço…',
       'Editar espaço…',
-      'Configurações',
+      'ConfiguraçõesCtrl+,',
       'Telas antigas',
       'Sair',
     ])
     expect(within(menu).getByRole('menuitem', { name: 'Configurações' })).toHaveAttribute(
       'href',
-      '#configuracoes/geral',
+      '#configuracoes/conta',
     )
     expect(within(menu).getByRole('menuitem', { name: 'Telas antigas' })).toHaveAttribute(
       'href',
@@ -121,9 +121,7 @@ describe('AppSidebar', () => {
     )
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'Configurações' }))
     expect(
-      within(await screen.findByRole('dialog', { name: 'Geral' })).getByRole('radiogroup', {
-        name: 'Tema',
-      }),
+      within(await screen.findByRole('region', { name: 'Conta' })).getByText('Perfil'),
     ).toBeVisible()
     window.history.replaceState(null, '', '/painel')
     await userEvent.keyboard('{Escape}')
@@ -152,7 +150,7 @@ describe('AppSidebar', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((i) => i.textContent?.trim()),
-    ).toEqual(['Configurações', 'Telas antigas', 'Sair'])
+    ).toEqual(['ConfiguraçõesCtrl+,', 'Telas antigas', 'Sair'])
   })
 
   it('hides the old screens when they are off (production)', async () => {

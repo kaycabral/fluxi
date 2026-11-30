@@ -4,18 +4,12 @@ import { getSupabaseBrowserClient } from '@cbrl/supabase/client'
 import { useRouter } from 'next/navigation'
 import { useCallback } from 'react'
 
-/**
- * Signs out and goes home. `scope: 'global'` ends every session of the
- * account (all devices); the default ends only this one.
- */
+/** Signs out of this device only (other sessions stay) and goes home. */
 export function useSignOut() {
   const router = useRouter()
-  return useCallback(
-    async (options?: { scope?: 'local' | 'global' }) => {
-      await getSupabaseBrowserClient()?.auth.signOut({ scope: options?.scope ?? 'local' })
-      router.push('/')
-      router.refresh()
-    },
-    [router],
-  )
+  return useCallback(async () => {
+    await getSupabaseBrowserClient()?.auth.signOut({ scope: 'local' })
+    router.push('/')
+    router.refresh()
+  }, [router])
 }

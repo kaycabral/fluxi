@@ -64,7 +64,7 @@ test.describe('connection status', () => {
 
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/painel#configuracoes/conexoes')
-    const settings = page.getByRole('dialog', { name: 'Conexões' })
+    const settings = page.getByRole('region', { name: 'Conexões' })
     await expect(
       settings.getByRole('button', {
         name: /^Conexão: Atualizada (hoje|ontem) às .*Próxima atualização/,

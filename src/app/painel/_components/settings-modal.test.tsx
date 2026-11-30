@@ -30,8 +30,6 @@ vi.mock('@/features/ledger/adapters/actions/accounts', () => ({
   setAccountArchivedAction: (i: unknown) => setAccountArchivedAction(i),
   renameAccountAction: (i: unknown) => renameAccountAction(i),
 }))
-const signOut = vi.fn<(options?: { scope?: 'local' | 'global' }) => Promise<void>>()
-vi.mock('@/hooks/use-sign-out', () => ({ useSignOut: () => signOut }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const PERSONAL = { id: '00000000-0000-4000-8000-000000000001', name: 'Pessoal' } as const
@@ -75,7 +73,7 @@ describe('SettingsModal', () => {
   it('opens on #configuracoes/conexoes with the sections nav and the connections', async () => {
     loadConnectionsAction.mockResolvedValue({ ok: true, data: DATA })
     openAt(settingsHash('conexoes'))
-    const dialog = await screen.findByRole('dialog', { name: 'Conexões' })
+    const dialog = await screen.findByRole('region', { name: 'Conexões' })
     expect(
       within(screen.getByRole('navigation', { name: 'Seções de configuração' })).getByRole(
         'button',
@@ -100,9 +98,9 @@ describe('SettingsModal', () => {
     expect(window.location.hash).toBe('')
   })
 
-  it('shows the theme choice under Geral without loading anything', async () => {
-    openAt(settingsHash('geral'))
-    const dialog = await screen.findByRole('dialog', { name: 'Geral' })
+  it('shows the theme choice under Aparência without loading anything', async () => {
+    openAt(settingsHash('aparencia'))
+    const dialog = await screen.findByRole('region', { name: 'Aparência' })
     const theme = within(dialog).getByRole('radiogroup', { name: 'Tema' })
     expect(
       within(theme)
@@ -112,22 +110,18 @@ describe('SettingsModal', () => {
     expect(loadConnectionsAction).not.toHaveBeenCalled()
   })
 
-  it('shows the account and signs out here or everywhere', async () => {
-    signOut.mockResolvedValue()
+  it('shows the profile under Conta, with no sign-out (that stays in the user menu)', async () => {
     openAt(settingsHash('conta'))
-    const dialog = await screen.findByRole('dialog', { name: 'Conta' })
-    expect(dialog).toHaveTextContent('Ana Souza')
-    expect(dialog).toHaveTextContent('ana@example.com')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Sair' }))
-    expect(signOut).toHaveBeenLastCalledWith()
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Sair de todos' }))
-    expect(signOut).toHaveBeenLastCalledWith({ scope: 'global' })
+    const section = await screen.findByRole('region', { name: 'Conta' })
+    expect(section).toHaveTextContent('Ana Souza')
+    expect(section).toHaveTextContent('ana@example.com')
+    expect(within(section).queryByRole('button', { name: /Sair/ })).not.toBeInTheDocument()
   })
 
   it('filters the sections by name or keyword, ignoring accents', async () => {
     loadRulesAction.mockReturnValue(new Promise<RulesLoaded>(() => undefined))
-    openAt(settingsHash('geral'))
-    await screen.findByRole('dialog', { name: 'Geral' })
+    openAt(settingsHash('aparencia'))
+    await screen.findByRole('region', { name: 'Aparência' })
     const nav = screen.getByRole('navigation', { name: 'Seções de configuração' })
     const search = screen.getByRole('searchbox', { name: 'Buscar configurações' })
 
@@ -136,9 +130,14 @@ describe('SettingsModal', () => {
       within(nav)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Geral'])
+    ).toEqual(['Aparência'])
 
-    await userEvent.clear(search)
+    // The clear button empties the search and keeps the focus there.
+    await userEvent.click(screen.getByRole('button', { name: 'Limpar busca' }))
+    expect(search).toHaveValue('')
+    expect(search).toHaveFocus()
+    expect(within(nav).getAllByRole('button')).toHaveLength(5)
+
     await userEvent.type(search, 'categoria{Enter}')
     expect(window.location.hash).toBe('#configuracoes/regras')
 
@@ -241,7 +240,7 @@ describe('SettingsModal', () => {
     setAccountArchivedAction.mockResolvedValue({ ok: true })
     renameAccountAction.mockResolvedValue({ ok: true })
     openAt(settingsHash('contas'))
-    const dialog = await screen.findByRole('dialog', { name: 'Contas bancárias' })
+    const dialog = await screen.findByRole('region', { name: 'Contas bancárias' })
     const btg = await within(dialog).findByRole('region', { name: 'BTG' })
     expect(within(btg).getByText(/Conta corrente · saldo hoje/)).toBeInTheDocument()
     expect(within(btg).getByRole('button', { name: 'Arquivar Cartão' })).toBeDisabled()
@@ -272,7 +271,7 @@ describe('SettingsModal', () => {
   it('offers to retry when the accounts cannot be loaded', async () => {
     loadAccountsAction.mockRejectedValue(new Error('down'))
     openAt(settingsHash('contas'))
-    const dialog = await screen.findByRole('dialog', { name: 'Contas bancárias' })
+    const dialog = await screen.findByRole('region', { name: 'Contas bancárias' })
     expect(await within(dialog).findByText('Não foi possível carregar as contas.')).toBeVisible()
     expect(within(dialog).getByRole('button', { name: 'Tentar de novo' })).toBeVisible()
   })
@@ -295,14 +294,14 @@ describe('SettingsModal', () => {
       ],
     })
     openAt(settingsHash('regras'))
-    const dialog = await screen.findByRole('dialog', { name: 'Regras' })
+    const dialog = await screen.findByRole('region', { name: 'Regras' })
     expect(await within(dialog).findByText('“atm veneza”')).toBeVisible()
   })
 
   it('offers to retry when the rules cannot be loaded', async () => {
     loadRulesAction.mockRejectedValue(new Error('down'))
     openAt(settingsHash('regras'))
-    const dialog = await screen.findByRole('dialog', { name: 'Regras' })
+    const dialog = await screen.findByRole('region', { name: 'Regras' })
     expect(await within(dialog).findByText('Não foi possível carregar as regras.')).toBeVisible()
   })
 })

@@ -151,7 +151,7 @@ test.describe('categorize once, replicate', () => {
 
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/painel#configuracoes/conexoes')
-    const connections = page.getByRole('dialog', { name: 'Conexões' })
+    const connections = page.getByRole('region', { name: 'Conexões' })
     await expect(connections.getByText('••1234')).toBeVisible()
     await snap(page, 'ui5-conexoes-hint')
 
@@ -201,7 +201,7 @@ test.describe('categorize once, replicate', () => {
 
     await page.goto('about:blank')
     await page.goto('/painel#configuracoes/regras')
-    const rulesDialog = page.getByRole('dialog', { name: 'Regras' })
+    const rulesDialog = page.getByRole('region', { name: 'Regras' })
     await expect(rulesDialog.getByText('“atm veneza”')).toBeVisible()
     await expect(rulesDialog.getByText(/R\$\s9,00 a R\$\s12,00 → Padaria/)).toBeVisible()
     await snap(page, 'ui5-rules')

@@ -34,13 +34,13 @@ test.describe('signed in', () => {
     await expect(menu).toContainText(user.email)
     await expect(menu.getByRole('menuitem', { name: 'Sair' })).toBeVisible()
     await menu.getByRole('menuitem', { name: 'Configurações' }).click()
-    await expect(page).toHaveURL(/\/painel#configuracoes\/geral$/)
-    const settings = page.getByRole('dialog', { name: 'Geral' })
-    await expect(settings.getByRole('radiogroup', { name: 'Tema' })).toBeVisible()
+    await expect(page).toHaveURL(/\/painel#configuracoes\/conta$/)
+    const settings = page.getByRole('dialog', { name: 'Configurações' })
+    await expect(settings.getByRole('region', { name: 'Conta' })).toContainText(user.email)
     await settings.getByRole('searchbox', { name: 'Buscar configurações' }).fill('conexao')
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/painel#configuracoes\/conexoes$/)
-    await expect(page.getByRole('dialog', { name: 'Conexões' })).toContainText(
+    await expect(page.getByRole('region', { name: 'Conexões' })).toContainText(
       'Nenhuma conexão ainda.',
     )
     await page.keyboard.press('Escape')
@@ -51,7 +51,7 @@ test.describe('signed in', () => {
     for (const address of ['/painel/configuracoes', '/painel/conexoes']) {
       await page.goto(address)
       await expect(page).toHaveURL(/\/painel#configuracoes\/conexoes$/)
-      await expect(page.getByRole('dialog', { name: 'Conexões' })).toBeVisible()
+      await expect(page.getByRole('region', { name: 'Conexões' })).toBeVisible()
     }
   })
 
@@ -61,7 +61,7 @@ test.describe('signed in', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Painel' })).toBeVisible()
     // Only the fragment changes: the browser navigates in the same document.
     await page.goto('/painel#configuracoes/regras')
-    await expect(page.getByRole('dialog', { name: 'Regras' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Regras' })).toBeVisible()
     await expect(page).toHaveURL(/\/painel#configuracoes\/regras$/)
     await page.getByRole('button', { name: 'Conexões' }).click()
     await expect(page).toHaveURL(/\/painel#configuracoes\/conexoes$/)

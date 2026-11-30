@@ -1,14 +1,16 @@
 'use client'
 
-import { cn, RadioGroup, RadioGroupItem } from '@cbrl/design'
+import { cn, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@cbrl/design'
 import { Monitor, Moon, Sun } from 'lucide-react'
 import { useTheme } from 'next-themes'
+import { RadioGroup } from 'radix-ui'
 import { useSyncExternalStore } from 'react'
 
 /*
  * Candidate for `@cbrl/design`: the standard theme choice of every settings
- * modal (system, light, dark), on top of the `ThemeProvider` (next-themes)
- * the DS already ships. Free of app imports so it can move as is.
+ * modal (system, light, dark) as the Claude app draws it — a compact segmented
+ * control of three icons — on top of the `ThemeProvider` (next-themes) the DS
+ * already ships. Free of app imports so it can move as is.
  */
 
 export type ThemeChoice = 'system' | 'light' | 'dark'
@@ -44,7 +46,7 @@ function useHydrated() {
   )
 }
 
-/** Three tiles (system, light, dark); the choice is stored by next-themes. */
+/** System, light or dark as three icon segments; next-themes stores the choice. */
 export function ThemeSetting({
   labels: labelsProp,
   className,
@@ -58,22 +60,29 @@ export function ThemeSetting({
   const value = hydrated ? (theme ?? 'system') : undefined
 
   return (
-    <RadioGroup
-      aria-label={labels.group}
-      value={value}
-      onValueChange={setTheme}
-      className={cn('grid grid-cols-3 gap-2', className)}
-    >
-      {CHOICES.map(({ value: choice, icon: Icon }) => (
-        <label
-          key={choice}
-          className="border-input hover:bg-muted/50 has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/5 has-focus-visible:ring-ring/50 flex cursor-pointer flex-col items-center gap-2 rounded-lg border p-3 text-sm transition-colors has-focus-visible:ring-3"
-        >
-          <Icon aria-hidden className="text-muted-foreground size-5" />
-          <span>{labels[choice]}</span>
-          <RadioGroupItem value={choice} aria-label={labels[choice]} className="sr-only" />
-        </label>
-      ))}
-    </RadioGroup>
+    <TooltipProvider>
+      <RadioGroup.Root
+        aria-label={labels.group}
+        value={value}
+        onValueChange={setTheme}
+        orientation="horizontal"
+        className={cn('inline-flex gap-0.5', className)}
+      >
+        {CHOICES.map(({ value: choice, icon: Icon }) => (
+          <Tooltip key={choice}>
+            <TooltipTrigger asChild>
+              <RadioGroup.Item
+                value={choice}
+                aria-label={labels[choice]}
+                className="text-muted-foreground hover:text-foreground data-[state=checked]:bg-foreground/10 data-[state=checked]:text-foreground focus-visible:ring-ring/50 flex size-7 cursor-pointer items-center justify-center rounded-sm transition-colors outline-none focus-visible:ring-2"
+              >
+                <Icon aria-hidden className="size-4" />
+              </RadioGroup.Item>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">{labels[choice]}</TooltipContent>
+          </Tooltip>
+        ))}
+      </RadioGroup.Root>
+    </TooltipProvider>
   )
 }

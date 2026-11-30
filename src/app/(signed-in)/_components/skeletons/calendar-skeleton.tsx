@@ -217,11 +217,7 @@ export function CalendarSkeleton() {
   return (
     <>
       <LoadingStatus />
-      <section
-        {...SKELETON_ROOT}
-        data-fills-viewport=""
-        className="flex h-[calc(100svh-3.5rem)] flex-col md:h-svh"
-      >
+      <section {...SKELETON_ROOT} data-fills-viewport="" className="flex h-full flex-col">
         <header className="flex min-h-16 flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 md:px-4">
           <Button variant="outline" size="lg" disabled tabIndex={-1}>
             <VisualText text="Hoje" />

@@ -114,13 +114,22 @@ test.describe('spaces', () => {
     await create.getByRole('button', { name: 'Criar espaço' }).click()
     await expect(trigger('Loja E2E')).toBeVisible()
 
+    // Editing the current space lives in Configurações → Espaço and saves itself.
     await trigger('Loja E2E').click()
-    await page.getByRole('menuitem', { name: 'Editar espaço…' }).click()
-    const edit = page.getByRole('dialog', { name: 'Editar espaço' })
+    await page.getByRole('menuitem', { name: 'Configurações' }).click()
+    await page
+      .getByRole('navigation', { name: 'Seções de configuração' })
+      .getByRole('button', { name: 'Espaço' })
+      .click()
+    const edit = page.getByRole('region', { name: 'Espaço' })
     await edit.getByLabel('Nome').fill('Casa E2E')
+    await edit.getByLabel('Nome').press('Enter')
+    await expect(page.getByText('Espaço atualizado.').first()).toBeVisible()
     await edit.getByRole('radio', { name: 'Casa' }).click()
-    await edit.getByRole('button', { name: 'Salvar' }).click()
-    await expect(edit).toBeHidden()
+    await expect(edit.getByRole('radio', { name: 'Casa' })).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByText('Espaço atualizado.')).toHaveCount(2)
+    // The modal hides the sidebar from assistive tech: check it once closed.
+    await page.keyboard.press('Escape')
     await expect(trigger('Casa E2E')).toBeVisible()
     await trigger('Casa E2E').click()
     await expect(

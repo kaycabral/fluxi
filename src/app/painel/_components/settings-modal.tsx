@@ -195,11 +195,12 @@ function LocalSection({
 }) {
   if (section === 'aparencia') return <AppearanceSection />
   if (section === 'espaco') {
-    // Keyed so a save (the painel refreshes with the new space) resets the fields.
+    // Keyed by id only: the refresh after a save must not remount the form
+    // (a pending icon save would be lost), only a switch of space resets it.
     return space === null ? (
       <p className="text-muted-foreground text-sm">Não foi possível carregar o espaço.</p>
     ) : (
-      <SpaceSettings key={`${space.id}:${space.name}:${space.icon}`} space={space} />
+      <SpaceSettings key={space.id} space={space} />
     )
   }
   return <AccountSection account={account} />

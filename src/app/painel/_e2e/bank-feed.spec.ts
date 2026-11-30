@@ -257,13 +257,13 @@ test.describe('bank feed in the ledger', () => {
     await page.goto('about:blank')
     await page.goto('/painel#configuracoes/contas')
     const settings = page.getByRole('region', { name: 'Contas bancárias' })
-    await expect(settings.getByRole('region', { name: 'Arquivo E2E' })).toBeVisible()
+    await expect(settings.getByRole('list', { name: 'Arquivo E2E' })).toBeVisible()
     await snap(page, 'ui3-contas')
     await settings.getByRole('button', { name: 'Arquivar Velha E2E' }).click()
     const confirm = page.getByRole('alertdialog')
     await expect(confirm).toContainText('deixam de contar em qualquer lugar')
     await confirm.getByRole('button', { name: 'Arquivar' }).click()
-    await expect(settings.getByRole('button', { name: /Arquivadas/ })).toBeVisible()
+    await expect(settings.getByRole('button', { name: /^Mostrar \(/ })).toBeVisible()
     await expect
       .poll(async () => {
         const [row] = await db
@@ -283,9 +283,9 @@ test.describe('bank feed in the ledger', () => {
     await page.goto('about:blank')
     await page.goto('/painel#configuracoes/contas')
     const again = page.getByRole('region', { name: 'Contas bancárias' })
-    await again.getByRole('button', { name: /Arquivadas/ }).click()
+    await again.getByRole('button', { name: /^Mostrar \(/ }).click()
     await again.getByRole('button', { name: 'Desarquivar Velha E2E' }).click()
-    await expect(again.getByRole('region', { name: 'Arquivo E2E' })).toBeVisible()
+    await expect(again.getByRole('list', { name: 'Arquivo E2E' })).toBeVisible()
     await counted()
   })
 })

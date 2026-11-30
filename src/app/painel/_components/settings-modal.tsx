@@ -1,12 +1,5 @@
 'use client'
 
-import { AccountSettings, type SettingsAccount } from '@/components/app-chrome/account-settings'
-import {
-  SettingsDialog,
-  SettingsGroup,
-  SettingsItem,
-} from '@/components/app-chrome/settings-dialog'
-import { ThemeSetting } from '@/components/app-chrome/theme-setting'
 import { loadAccountsAction, type AccountsData } from '@/features/ledger/adapters/actions/accounts'
 import { loadRulesAction } from '@/features/ledger/adapters/actions/categorize'
 import type { CategorizationRule } from '@/features/ledger/core/similar'
@@ -17,7 +10,17 @@ import {
   type ConnectionsData,
 } from '@/features/spaces/adapters/actions/spaces'
 import { BankConnections } from '@/features/spaces/ui/bank-connections'
-import { Button, Skeleton, useHashSection } from '@cbrl/design'
+import {
+  AccountSettings,
+  Button,
+  SettingsDialog,
+  SettingsGroup,
+  SettingsItem,
+  Skeleton,
+  ThemeSetting,
+  useHashSection,
+  type SettingsAccount,
+} from '@cbrl/design'
 import { CircleUser, Landmark, Link2, Palette, Wand2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -149,21 +152,14 @@ function AppearanceSection() {
   return (
     <SettingsGroup title="Geral">
       <SettingsItem label="Tema">
-        <ThemeSetting
-          labels={{ group: 'Tema', system: 'Sistema', light: 'Claro', dark: 'Escuro' }}
-        />
+        <ThemeSetting />
       </SettingsItem>
     </SettingsGroup>
   )
 }
 
 function AccountSection({ account }: { account: SettingsAccount }) {
-  return (
-    <AccountSettings
-      account={account}
-      labels={{ profile: 'Perfil', photo: 'Foto de perfil', name: 'Nome', email: 'E-mail' }}
-    />
-  )
+  return <AccountSettings account={account} />
 }
 
 function LoadedSection({ loaded, reload }: { loaded: Loaded | null; reload: () => void }) {
@@ -209,14 +205,6 @@ export function SettingsModal({ account }: { account: SettingsAccount }) {
       sections={SECTIONS}
       value={key}
       onValueChange={open}
-      labels={{
-        title: 'Configurações',
-        clearSearch: 'Limpar busca',
-        nav: 'Seções de configuração',
-        search: 'Buscar configurações',
-        searchPlaceholder: 'Procurar',
-        noResults: 'Nada encontrado',
-      }}
     >
       {isLocal(key) ? (
         <LocalSection section={key} account={account} />

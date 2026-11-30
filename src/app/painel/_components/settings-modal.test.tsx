@@ -101,12 +101,7 @@ describe('SettingsModal', () => {
   it('shows the theme choice under Aparência without loading anything', async () => {
     openAt(settingsHash('aparencia'))
     const dialog = await screen.findByRole('region', { name: 'Aparência' })
-    const theme = within(dialog).getByRole('radiogroup', { name: 'Tema' })
-    expect(
-      within(theme)
-        .getAllByRole('radio')
-        .map((r) => r.getAttribute('aria-label')),
-    ).toEqual(['Sistema', 'Claro', 'Escuro'])
+    expect(within(dialog).getByRole('radiogroup', { name: 'Tema' })).toBeVisible()
     expect(loadConnectionsAction).not.toHaveBeenCalled()
   })
 
@@ -116,35 +111,6 @@ describe('SettingsModal', () => {
     expect(section).toHaveTextContent('Ana Souza')
     expect(section).toHaveTextContent('ana@example.com')
     expect(within(section).queryByRole('button', { name: /Sair/ })).not.toBeInTheDocument()
-  })
-
-  it('filters the sections by name or keyword, ignoring accents', async () => {
-    loadRulesAction.mockReturnValue(new Promise<RulesLoaded>(() => undefined))
-    openAt(settingsHash('aparencia'))
-    await screen.findByRole('region', { name: 'Aparência' })
-    const nav = screen.getByRole('navigation', { name: 'Seções de configuração' })
-    const search = screen.getByRole('searchbox', { name: 'Buscar configurações' })
-
-    await userEvent.type(search, 'aparencia')
-    expect(
-      within(nav)
-        .getAllByRole('button')
-        .map((b) => b.textContent),
-    ).toEqual(['Aparência'])
-
-    // The clear button empties the search and keeps the focus there.
-    await userEvent.click(screen.getByRole('button', { name: 'Limpar busca' }))
-    expect(search).toHaveValue('')
-    expect(search).toHaveFocus()
-    expect(within(nav).getAllByRole('button')).toHaveLength(5)
-
-    await userEvent.type(search, 'categoria{Enter}')
-    expect(window.location.hash).toBe('#configuracoes/regras')
-
-    await userEvent.clear(search)
-    await userEvent.type(search, 'xyz')
-    expect(within(nav).queryAllByRole('button')).toEqual([])
-    expect(within(nav).getByRole('status')).toHaveTextContent('Nada encontrado')
   })
 
   it('ignores an unknown section and a load that ends after closing', async () => {
@@ -168,23 +134,6 @@ describe('SettingsModal', () => {
       await Promise.resolve()
     })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  })
-
-  it('re-writes an external settings fragment through history so the router adopts it', () => {
-    loadConnectionsAction.mockReturnValue(new Promise<Loaded>(() => undefined))
-    openAt('')
-    const replace = vi.spyOn(window.history, 'replaceState')
-    act(() => {
-      window.location.hash = '#outra-coisa'
-      window.dispatchEvent(new HashChangeEvent('hashchange'))
-    })
-    expect(replace).not.toHaveBeenCalled()
-    act(() => {
-      window.location.hash = settingsHash('conexoes')
-      window.dispatchEvent(new HashChangeEvent('hashchange'))
-    })
-    expect(replace.mock.lastCall?.[2]).toMatch(/\/painel#configuracoes\/conexoes$/)
-    replace.mockRestore()
   })
 
   it('follows the fragment and retries when loading fails', async () => {

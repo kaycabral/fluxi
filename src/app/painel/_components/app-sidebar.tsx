@@ -1,21 +1,18 @@
 'use client'
 
-import {
-  APP_TOOLBAR_HEIGHT,
-  AppToolbar,
-  PeekSidebar,
-  SidebarPeekProvider,
-} from '@/components/app-chrome/sidebar-peek'
 import { BrandLink } from '@/components/brand-link'
 import type { Space } from '@/features/spaces/core/space'
 import { SpaceAccountMenu, type MenuAccount } from '@/features/spaces/ui/space-account-menu'
 import { useSignOut } from '@/hooks/use-sign-out'
 import { writeBrowserCookie } from '@/lib/browser-cookie'
 import {
+  APP_TOOLBAR_HEIGHT,
+  AppToolbar,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   isNavItemActive,
+  PeekSidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
@@ -25,6 +22,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarPeekProvider,
   SidebarProvider,
   SidebarTrigger,
   TooltipProvider,
@@ -82,14 +80,7 @@ export function AppSidebar({
     <TooltipProvider delayDuration={0}>
       <SidebarProvider open={open} onOpenChange={changeOpen}>
         <SidebarPeekProvider>
-          <AppToolbar
-            labels={{
-              show: 'Mostrar barra lateral',
-              hide: 'Ocultar barra lateral',
-              back: 'Voltar',
-              forward: 'Avançar',
-            }}
-          />
+          <AppToolbar />
           <PeekSidebar>
             <SidebarBrand />
             <SidebarContent>

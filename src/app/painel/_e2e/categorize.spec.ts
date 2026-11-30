@@ -209,7 +209,8 @@ test.describe('categorize once, replicate', () => {
     // Multi-select: the budget group of two entries at once.
     await page.goto('about:blank')
     await page.goto('/painel/transacoes')
-    await page.getByRole('button', { name: 'Selecionar' }).click()
+    await page.getByRole('button', { name: /^Filtros/ }).click()
+    await page.getByRole('menuitem', { name: 'Selecionar' }).click()
     await page.getByRole('checkbox', { name: 'Selecionar ATM VENEZA 0004' }).click()
     await page.getByRole('checkbox', { name: 'Selecionar ATM VENEZA 0005' }).click()
     const bar = page.getByRole('toolbar', { name: 'Ações da seleção' })

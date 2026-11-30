@@ -79,7 +79,7 @@ test.describe('dashboard and budget', () => {
       .getByRole('link', { name: /Orçamento/ })
       .first()
       .click()
-    await expect(page).toHaveURL(/\/painel\/orcamento$/)
+    await expect(page).toHaveURL(/\/orcamento$/)
   })
 
   test('creates a budget group, a new budget version and walks the traffic light', async ({
@@ -122,6 +122,6 @@ test.describe('dashboard and budget', () => {
 
   test('old calendar links on /painel still open the calendar', async ({ page }) => {
     await page.goto(`/painel?modo=mes&data=${THIS_MONTH}-01`)
-    await expect(page).toHaveURL(/\/painel\/calendario\?modo=mes/)
+    await expect(page).toHaveURL(/\/calendario\?modo=mes/)
   })
 })

@@ -47,6 +47,7 @@ import {
   Input,
   Label,
   SidebarMenuButton,
+  USER_MENU_WIDTH,
 } from '@cbrl/design'
 import { Archive, Check, ChevronsUpDown, Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
@@ -111,10 +112,7 @@ export function SpaceAccountMenu({
             <ChevronsUpDown aria-hidden className="text-muted-foreground ml-auto size-4" />
           </SidebarMenuButton>
         </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="start"
-          className="w-(--radix-dropdown-menu-trigger-width) min-w-64"
-        >
+        <DropdownMenuContent align="start" className={USER_MENU_WIDTH}>
           <DropdownMenuLabel className="flex items-center gap-2 font-normal">
             <AccountAvatar account={account} />
             <span className="flex min-w-0 flex-col gap-0.5">

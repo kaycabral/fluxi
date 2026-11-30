@@ -43,6 +43,9 @@ test.describe('signed in', () => {
     await expect(page.getByRole('region', { name: 'Conexões' })).toContainText(
       'Nenhuma conexão ainda.',
     )
+    // The first Escape clears the search, the second closes the settings.
+    await page.keyboard.press('Escape')
+    await expect(settings).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(settings).toBeHidden()
     await expect(page).toHaveURL(/\/painel$/)

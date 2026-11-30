@@ -167,23 +167,15 @@ describe('AppSidebar', () => {
     expect(within(header).queryByRole('button', { name: /Criar|Nova transação/ })).toBeNull()
   })
 
-  it('has no collapse button in the header besides the mobile-only trigger', () => {
-    renderSidebar()
-    const header = screen.getByRole('banner')
-    const toggle = within(header).getByRole('button', { name: 'Abrir menu' })
-    expect(toggle).toHaveClass('md:hidden')
-    expect(within(header).getAllByRole('button')).toHaveLength(1)
-  })
-
-  it('remembers each toggle of the sidebar (rail) in this browser', async () => {
+  it('remembers each toggle of the sidebar in this browser', async () => {
     window.history.replaceState(null, '', '/painel')
     const { unmount } = renderSidebar(true, false)
-    // Started collapsed (as the cookie said), so the rail expands it.
-    await userEvent.click(screen.getByRole('button', { name: 'Alternar barra lateral' }))
+    // Started collapsed (as the cookie said), so the toggle expands it.
+    await userEvent.click(screen.getByRole('button', { name: 'Mostrar barra lateral' }))
     expect(document.cookie).toContain('fluxi_sidebar=open')
     unmount()
     renderSidebar()
-    await userEvent.click(screen.getByRole('button', { name: 'Alternar barra lateral' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ocultar barra lateral' }))
     expect(document.cookie).toContain('fluxi_sidebar=collapsed')
   })
 

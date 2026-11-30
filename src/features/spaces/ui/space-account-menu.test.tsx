@@ -10,13 +10,11 @@ const actions = {
   switchSpaceAction: vi.fn<(input: unknown) => Promise<ActionResult>>(),
   createSpaceAction: vi.fn<(input: unknown) => Promise<ActionResult>>(),
   archiveSpaceAction: vi.fn<(input: unknown) => Promise<ActionResult>>(),
-  updateSpaceAction: vi.fn<(input: unknown) => Promise<ActionResult>>(),
 }
 vi.mock('@/features/spaces/adapters/actions/spaces', () => ({
   switchSpaceAction: (i: unknown) => actions.switchSpaceAction(i),
   createSpaceAction: (i: unknown) => actions.createSpaceAction(i),
   archiveSpaceAction: (i: unknown) => actions.archiveSpaceAction(i),
-  updateSpaceAction: (i: unknown) => actions.updateSpaceAction(i),
 }))
 const toast = { success: vi.fn<(m: string) => void>(), error: vi.fn<(m: string) => void>() }
 vi.mock('sonner', () => ({
@@ -93,7 +91,7 @@ describe('SpaceAccountMenu', () => {
     actions.switchSpaceAction.mockResolvedValue({ ok: true })
     await openMenu(PERSONAL)
     const items = screen.getAllByRole('menuitem').map((i) => i.textContent?.trim())
-    expect(items).toEqual(['Pessoal', 'Loja', 'Novo espaço…', 'Editar espaço…', 'Sair'])
+    expect(items).toEqual(['Pessoal', 'Loja', 'Novo espaço…', 'Sair'])
     const shop = screen.getByRole('menuitem', { name: /Loja/ })
     expect(within(shop).getByRole('img', { name: 'Ícone: Loja' })).toBeInTheDocument()
     expect(screen.getByLabelText('atual')).toBeInTheDocument()
@@ -125,26 +123,10 @@ describe('SpaceAccountMenu', () => {
     expect(toast.success).toHaveBeenCalledWith('Espaço criado.')
   })
 
-  it('renames the personal space and changes its icon, but never offers to archive it', async () => {
-    actions.updateSpaceAction.mockResolvedValue({ ok: true })
+  it('never offers to archive or edit the personal space (editing lives in the settings)', async () => {
     await openMenu(PERSONAL)
     expect(screen.queryByRole('menuitem', { name: /Arquivar/ })).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Editar espaço…' }))
-    await screen.findByRole('dialog', { name: 'Editar espaço' })
-    expect(screen.getByRole('radio', { name: 'Pessoa' })).toHaveAttribute('aria-checked', 'true')
-    const name = screen.getByLabelText('Nome')
-    await userEvent.clear(name)
-    await userEvent.type(name, 'Casa')
-    await userEvent.click(screen.getByRole('radio', { name: 'Casa' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
-    await waitFor(() =>
-      expect(actions.updateSpaceAction).toHaveBeenCalledWith({
-        id: PERSONAL.id,
-        name: 'Casa',
-        icon: 'house',
-      }),
-    )
-    expect(toast.success).toHaveBeenCalledWith('Espaço atualizado.')
+    expect(screen.queryByRole('menuitem', { name: /Editar espaço/ })).not.toBeInTheDocument()
   })
 
   it('archives the current non-personal space after confirming', async () => {

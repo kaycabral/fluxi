@@ -39,6 +39,8 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SettingsGroup,
+  SettingsItem,
 } from '@cbrl/design'
 import { Building2 } from 'lucide-react'
 import { useState } from 'react'
@@ -131,7 +133,7 @@ export function connectionName(connection: BankConnection, index: number): strin
 }
 
 /**
- * "Conexões": one card per Open Finance connection: the institution, the
+ * "Conexões": one settings group per Open Finance connection: the institution, the
  * space its data goes to (unassigned = not synced) and its bank accounts with
  * the Fluxi account each one feeds ("→ Itaú · Conta"); accounts without any
  * movement are folded away. Accounts are linked automatically once the
@@ -192,13 +194,15 @@ export function BankConnections({
   return (
     <>
       {connections.length === 0 ? (
-        <p className="text-muted-foreground text-sm">Nenhuma conexão ainda.</p>
+        <SettingsGroup title="Conexões">
+          <p className="text-muted-foreground py-2.5 text-sm">Nenhuma conexão ainda.</p>
+        </SettingsGroup>
       ) : (
-        <ul className="grid min-w-0 gap-3" aria-label="Conexões">
+        <ul className="grid min-w-0 gap-6" aria-label="Conexões">
           {connections.map((c, index) => {
             const name = connectionName(c, index)
             return (
-              <li key={c.itemId} className="min-w-0 rounded-lg border p-3 sm:p-4">
+              <li key={c.itemId} className="min-w-0">
                 <ConnectionCard
                   connection={c}
                   name={name}
@@ -286,23 +290,18 @@ function ConnectionCard({
   }
   const suggestion = c.spaceId === null ? (c.suggestedSpaceName ?? null) : null
   return (
-    <div className="grid min-w-0 gap-3">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <BankLogo name={name} className="shrink-0" />
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <p className="truncate font-medium">{name}</p>
-            <ConnectionHealthDot health={connectionHealth(c.status ?? NEVER_CHECKED, new Date())} />
-          </div>
-          <p className="text-muted-foreground truncate text-xs">{summary}</p>
-        </div>
+    <SettingsGroup
+      title={
+        <span className="flex min-w-0 items-center gap-2">
+          <BankLogo name={name} className="shrink-0" />
+          <span className="truncate">{name}</span>
+          <ConnectionHealthDot health={connectionHealth(c.status ?? NEVER_CHECKED, new Date())} />
+        </span>
+      }
+    >
+      <SettingsItem label="Espaço" description={summary}>
         <Select value={c.spaceId ?? UNASSIGNED} onValueChange={onChooseSpace} disabled={disabled}>
-          <SelectTrigger
-            size="sm"
-            className="w-full max-w-full min-w-0 sm:w-auto sm:max-w-60"
-            aria-label={`Espaço de ${name}`}
-          >
-            <span className="text-muted-foreground shrink-0">Espaço:</span>
+          <SelectTrigger size="sm" aria-label={`Espaço de ${name}`}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -315,37 +314,35 @@ function ConnectionCard({
             ))}
           </SelectContent>
         </Select>
-      </div>
+      </SettingsItem>
       {suggestion !== null && onCreateSpace !== undefined && (
-        <div className="bg-muted/50 grid min-w-0 gap-2 rounded-md p-3 text-sm">
-          <p className="text-muted-foreground">
-            Conta de empresa. Crie um espaço para ela ou escolha um existente.
-          </p>
+        <SettingsItem
+          label="Conta de empresa"
+          description="Crie um espaço para ela ou escolha um existente."
+        >
           <Button
             type="button"
             size="sm"
             variant="outline"
-            className="min-w-0 justify-self-start"
             disabled={disabled}
             onClick={() => onCreateSpace(suggestion)}
           >
             <Building2 aria-hidden />
-            <span className="truncate">Criar espaço “{suggestion}”</span>
+            Criar espaço “{suggestion}”
           </Button>
-        </div>
+        </SettingsItem>
       )}
       {c.spaceId !== null && active.length > 0 && (
-        <ul className="grid min-w-0 gap-3 border-t pt-3" aria-label={`Contas de ${name}`}>
+        <ul className="divide-y border-b last:border-b-0" aria-label={`Contas de ${name}`}>
           {active.map(row)}
         </ul>
       )}
       {c.spaceId !== null && quiet.length > 0 && (
-        <div className="grid min-w-0 gap-2">
+        <SettingsItem label="Sem movimento">
           <Button
             type="button"
-            variant="link"
+            variant="ghost"
             size="sm"
-            className="text-muted-foreground h-auto justify-self-start p-0"
             aria-expanded={showQuiet}
             onClick={() => setShowQuiet((v) => !v)}
           >
@@ -353,14 +350,14 @@ function ConnectionCard({
               ? 'Esconder contas sem movimento'
               : `+${plural(quiet.length, 'conta sem movimento', 'contas sem movimento')}`}
           </Button>
-          {showQuiet && (
-            <ul className="grid min-w-0 gap-3" aria-label={`Contas sem movimento de ${name}`}>
-              {quiet.map(row)}
-            </ul>
-          )}
-        </div>
+        </SettingsItem>
       )}
-    </div>
+      {c.spaceId !== null && quiet.length > 0 && showQuiet && (
+        <ul className="divide-y" aria-label={`Contas sem movimento de ${name}`}>
+          {quiet.map(row)}
+        </ul>
+      )}
+    </SettingsGroup>
   )
 }
 
@@ -428,28 +425,55 @@ function FeedAccountRow({
   if (linked !== null) target = `→ ${linked.bankName} · ${linked.name}`
   else if (feed.accountId !== null) target = '→ conta arquivada'
   return (
-    <li className="grid min-w-0 gap-1 text-sm">
-      <p className="truncate font-medium" title={feed.name}>
-        {feedAccountShortLabel(institution, feed)}
-        {feed.numberHint ? (
-          <span className="text-muted-foreground font-normal"> ••{feed.numberHint}</span>
-        ) : null}
-      </p>
-      <p className="text-muted-foreground text-xs">
-        Saldo {formatMoney(ledgerBalanceOf(feed.type, feed.balanceCents))} ·{' '}
-        {feedAccountStatusLine({
-          lastMovement: feed.lastMovement ?? null,
-          cardStatus: feed.cardStatus ?? null,
-        })}
-      </p>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="min-w-0 truncate">{target}</span>
-        {!editing && (
+    <li>
+      <SettingsItem
+        label={
+          <span title={feed.name}>
+            {feedAccountShortLabel(institution, feed)}
+            {feed.numberHint ? (
+              <span className="text-muted-foreground"> ••{feed.numberHint}</span>
+            ) : null}
+          </span>
+        }
+        description={
+          <>
+            Saldo {formatMoney(ledgerBalanceOf(feed.type, feed.balanceCents))} ·{' '}
+            {feedAccountStatusLine({
+              lastMovement: feed.lastMovement ?? null,
+              cardStatus: feed.cardStatus ?? null,
+            })}
+            <br />
+            <span>{target}</span>
+          </>
+        }
+      >
+        {editing ? (
+          <Select
+            value={feed.accountId ?? NOT_MAPPED}
+            onValueChange={(value) => {
+              setEditing(false)
+              onChoose(feed, label, value, nameOf(value))
+            }}
+            disabled={disabled}
+          >
+            <SelectTrigger size="sm" aria-label={`Conta no Fluxi de ${label}`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NOT_MAPPED}>Não vincular</SelectItem>
+              {accounts.map((a) => (
+                <SelectItem key={a.id} value={a.id}>
+                  {a.bankName} · {a.name}
+                </SelectItem>
+              ))}
+              <SelectItem value={CREATE}>Criar conta</SelectItem>
+            </SelectContent>
+          </Select>
+        ) : (
           <Button
             type="button"
-            variant="link"
+            variant="ghost"
             size="sm"
-            className="h-auto p-0"
             onClick={() => setEditing(true)}
             disabled={disabled}
             aria-label={`Trocar conta de ${label}`}
@@ -457,33 +481,7 @@ function FeedAccountRow({
             Trocar conta
           </Button>
         )}
-      </div>
-      {editing && (
-        <Select
-          value={feed.accountId ?? NOT_MAPPED}
-          onValueChange={(value) => {
-            setEditing(false)
-            onChoose(feed, label, value, nameOf(value))
-          }}
-          disabled={disabled}
-        >
-          <SelectTrigger
-            className="w-full max-w-full min-w-0 sm:w-72"
-            aria-label={`Conta no Fluxi de ${label}`}
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NOT_MAPPED}>Não vincular</SelectItem>
-            {accounts.map((a) => (
-              <SelectItem key={a.id} value={a.id}>
-                {a.bankName} · {a.name}
-              </SelectItem>
-            ))}
-            <SelectItem value={CREATE}>Criar conta</SelectItem>
-          </SelectContent>
-        </Select>
-      )}
+      </SettingsItem>
     </li>
   )
 }

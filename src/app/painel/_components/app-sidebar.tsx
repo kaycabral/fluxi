@@ -100,7 +100,7 @@ export function AppSidebar({
       }
     >
       {children}
-      <SettingsModal account={account} />
+      <SettingsModal account={account} space={spaces?.current ?? null} />
     </AppShell>
   )
 }

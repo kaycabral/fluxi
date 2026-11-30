@@ -105,9 +105,7 @@ describe('AccountsSettings', () => {
     await userEvent.clear(again)
     fireEvent.blur(again)
     expect(renameAccountAction).not.toHaveBeenCalled()
-    expect(
-      within(screen.getByRole('region', { name: 'BTG' })).getByText('Conta'),
-    ).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'BTG' })).getByText('Conta')).toBeInTheDocument()
   })
 
   it('lists an archived account as out of the balances and totals', async () => {
@@ -116,7 +114,7 @@ describe('AccountsSettings', () => {
         data={{ banks: [BANK], accounts: [account({ id: 'a2', name: 'Velha', archived: true })] }}
       />,
     )
-    await userEvent.click(screen.getByRole('button', { name: /Arquivadas/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Mostrar/ }))
     expect(screen.getByText(/fora dos saldos e totais/)).toBeInTheDocument()
   })
 

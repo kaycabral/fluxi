@@ -165,7 +165,7 @@ describe('BankConnections', () => {
     ).toBeInTheDocument()
   })
 
-  it('lists each connection as a card with its space, without overflowing', () => {
+  it('lists each connection with its space', () => {
     render(
       <BankConnections
         connections={[
@@ -195,10 +195,7 @@ describe('BankConnections', () => {
     expect(first).not.toHaveTextContent('MeuPluggy')
     expect(first).toHaveTextContent('Nenhuma conta sincronizada ainda')
     const space = within(first!).getByRole('combobox', { name: 'Espaço de Nubank' })
-    expect(space).toHaveTextContent('Espaço:Pessoal')
-    // The space control wraps under the name on narrow widths and never overflows.
-    expect(space).toHaveClass('w-full', 'max-w-full', 'min-w-0', 'sm:w-auto')
-    expect(first).toHaveClass('min-w-0')
+    expect(space).toHaveTextContent('Pessoal')
     expect(second).toHaveTextContent('Conexão 2')
     expect(second).toHaveTextContent('Sem espaço: não sincroniza')
     expect(within(second!).getByRole('combobox')).toHaveTextContent('Sem espaço')

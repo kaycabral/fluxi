@@ -105,6 +105,20 @@ describe('SettingsModal', () => {
     expect(loadConnectionsAction).not.toHaveBeenCalled()
   })
 
+  it('edits the current space under Espaço without loading anything', async () => {
+    window.history.replaceState(null, '', `/painel${settingsHash('espaco')}`)
+    render(
+      <SettingsModal
+        account={ACCOUNT}
+        space={{ ...PERSONAL, kind: 'personal', icon: 'user', archived: false }}
+      />,
+    )
+    const section = await screen.findByRole('region', { name: 'Espaço' })
+    expect(within(section).getByRole('textbox', { name: 'Nome' })).toHaveValue('Pessoal')
+    expect(within(section).getByRole('radio', { name: 'Pessoa' })).toBeChecked()
+    expect(loadConnectionsAction).not.toHaveBeenCalled()
+  })
+
   it('shows the profile under Conta, with no sign-out (that stays in the user menu)', async () => {
     openAt(settingsHash('conta'))
     const section = await screen.findByRole('region', { name: 'Conta' })
@@ -190,7 +204,7 @@ describe('SettingsModal', () => {
     renameAccountAction.mockResolvedValue({ ok: true })
     openAt(settingsHash('contas'))
     const dialog = await screen.findByRole('region', { name: 'Contas bancárias' })
-    const btg = await within(dialog).findByRole('region', { name: 'BTG' })
+    const btg = await within(dialog).findByRole('list', { name: 'BTG' })
     expect(within(btg).getByText(/Conta corrente · saldo hoje/)).toBeInTheDocument()
     expect(within(btg).getByRole('button', { name: 'Arquivar Cartão' })).toBeDisabled()
 
@@ -210,7 +224,7 @@ describe('SettingsModal', () => {
       expect(setAccountArchivedAction).toHaveBeenCalledWith({ id: 'a1', archived: true }),
     )
 
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Arquivadas (1)' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Mostrar (1)' }))
     await userEvent.click(await within(dialog).findByRole('button', { name: 'Desarquivar Antiga' }))
     await waitFor(() =>
       expect(setAccountArchivedAction).toHaveBeenCalledWith({ id: 'a3', archived: false }),

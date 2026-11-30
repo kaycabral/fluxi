@@ -9,7 +9,9 @@ import {
   loadConnectionsAction,
   type ConnectionsData,
 } from '@/features/spaces/adapters/actions/spaces'
+import type { Space } from '@/features/spaces/core/space'
 import { BankConnections } from '@/features/spaces/ui/bank-connections'
+import { SpaceSettings } from '@/features/spaces/ui/space-settings'
 import {
   AccountSettings,
   Button,
@@ -21,7 +23,7 @@ import {
   useHashSection,
   type SettingsAccount,
 } from '@cbrl/design'
-import { CircleUser, Landmark, Link2, Palette, Wand2 } from 'lucide-react'
+import { CircleUser, Landmark, Layers, Link2, Palette, Wand2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 /**
@@ -47,6 +49,15 @@ const SECTIONS = [
     icon: Palette,
     group: 'app',
     keywords: ['geral', 'tema', 'modo', 'claro', 'escuro', 'sistema', 'cores'],
+  },
+  {
+    key: 'espaco',
+    group: 'fluxi',
+    label: 'Espaço',
+    icon: Layers,
+    keywords: ['nome', 'ícone', 'icone', 'espaço', 'renomear'],
+    description:
+      'O nome e o ícone deste espaço. As contas, transações e o orçamento continuam os mesmos.',
   },
   {
     key: 'contas',
@@ -79,9 +90,10 @@ const SECTIONS = [
 
 type SectionKey = (typeof SECTIONS)[number]['key']
 /** Sections drawn from what the client already has (no server load). */
-type LocalKey = Extract<SectionKey, 'aparencia' | 'conta'>
+type LocalKey = Extract<SectionKey, 'aparencia' | 'conta' | 'espaco'>
 type LoadedKey = Exclude<SectionKey, LocalKey>
-const isLocal = (key: SectionKey): key is LocalKey => key === 'aparencia' || key === 'conta'
+const isLocal = (key: SectionKey): key is LocalKey =>
+  key === 'aparencia' || key === 'conta' || key === 'espaco'
 
 const SECTION_KEYS: readonly SectionKey[] = SECTIONS.map((s) => s.key)
 
@@ -172,12 +184,35 @@ function LoadedSection({ loaded, reload }: { loaded: Loaded | null; reload: () =
   )
 }
 
-function LocalSection({ section, account }: { section: LocalKey; account: SettingsAccount }) {
+function LocalSection({
+  section,
+  account,
+  space,
+}: {
+  section: LocalKey
+  account: SettingsAccount
+  space: Space | null
+}) {
   if (section === 'aparencia') return <AppearanceSection />
+  if (section === 'espaco') {
+    // Keyed so a save (the painel refreshes with the new space) resets the fields.
+    return space === null ? (
+      <p className="text-muted-foreground text-sm">Não foi possível carregar o espaço.</p>
+    ) : (
+      <SpaceSettings key={`${space.id}:${space.name}:${space.icon}`} space={space} />
+    )
+  }
   return <AccountSection account={account} />
 }
 
-export function SettingsModal({ account }: { account: SettingsAccount }) {
+export function SettingsModal({
+  account,
+  space = null,
+}: {
+  account: SettingsAccount
+  /** The current space (Configurações → Espaço); null when it could not be read. */
+  space?: Space | null
+}) {
   const { section: key, open, close } = useHashSection(SETTINGS_HASH, SECTION_KEYS)
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const requestId = useRef(0)
@@ -207,7 +242,7 @@ export function SettingsModal({ account }: { account: SettingsAccount }) {
       onValueChange={open}
     >
       {isLocal(key) ? (
-        <LocalSection section={key} account={account} />
+        <LocalSection section={key} account={account} space={space} />
       ) : (
         <LoadedSection loaded={loaded} reload={() => void load()} />
       )}

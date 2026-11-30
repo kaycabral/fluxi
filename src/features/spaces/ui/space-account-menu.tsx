@@ -57,7 +57,7 @@ export type MenuAccount = { name: string | null; email: string | null; avatarUrl
  * The one menu at the bottom of the sidebar (Oilio's user-menu placement, opening
  * upward): the trigger is the current space (its icon and name) over who is
  * signed in; the menu shows the account (avatar, name, e-mail), the user's
- * spaces (switch, "Novo espaço…" and archive the current one unless it is
+ * spaces (switch, "Novo espaço" and archive the current one unless it is
  * the personal one; editing it lives in Configurações → Espaço)
  * and then the account actions passed as `children` (settings, sign-out).
  * Without `spaces` (backend unavailable) only the account part is shown.
@@ -120,7 +120,7 @@ export function SpaceAccountMenu({
             <>
               <SpaceItems current={current} spaces={spaces.all} onSelect={select} />
               <DropdownMenuItem variant="highlight" onSelect={() => setCreating(true)}>
-                <Plus aria-hidden /> Novo espaço…
+                <Plus aria-hidden /> Novo espaço
               </DropdownMenuItem>
               {current.kind !== 'personal' && (
                 <DropdownMenuItem onSelect={() => setArchiving(true)}>
@@ -194,7 +194,7 @@ function SpaceItems({
   )
 }
 /**
- * "Novo espaço…": a name chosen freely and an icon. A space is a separate
+ * "Novo espaço": a name chosen freely and an icon. A space is a separate
  * ledger (its own accounts, transactions and budget).
  */
 function SpaceDialog({

@@ -29,7 +29,7 @@ export const SPACE_ICON_COMPONENTS: Record<SpaceIconKey, LucideIcon> = {
   'piggy-bank': PiggyBank,
 }
 
-/** The icon a space wears (chosen in "Novo espaço…" / "Editar espaço…"). */
+/** The icon a space wears (chosen in "Novo espaço" / "Editar espaço…"). */
 export function SpaceIcon({
   icon,
   labelled = false,

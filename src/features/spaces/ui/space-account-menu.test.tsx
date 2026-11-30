@@ -91,7 +91,7 @@ describe('SpaceAccountMenu', () => {
     actions.switchSpaceAction.mockResolvedValue({ ok: true })
     await openMenu(PERSONAL)
     const items = screen.getAllByRole('menuitem').map((i) => i.textContent?.trim())
-    expect(items).toEqual(['Pessoal', 'Loja', 'Novo espaço…', 'Sair'])
+    expect(items).toEqual(['Pessoal', 'Loja', 'Novo espaço', 'Sair'])
     const shop = screen.getByRole('menuitem', { name: /Loja/ })
     expect(within(shop).getByRole('img', { name: 'Ícone: Loja' })).toBeInTheDocument()
     expect(screen.getByLabelText('atual')).toBeInTheDocument()
@@ -105,10 +105,10 @@ describe('SpaceAccountMenu', () => {
     expect(actions.switchSpaceAction).not.toHaveBeenCalled()
   })
 
-  it('creates a space with any name and the chosen icon from "Novo espaço…"', async () => {
+  it('creates a space with any name and the chosen icon from "Novo espaço"', async () => {
     actions.createSpaceAction.mockResolvedValue({ ok: true })
     await openMenu(PERSONAL)
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Novo espaço…' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Novo espaço' }))
     const dialog = await screen.findByRole('dialog', { name: 'Novo espaço' })
     expect(dialog).not.toHaveTextContent('Tipo')
     const icons = screen.getAllByRole('radio')

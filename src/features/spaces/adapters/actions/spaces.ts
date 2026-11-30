@@ -32,7 +32,7 @@ import { cookies } from 'next/headers'
 import { randomUUID } from 'node:crypto'
 
 /**
- * Space actions (switcher, "Novo espaço…", archive, bank connections). Inputs
+ * Space actions (switcher, "Novo espaço", archive, bank connections). Inputs
  * are `unknown` (public POST endpoints) and re-validated; the user always comes
  * from the session and every space id is matched against the user's own.
  */

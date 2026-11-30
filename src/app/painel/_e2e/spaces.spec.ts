@@ -30,11 +30,11 @@ test.describe('spaces', () => {
       page.getByRole('button', { name: 'Espaço: Pessoal. Trocar de espaço e abrir a conta' }),
     ).toBeVisible()
 
-    // "Novo espaço…" creates the space and switches to it.
+    // "Novo espaço" creates the space and switches to it.
     await page
       .getByRole('button', { name: 'Espaço: Pessoal. Trocar de espaço e abrir a conta' })
       .click()
-    await page.getByRole('menuitem', { name: 'Novo espaço…' }).click()
+    await page.getByRole('menuitem', { name: 'Novo espaço' }).click()
     const dialog = page.getByRole('dialog', { name: 'Novo espaço' })
     await dialog.getByLabel('Nome').fill(SPACE)
     await dialog.getByRole('radio', { name: 'Freela' }).click()
@@ -108,7 +108,7 @@ test.describe('spaces', () => {
     const trigger = (name: string) =>
       page.getByRole('button', { name: `Espaço: ${name}. Trocar de espaço e abrir a conta` })
     await trigger('Pessoal').click()
-    await page.getByRole('menuitem', { name: 'Novo espaço…' }).click()
+    await page.getByRole('menuitem', { name: 'Novo espaço' }).click()
     const create = page.getByRole('dialog', { name: 'Novo espaço' })
     await create.getByLabel('Nome').fill('Loja E2E')
     await create.getByRole('button', { name: 'Criar espaço' }).click()

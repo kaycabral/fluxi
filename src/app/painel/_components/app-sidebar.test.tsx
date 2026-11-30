@@ -102,7 +102,7 @@ describe('AppSidebar', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((i) => i.textContent?.trim()),
-    ).toEqual(['Pessoal', 'Loja', 'Novo espaço…', 'ConfiguraçõesCtrl+,', 'Telas antigas', 'Sair'])
+    ).toEqual(['Pessoal', 'Loja', 'Novo espaço', 'ConfiguraçõesCtrl+,', 'Telas antigas', 'Sair'])
     expect(within(menu).getByRole('menuitem', { name: 'Configurações' })).toHaveAttribute(
       'href',
       '#configuracoes/conta',

@@ -9,7 +9,10 @@ import {
   loadConnectionsAction,
   type ConnectionsData,
 } from '@/features/spaces/adapters/actions/spaces'
-import type { Space } from '@/features/spaces/core/space'
+import { useAction } from '@/features/ledger/ui/budget/shared'
+import { switchSpaceAction } from '@/features/spaces/adapters/actions/spaces'
+import { switcherSpaces, type Space } from '@/features/spaces/core/space'
+import { SpaceDialog } from '@/features/spaces/ui/space-account-menu'
 import { BankConnections } from '@/features/spaces/ui/bank-connections'
 import { SpaceSettings } from '@/features/spaces/ui/space-settings'
 import {
@@ -209,11 +212,19 @@ function LocalSection({
 export function SettingsModal({
   account,
   space = null,
+  spaces = null,
+  onSignOut,
 }: {
   account: SettingsAccount
   /** The current space (Configurações → Espaço); null when it could not be read. */
   space?: Space | null
+  /** Phones: the space switcher on top of the settings (Claude app). */
+  spaces?: { current: Space; all: readonly Space[] } | null
+  /** Phones: "Sair" at the end of the settings. */
+  onSignOut?: () => void
 }) {
+  const [, run] = useAction()
+  const [creating, setCreating] = useState(false)
   const { section: key, open, close } = useHashSection(SETTINGS_HASH, SECTION_KEYS)
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const requestId = useRef(0)
@@ -241,12 +252,33 @@ export function SettingsModal({
       sections={SECTIONS}
       value={key}
       onValueChange={open}
+      appearance="aparencia"
+      workspaces={
+        spaces === null
+          ? undefined
+          : {
+              items: switcherSpaces(spaces.all).map((s) => ({
+                id: s.id,
+                name: s.name,
+                description: s.kind === 'personal' ? (account.email ?? undefined) : 'Empresa',
+                avatarUrl: s.kind === 'personal' ? account.avatarUrl : null,
+              })),
+              current: spaces.current.id,
+              onSelect: (id) => {
+                if (id !== spaces.current.id) run(() => switchSpaceAction(id))
+              },
+              onAdd: () => setCreating(true),
+              addLabel: 'Novo espaço',
+            }
+      }
+      signOut={onSignOut ? { onSelect: onSignOut } : undefined}
     >
       {isLocal(key) ? (
         <LocalSection section={key} account={account} space={space} />
       ) : (
         <LoadedSection loaded={loaded} reload={() => void load()} />
       )}
+      <SpaceDialog open={creating} onOpenChange={setCreating} />
     </SettingsDialog>
   )
 }

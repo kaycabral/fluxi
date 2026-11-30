@@ -70,6 +70,16 @@ export function AppSidebar({
       renderNavLink={renderNavLink}
       open={open}
       onOpenChange={changeOpen}
+      // Phones: the round initials open the settings straight away (Claude app).
+      mobileAccount={{
+        name: account.name,
+        secondary: account.email,
+        avatarUrl: account.avatarUrl,
+        label: 'Configurações',
+        onOpen: () => {
+          window.location.hash = settingsHash('conta')
+        },
+      }}
       footer={
         <SidebarMenu>
           <SidebarMenuItem>
@@ -100,7 +110,12 @@ export function AppSidebar({
       }
     >
       {children}
-      <SettingsModal account={account} space={spaces?.current ?? null} />
+      <SettingsModal
+        account={account}
+        space={spaces?.current ?? null}
+        spaces={spaces}
+        onSignOut={() => void signOut()}
+      />
     </AppShell>
   )
 }

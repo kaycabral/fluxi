@@ -197,7 +197,7 @@ function SpaceItems({
  * "Novo espaço": a name chosen freely and an icon. A space is a separate
  * ledger (its own accounts, transactions and budget).
  */
-function SpaceDialog({
+export function SpaceDialog({
   open,
   onOpenChange,
 }: {

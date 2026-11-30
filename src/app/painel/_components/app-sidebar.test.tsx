@@ -178,11 +178,11 @@ describe('AppSidebar', () => {
     window.history.replaceState(null, '', '/painel')
     const { unmount } = renderSidebar(true, false)
     // Started collapsed (as the cookie said), so the rail expands it.
-    await userEvent.click(screen.getByRole('button', { name: 'Toggle Sidebar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Alternar barra lateral' }))
     expect(document.cookie).toContain('fluxi_sidebar=open')
     unmount()
     renderSidebar()
-    await userEvent.click(screen.getByRole('button', { name: 'Toggle Sidebar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Alternar barra lateral' }))
     expect(document.cookie).toContain('fluxi_sidebar=collapsed')
   })
 

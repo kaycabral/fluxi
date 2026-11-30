@@ -19,10 +19,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
   Input,
+  SettingsEmpty,
   SettingsGroup,
   SettingsItem,
   cn,
@@ -72,32 +70,35 @@ export function AccountsSettings({
     <div className="grid gap-6">
       {active.length === 0 ? (
         <SettingsGroup title="Contas" action={newAccount}>
-          <p className="text-muted-foreground py-2.5 text-sm">
+          <SettingsEmpty>
             Nenhuma conta ativa neste espaço. Crie a primeira para começar a lançar transações.
-          </p>
+          </SettingsEmpty>
         </SettingsGroup>
       ) : (
         banks.map((bank, index) => (
-          <SettingsGroup key={bank.id} title={bank.name} action={index === 0 ? newAccount : null}>
-            <ul aria-label={bank.name} className="divide-y">
-              {active
-                .filter((a) => a.bankId === bank.id)
-                .map((account) => (
-                  <AccountRow
-                    key={`${account.id}-${account.name}`}
-                    account={account}
-                    disabled={pending}
-                    onRename={(name) =>
-                      run(
-                        () => renameAccountAction({ id: account.id, name }),
-                        'Conta renomeada.',
-                        onChanged,
-                      )
-                    }
-                    onArchive={() => setArchiving(account)}
-                  />
-                ))}
-            </ul>
+          <SettingsGroup
+            key={bank.id}
+            title={bank.name}
+            listLabel={bank.name}
+            action={index === 0 ? newAccount : null}
+          >
+            {active
+              .filter((a) => a.bankId === bank.id)
+              .map((account) => (
+                <AccountRow
+                  key={`${account.id}-${account.name}`}
+                  account={account}
+                  disabled={pending}
+                  onRename={(name) =>
+                    run(
+                      () => renameAccountAction({ id: account.id, name }),
+                      'Conta renomeada.',
+                      onChanged,
+                    )
+                  }
+                  onArchive={() => setArchiving(account)}
+                />
+              ))}
           </SettingsGroup>
         ))
       )}
@@ -114,41 +115,40 @@ export function AccountsSettings({
       )}
 
       {archived.length > 0 && (
-        <Collapsible open={showArchived} onOpenChange={setShowArchived}>
-          <SettingsGroup
-            title="Arquivadas"
-            action={
-              <CollapsibleTrigger asChild>
-                <Button variant="ghost" size="sm">
-                  {showArchived ? 'Esconder' : `Mostrar (${archived.length})`}
+        <SettingsGroup
+          title="Arquivadas"
+          listLabel={showArchived ? 'Contas arquivadas' : undefined}
+          action={
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-expanded={showArchived}
+              onClick={() => setShowArchived((v) => !v)}
+            >
+              {showArchived ? 'Esconder' : `Mostrar (${archived.length})`}
+            </Button>
+          }
+        >
+          {showArchived &&
+            archived.map((account) => (
+              <SettingsItem
+                key={account.id}
+                as="li"
+                label={`${bankName(account.bankId)} · ${account.name}`}
+                description={`${ACCOUNT_TYPE_LABELS[account.type]} · fora dos saldos e totais`}
+              >
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={() => archive(account, false)}
+                  aria-label={`Desarquivar ${account.name}`}
+                >
+                  Desarquivar
                 </Button>
-              </CollapsibleTrigger>
-            }
-          >
-            <CollapsibleContent>
-              <ul className="divide-y" aria-label="Contas arquivadas">
-                {archived.map((account) => (
-                  <li key={account.id}>
-                    <SettingsItem
-                      label={`${bankName(account.bankId)} · ${account.name}`}
-                      description={`${ACCOUNT_TYPE_LABELS[account.type]} · fora dos saldos e totais`}
-                    >
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={pending}
-                        onClick={() => archive(account, false)}
-                        aria-label={`Desarquivar ${account.name}`}
-                      >
-                        Desarquivar
-                      </Button>
-                    </SettingsItem>
-                  </li>
-                ))}
-              </ul>
-            </CollapsibleContent>
-          </SettingsGroup>
-        </Collapsible>
+              </SettingsItem>
+            ))}
+        </SettingsGroup>
       )}
 
       {archiving !== null && (
@@ -200,72 +200,71 @@ function AccountRow({
     else setName(account.name)
   }
   return (
-    <li>
-      <SettingsItem
-        label={
-          editing ? (
-            <Input
-              aria-label={`Nome de ${account.name}`}
-              value={name}
-              ref={focusOnMount}
-              maxLength={60}
-              onChange={(e) => setName(e.target.value)}
-              onBlur={save}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') save()
-                if (e.key === 'Escape') {
-                  setName(account.name)
-                  setEditing(false)
-                }
-              }}
-            />
-          ) : (
-            <span className="flex items-center gap-1">
-              <span className="truncate">{account.name}</span>
-              {account.connected && (
-                <Link2 className="text-muted-foreground size-3.5" aria-label="Vinculada ao banco" />
-              )}
-            </span>
-          )
-        }
-        description={
-          <>
-            {ACCOUNT_TYPE_LABELS[account.type]} · saldo hoje{' '}
-            <span className={cn(account.balanceCents < 0 && 'text-destructive')}>
-              {formatMoney(account.balanceCents)}
-            </span>
-            {account.connected && (account.numberHints?.length ?? 0) > 0 && (
-              <> · vinculada a {account.numberHints?.map((h) => `••${h}`).join(', ')}</>
-            )}
+    <SettingsItem
+      as="li"
+      label={
+        editing ? (
+          <Input
+            aria-label={`Nome de ${account.name}`}
+            value={name}
+            ref={focusOnMount}
+            maxLength={60}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={save}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') save()
+              if (e.key === 'Escape') {
+                setName(account.name)
+                setEditing(false)
+              }
+            }}
+          />
+        ) : (
+          <span className="flex items-center gap-1">
+            <span className="truncate">{account.name}</span>
             {account.connected && (
-              <>
-                <br />
-                Vinculada ao banco: desvincule em Conexões antes de arquivar.
-              </>
+              <Link2 className="text-muted-foreground size-3.5" aria-label="Vinculada ao banco" />
             )}
-          </>
-        }
+          </span>
+        )
+      }
+      description={
+        <>
+          {ACCOUNT_TYPE_LABELS[account.type]} · saldo hoje{' '}
+          <span className={cn(account.balanceCents < 0 && 'text-destructive')}>
+            {formatMoney(account.balanceCents)}
+          </span>
+          {account.connected && (account.numberHints?.length ?? 0) > 0 && (
+            <> · vinculada a {account.numberHints?.map((h) => `••${h}`).join(', ')}</>
+          )}
+          {account.connected && (
+            <>
+              <br />
+              Vinculada ao banco: desvincule em Conexões antes de arquivar.
+            </>
+          )}
+        </>
+      }
+    >
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={disabled}
+        onClick={() => setEditing(true)}
+        aria-label={`Renomear ${account.name}`}
       >
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={disabled}
-          onClick={() => setEditing(true)}
-          aria-label={`Renomear ${account.name}`}
-        >
-          Renomear
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={disabled || account.connected}
-          onClick={onArchive}
-          aria-label={`Arquivar ${account.name}`}
-        >
-          Arquivar
-        </Button>
-      </SettingsItem>
-    </li>
+        Renomear
+      </Button>
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={disabled || account.connected}
+        onClick={onArchive}
+        aria-label={`Arquivar ${account.name}`}
+      >
+        Arquivar
+      </Button>
+    </SettingsItem>
   )
 }
 
@@ -335,7 +334,7 @@ function NewAccountForm({
         }
       >
         {banks.length > 0 && (
-          <SettingsItem label={<label htmlFor="new-account-bank">Banco</label>}>
+          <SettingsItem htmlFor="new-account-bank" label="Banco">
             <OptionSelect
               id="new-account-bank"
               options={[...banks.map((b) => [b.id, b.name] as const), [NEW_BANK, 'Novo banco…']]}
@@ -346,11 +345,8 @@ function NewAccountForm({
         )}
         {isNewBank && (
           <SettingsItem
-            label={
-              <label htmlFor="new-account-bank-name">
-                {banks.length > 0 ? 'Nome do banco' : 'Banco'}
-              </label>
-            }
+            htmlFor="new-account-bank-name"
+            label={banks.length > 0 ? 'Nome do banco' : 'Banco'}
           >
             <Input
               id="new-account-bank-name"
@@ -362,7 +358,7 @@ function NewAccountForm({
             />
           </SettingsItem>
         )}
-        <SettingsItem label={<label htmlFor="new-account-name">Nome da conta</label>}>
+        <SettingsItem htmlFor="new-account-name" label="Nome da conta">
           <Input
             id="new-account-name"
             ref={isNewBank ? undefined : focusOnMount}
@@ -372,7 +368,7 @@ function NewAccountForm({
             required
           />
         </SettingsItem>
-        <SettingsItem label={<label htmlFor="new-account-type">Tipo</label>}>
+        <SettingsItem htmlFor="new-account-type" label="Tipo">
           <OptionSelect
             id="new-account-type"
             options={TYPE_OPTIONS}
@@ -381,7 +377,8 @@ function NewAccountForm({
           />
         </SettingsItem>
         <SettingsItem
-          label={<label htmlFor="new-account-opening">Saldo inicial</label>}
+          htmlFor="new-account-opening"
+          label="Saldo inicial"
           description={
             error === null ? undefined : (
               <span id="new-account-error" className="text-destructive">

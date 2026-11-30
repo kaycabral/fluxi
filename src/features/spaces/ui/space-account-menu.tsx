@@ -34,6 +34,7 @@ import {
   DialogHeader,
   DialogTitle,
   DropdownMenu,
+  DropdownMenuAccountHeader,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
@@ -109,15 +110,11 @@ export function SpaceAccountMenu({
           </SidebarMenuButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className={USER_MENU_WIDTH}>
-          <DropdownMenuLabel className="flex items-center gap-2 font-normal">
-            <AccountAvatar account={account} />
-            <span className="flex min-w-0 flex-col gap-0.5">
-              {account.name && <span className="truncate text-sm font-medium">{account.name}</span>}
-              {account.email && (
-                <span className="text-muted-foreground truncate text-xs">{account.email}</span>
-              )}
-            </span>
-          </DropdownMenuLabel>
+          <DropdownMenuAccountHeader
+            name={account.name}
+            secondary={account.email}
+            avatarUrl={account.avatarUrl}
+          />
           <DropdownMenuSeparator />
           {spaces !== null && current !== null && (
             <>

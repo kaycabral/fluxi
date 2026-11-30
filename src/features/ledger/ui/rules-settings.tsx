@@ -3,7 +3,7 @@
 import { deleteRuleAction } from '@/features/ledger/adapters/actions/categorize'
 import { formatMoney } from '@/features/ledger/core/format'
 import { ruleKey, ruleKeyLabel, type CategorizationRule } from '@/features/ledger/core/similar'
-import { Button, SettingsGroup, SettingsItem } from '@cbrl/design'
+import { Button, SettingsEmpty, SettingsGroup, SettingsItem } from '@cbrl/design'
 import { Trash2 } from 'lucide-react'
 import { useState, useTransition } from 'react'
 
@@ -31,10 +31,10 @@ export function RulesSettings({
   if (rules.length === 0) {
     return (
       <SettingsGroup title="Regras">
-        <p className="text-muted-foreground py-2.5 text-sm">
+        <SettingsEmpty>
           Nenhuma regra ainda. Ao mudar a categoria de uma transação do banco, marque “Fazer isso
           sozinho daqui para frente”.
-        </p>
+        </SettingsEmpty>
       </SettingsGroup>
     )
   }
@@ -48,34 +48,34 @@ export function RulesSettings({
     })
 
   return (
-    <SettingsGroup title="Regras">
-      <ul className="divide-y" aria-label="Regras">
+    <>
+      <SettingsGroup title="Regras" listLabel="Regras">
         {rules.map((rule) => (
-          <li key={rule.id}>
-            <SettingsItem
-              label={ruleKeyLabel(rule)}
-              description={`${rangeLabel(rule)} → ${
-                [rule.categoryName, rule.budgetGroupName].filter(Boolean).join(' · ') || '—'
-              }`}
+          <SettingsItem
+            key={rule.id}
+            as="li"
+            label={ruleKeyLabel(rule)}
+            description={`${rangeLabel(rule)} → ${
+              [rule.categoryName, rule.budgetGroupName].filter(Boolean).join(' · ') || '—'
+            }`}
+          >
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              disabled={pending}
+              onClick={() => remove(rule.id)}
+              aria-label={`Excluir regra ${ruleKey(rule)}`}
             >
-              <Button
-                size="icon-sm"
-                variant="ghost"
-                disabled={pending}
-                onClick={() => remove(rule.id)}
-                aria-label={`Excluir regra ${ruleKey(rule)}`}
-              >
-                <Trash2 />
-              </Button>
-            </SettingsItem>
-          </li>
+              <Trash2 />
+            </Button>
+          </SettingsItem>
         ))}
-      </ul>
+      </SettingsGroup>
       {error !== null && (
-        <p role="alert" className="text-destructive py-2.5 text-sm">
+        <p role="alert" className="text-destructive text-sm">
           {error}
         </p>
       )}
-    </SettingsGroup>
+    </>
   )
 }

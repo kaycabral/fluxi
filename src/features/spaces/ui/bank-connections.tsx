@@ -39,6 +39,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SettingsEmpty,
   SettingsGroup,
   SettingsItem,
 } from '@cbrl/design'
@@ -195,7 +196,7 @@ export function BankConnections({
     <>
       {connections.length === 0 ? (
         <SettingsGroup title="Conexões">
-          <p className="text-muted-foreground py-2.5 text-sm">Nenhuma conexão ainda.</p>
+          <SettingsEmpty>Nenhuma conexão ainda.</SettingsEmpty>
         </SettingsGroup>
       ) : (
         <ul className="grid min-w-0 gap-6" aria-label="Conexões">
@@ -289,7 +290,7 @@ function ConnectionCard({
     if (c.spaceSource === 'auto') summary += ' · espaço escolhido pelo titular'
   }
   const suggestion = c.spaceId === null ? (c.suggestedSpaceName ?? null) : null
-  return (
+  const header = (
     <SettingsGroup
       title={
         <span className="flex min-w-0 items-center gap-2">
@@ -332,32 +333,36 @@ function ConnectionCard({
           </Button>
         </SettingsItem>
       )}
+    </SettingsGroup>
+  )
+  return (
+    <div className="grid gap-2">
+      {header}
       {c.spaceId !== null && active.length > 0 && (
-        <ul className="divide-y border-b last:border-b-0" aria-label={`Contas de ${name}`}>
-          {active.map(row)}
-        </ul>
+        <SettingsGroup listLabel={`Contas de ${name}`}>{active.map(row)}</SettingsGroup>
       )}
       {c.spaceId !== null && quiet.length > 0 && (
-        <SettingsItem label="Sem movimento">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-expanded={showQuiet}
-            onClick={() => setShowQuiet((v) => !v)}
-          >
-            {showQuiet
-              ? 'Esconder contas sem movimento'
-              : `+${plural(quiet.length, 'conta sem movimento', 'contas sem movimento')}`}
-          </Button>
-        </SettingsItem>
+        <SettingsGroup
+          title="Sem movimento"
+          listLabel={showQuiet ? `Contas sem movimento de ${name}` : undefined}
+          action={
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-expanded={showQuiet}
+              onClick={() => setShowQuiet((v) => !v)}
+            >
+              {showQuiet
+                ? 'Esconder contas sem movimento'
+                : `+${plural(quiet.length, 'conta sem movimento', 'contas sem movimento')}`}
+            </Button>
+          }
+        >
+          {showQuiet && quiet.map(row)}
+        </SettingsGroup>
       )}
-      {c.spaceId !== null && quiet.length > 0 && showQuiet && (
-        <ul className="divide-y" aria-label={`Contas sem movimento de ${name}`}>
-          {quiet.map(row)}
-        </ul>
-      )}
-    </SettingsGroup>
+    </div>
   )
 }
 
@@ -425,64 +430,63 @@ function FeedAccountRow({
   if (linked !== null) target = `→ ${linked.bankName} · ${linked.name}`
   else if (feed.accountId !== null) target = '→ conta arquivada'
   return (
-    <li>
-      <SettingsItem
-        label={
-          <span title={feed.name}>
-            {feedAccountShortLabel(institution, feed)}
-            {feed.numberHint ? (
-              <span className="text-muted-foreground"> ••{feed.numberHint}</span>
-            ) : null}
-          </span>
-        }
-        description={
-          <>
-            Saldo {formatMoney(ledgerBalanceOf(feed.type, feed.balanceCents))} ·{' '}
-            {feedAccountStatusLine({
-              lastMovement: feed.lastMovement ?? null,
-              cardStatus: feed.cardStatus ?? null,
-            })}
-            <br />
-            <span>{target}</span>
-          </>
-        }
-      >
-        {editing ? (
-          <Select
-            value={feed.accountId ?? NOT_MAPPED}
-            onValueChange={(value) => {
-              setEditing(false)
-              onChoose(feed, label, value, nameOf(value))
-            }}
-            disabled={disabled}
-          >
-            <SelectTrigger size="sm" aria-label={`Conta no Fluxi de ${label}`}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NOT_MAPPED}>Não vincular</SelectItem>
-              {accounts.map((a) => (
-                <SelectItem key={a.id} value={a.id}>
-                  {a.bankName} · {a.name}
-                </SelectItem>
-              ))}
-              <SelectItem value={CREATE}>Criar conta</SelectItem>
-            </SelectContent>
-          </Select>
-        ) : (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => setEditing(true)}
-            disabled={disabled}
-            aria-label={`Trocar conta de ${label}`}
-          >
-            Trocar conta
-          </Button>
-        )}
-      </SettingsItem>
-    </li>
+    <SettingsItem
+      as="li"
+      label={
+        <span title={feed.name}>
+          {feedAccountShortLabel(institution, feed)}
+          {feed.numberHint ? (
+            <span className="text-muted-foreground"> ••{feed.numberHint}</span>
+          ) : null}
+        </span>
+      }
+      description={
+        <>
+          Saldo {formatMoney(ledgerBalanceOf(feed.type, feed.balanceCents))} ·{' '}
+          {feedAccountStatusLine({
+            lastMovement: feed.lastMovement ?? null,
+            cardStatus: feed.cardStatus ?? null,
+          })}
+          <br />
+          <span>{target}</span>
+        </>
+      }
+    >
+      {editing ? (
+        <Select
+          value={feed.accountId ?? NOT_MAPPED}
+          onValueChange={(value) => {
+            setEditing(false)
+            onChoose(feed, label, value, nameOf(value))
+          }}
+          disabled={disabled}
+        >
+          <SelectTrigger size="sm" aria-label={`Conta no Fluxi de ${label}`}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={NOT_MAPPED}>Não vincular</SelectItem>
+            {accounts.map((a) => (
+              <SelectItem key={a.id} value={a.id}>
+                {a.bankName} · {a.name}
+              </SelectItem>
+            ))}
+            <SelectItem value={CREATE}>Criar conta</SelectItem>
+          </SelectContent>
+        </Select>
+      ) : (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => setEditing(true)}
+          disabled={disabled}
+          aria-label={`Trocar conta de ${label}`}
+        >
+          Trocar conta
+        </Button>
+      )}
+    </SettingsItem>
   )
 }
 

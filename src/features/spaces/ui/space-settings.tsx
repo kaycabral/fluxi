@@ -69,7 +69,7 @@ export function SpaceSettings({ space }: { space: Space }) {
 
   return (
     <SettingsGroup title="Espaço">
-      <SettingsItem label={<label htmlFor="space-settings-name">Nome</label>}>
+      <SettingsItem htmlFor="space-settings-name" label="Nome">
         <Input
           id="space-settings-name"
           value={name}

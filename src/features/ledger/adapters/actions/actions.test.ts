@@ -120,7 +120,7 @@ describe('entry actions', () => {
       ok: true,
     })
     expect(write.createEntry).toHaveBeenCalledWith(SCOPE, ID, fields)
-    expect(revalidatePath).toHaveBeenCalledWith('/painel', 'layout')
+    expect(revalidatePath).toHaveBeenCalledWith('/(signed-in)', 'layout')
 
     await updateEntryAction({ entryId: ID, month: '2027-01', scope: 'future', fields })
     expect(write.updateEntry).toHaveBeenCalledWith(SCOPE, ID, fields, {

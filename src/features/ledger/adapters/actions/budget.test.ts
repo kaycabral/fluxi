@@ -70,7 +70,7 @@ describe('budget actions', () => {
       name: 'Lazer',
       goal: 'minimum',
     })
-    expect(revalidatePath).toHaveBeenCalledWith('/painel', 'layout')
+    expect(revalidatePath).toHaveBeenCalledWith('/(signed-in)', 'layout')
   })
 
   it('refuse bad input before touching the database', async () => {

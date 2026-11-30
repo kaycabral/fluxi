@@ -351,7 +351,7 @@ function PotNote({ pot }: { pot: PotSummary }) {
     return (
       <p className="bg-warning-muted text-warning-muted-foreground rounded-md px-3 py-2 text-sm">
         Este grupo está com 0% no orçamento.{' '}
-        <Link href="/painel/orcamento" className="font-medium underline">
+        <Link href="/orcamento" className="font-medium underline">
           Defina um % no Orçamento
         </Link>{' '}
         para os objetivos andarem.

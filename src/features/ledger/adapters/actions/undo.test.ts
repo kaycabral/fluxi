@@ -47,7 +47,7 @@ describe('undo actions', () => {
   it('undoes the session user’s last action and refreshes the ledger', async () => {
     expect(await undoAction({ token: TOKEN })).toEqual({ ok: true })
     expect(undoLastAction).toHaveBeenCalledWith(SCOPE, TOKEN)
-    expect(revalidatePath).toHaveBeenCalledWith('/painel', 'layout')
+    expect(revalidatePath).toHaveBeenCalledWith('/(signed-in)', 'layout')
   })
 
   it('refuses a late undo, a bad token and a missing session', async () => {

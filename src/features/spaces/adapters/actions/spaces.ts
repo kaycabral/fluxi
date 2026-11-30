@@ -55,7 +55,7 @@ async function rememberSpace(spaceId: string | null): Promise<void> {
 }
 
 function refreshed(): ActionResult {
-  revalidatePath('/painel', 'layout')
+  revalidatePath('/(signed-in)', 'layout')
   return { ok: true }
 }
 

@@ -21,7 +21,7 @@ import { revalidatePath } from 'next/cache'
 
 function done(result: WriteResult): ActionResult {
   if (!result.ok) return failureResult(result.reason)
-  revalidatePath('/painel', 'layout')
+  revalidatePath('/(signed-in)', 'layout')
   return result.undo === undefined ? { ok: true } : { ok: true, undo: result.undo }
 }
 

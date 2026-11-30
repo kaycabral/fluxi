@@ -388,16 +388,13 @@ describe('BudgetView · semáforo', () => {
       name: /^Essencial em dez\/26: .* Ver transações\.$/,
     })[0]
     if (cell === undefined) throw new Error('no Essencial cell')
-    expect(cell).toHaveAttribute(
-      'href',
-      '/painel/transacoes?de=2026-12-01&ate=2026-12-31&grupo=essential',
-    )
+    expect(cell).toHaveAttribute('href', '/transacoes?de=2026-12-01&ate=2026-12-31&grupo=essential')
   })
 
   it('opens Transações on every day of a month from its header', () => {
     renderBudget()
     const header = screen.getAllByRole('link', { name: 'dez/26: ver as transações do mês' })[0]
-    expect(header).toHaveAttribute('href', '/painel/transacoes?de=2026-12-01&ate=2026-12-31')
+    expect(header).toHaveAttribute('href', '/transacoes?de=2026-12-01&ate=2026-12-31')
   })
 
   describe('once the card is measured', () => {

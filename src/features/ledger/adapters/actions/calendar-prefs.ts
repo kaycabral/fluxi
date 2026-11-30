@@ -16,7 +16,7 @@ export async function saveCalendarPrefsAction(input: unknown): Promise<CalendarP
   if (!parsed.success) return null
   const store = await cookies()
   store.set(CALENDAR_PREFS_COOKIE, JSON.stringify(parsed.data), {
-    path: '/painel',
+    path: '/',
     maxAge: 60 * 60 * 24 * 365,
     sameSite: 'lax',
     // Readable by the page: the loading shell's inline script draws the

@@ -364,7 +364,7 @@ export function DashboardView({
             </CardDescription>
             <CardAction>
               <Button variant="ghost" size="sm" asChild>
-                <Link href="/painel/orcamento">
+                <Link href="/orcamento">
                   Orçamento <ArrowRight />
                 </Link>
               </Button>
@@ -393,7 +393,7 @@ export function DashboardView({
             <CardDescription>Saldo de todas as contas no fim de cada mês.</CardDescription>
             <CardAction>
               <Button variant="ghost" size="sm" asChild>
-                <Link href="/painel/calendario">
+                <Link href="/calendario">
                   Calendário <ArrowRight />
                 </Link>
               </Button>

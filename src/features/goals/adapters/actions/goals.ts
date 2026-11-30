@@ -14,11 +14,11 @@ import { firstIssue, idSchema } from '@/features/ledger/core/schemas'
 import { getServerScope } from '@/features/spaces/adapters/scope'
 import { revalidatePath } from 'next/cache'
 
-/** Goal actions of `/painel/objetivos`. Inputs are re-validated; the scope comes from the session. */
+/** Goal actions of `/objetivos`. Inputs are re-validated; the scope comes from the session. */
 
 function done(result: WriteResult): ActionResult {
   if (!result.ok) return failureResult(result.reason)
-  revalidatePath('/painel', 'layout')
+  revalidatePath('/(signed-in)', 'layout')
   return { ok: true }
 }
 

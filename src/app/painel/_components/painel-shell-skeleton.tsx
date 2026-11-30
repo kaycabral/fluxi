@@ -7,7 +7,6 @@ import { DashboardSkeleton } from '@/app/painel/_components/skeletons/dashboard-
 import { GoalsSkeleton } from '@/app/painel/_components/skeletons/goals-skeleton'
 import { LoadingStatus, SKELETON_ROOT, VisualText } from '@/app/painel/_components/skeletons/parts'
 import { TransactionsSkeleton } from '@/app/painel/_components/skeletons/transactions-skeleton'
-import { BrandMark } from '@/components/brand-mark'
 import {
   Button,
   cn,
@@ -65,14 +64,7 @@ export function GenericContentSkeleton() {
 function ShellSidebar({ pathname }: { pathname: string }) {
   return (
     <Sidebar collapsible="offcanvas">
-      <SidebarHeader className="md:pt-12">
-        <div className="flex items-center gap-2 px-2 py-1.5">
-          <span className="inline-flex items-center gap-2 text-base font-bold tracking-tight">
-            <BrandMark />
-            <VisualText text="Fluxi" />
-          </span>
-        </div>
-      </SidebarHeader>
+      <SidebarHeader aria-hidden className="hidden p-0 md:block md:h-12" />
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupContent>

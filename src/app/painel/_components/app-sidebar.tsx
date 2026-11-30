@@ -1,6 +1,5 @@
 'use client'
 
-import { BrandLink } from '@/components/brand-link'
 import type { Space } from '@/features/spaces/core/space'
 import { SpaceAccountMenu, type MenuAccount } from '@/features/spaces/ui/space-account-menu'
 import { useSignOut } from '@/hooks/use-sign-out'
@@ -82,7 +81,7 @@ export function AppSidebar({
         <SidebarPeekProvider>
           <AppToolbar />
           <PeekSidebar>
-            <SidebarBrand />
+            <ToolbarRow />
             <SidebarContent>
               <Nav pathname={pathname} />
             </SidebarContent>
@@ -149,19 +148,12 @@ function useSettingsShortcut() {
 }
 
 /**
- * The brand on top of the sidebar, under the fixed toolbar (also drawn by
- * the loading shell); its mark lines up with the nav icons' left edge.
+ * No brand on top of the sidebar, as in the Claude app: only the fixed
+ * toolbar's row (md+), so the pages start below it (also drawn by the
+ * loading shell).
  */
-export function SidebarBrand() {
-  return (
-    <SidebarHeader className="md:pt-12">
-      <div className="flex items-center gap-2 px-2 py-1.5">
-        <BrandLink href="/painel" className="text-base font-bold tracking-tight">
-          <span>Fluxi</span>
-        </BrandLink>
-      </div>
-    </SidebarHeader>
-  )
+export function ToolbarRow() {
+  return <SidebarHeader aria-hidden className="hidden p-0 md:block md:h-12" />
 }
 
 /** The pages (also drawn by the loading shell, already navigable). */

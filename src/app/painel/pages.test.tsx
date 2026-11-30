@@ -155,7 +155,7 @@ vi.mock('@/features/ledger/ui/ledger-shell', () => ({
 }))
 vi.mock('./_components/topbar', () => ({ Topbar: () => <header>topbar</header> }))
 vi.mock('./_components/app-sidebar', () => ({
-  SidebarBrand: () => <div>Fluxi</div>,
+  ToolbarRow: () => null,
   Nav: () => <nav aria-label="Seções" />,
   AppSidebar: ({
     children,

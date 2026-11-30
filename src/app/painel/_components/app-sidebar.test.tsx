@@ -132,9 +132,10 @@ describe('AppSidebar', () => {
     expect(signOut).toHaveBeenCalledOnce()
   })
 
-  it('puts the brand on top and the space menu at the bottom, never in the header', () => {
+  it('has no brand on top and puts the space menu at the bottom, never in the header', () => {
     renderSidebar(true, true, WORK)
-    expect(screen.getByRole('link', { name: /Fluxi/ })).toHaveAttribute('href', '/painel')
+    // No brand on top of the sidebar, as in the Claude app.
+    expect(screen.queryByRole('link', { name: /Fluxi/ })).not.toBeInTheDocument()
     const trigger = screen.getByRole('button', {
       name: 'Espaço: Loja. Trocar de espaço e abrir a conta',
     })

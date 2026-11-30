@@ -79,7 +79,7 @@ async function typePeriod(from: string, to: string) {
   await userEvent.click(dialog.getByRole('button', { name: 'Aplicar' }))
 }
 
-beforeEach(() => history.replaceState(null, '', '/painel/transacoes'))
+beforeEach(() => history.replaceState(null, '', '/transacoes'))
 
 afterEach(() => vi.clearAllMocks())
 

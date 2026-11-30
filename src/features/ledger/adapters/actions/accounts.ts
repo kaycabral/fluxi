@@ -54,7 +54,7 @@ function failed(error: string): FormState {
 
 function finish(result: WriteResult): FormState {
   if (!result.ok) return failed(failureMessage(result.reason))
-  revalidatePath('/painel', 'layout')
+  revalidatePath('/(signed-in)', 'layout')
   return { ok: true, error: null, savedAt: Date.now() }
 }
 
@@ -156,7 +156,7 @@ export async function loadAccountsAction(): Promise<
 
 function result(write: WriteResult): ActionResult {
   if (!write.ok) return failureResult(write.reason)
-  revalidatePath('/painel', 'layout')
+  revalidatePath('/(signed-in)', 'layout')
   return { ok: true }
 }
 

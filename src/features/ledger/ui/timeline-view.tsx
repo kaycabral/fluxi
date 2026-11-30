@@ -57,7 +57,7 @@ export function TimelineView({ data, window, today }: Props) {
       <EmptyState
         title="Cadastre seu primeiro banco e conta"
         description="A linha do tempo projeta o saldo das suas contas mês a mês. Comece cadastrando onde seu dinheiro está."
-        action={{ label: 'Ir para Bancos e contas', href: '/painel/contas' }}
+        action={{ label: 'Ir para Bancos e contas', href: '/contas' }}
       />
     )
   }

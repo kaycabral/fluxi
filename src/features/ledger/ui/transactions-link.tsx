@@ -4,7 +4,7 @@ import Link from 'next/link'
 import type { ComponentProps } from 'react'
 
 /** Where "Transações" lives. */
-export const TRANSACTIONS_PATH = '/painel/transacoes' satisfies Route
+export const TRANSACTIONS_PATH = '/transacoes' satisfies Route
 
 /** "Transações" filtered by `query` (the query lives in the URL). */
 export function transactionsHref(query: SearchQuery): Route {

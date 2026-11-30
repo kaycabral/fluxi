@@ -22,7 +22,7 @@ export async function undoAction(input: unknown): Promise<ActionResult> {
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) }
   const result = await undoLastAction(scope, parsed.data.token)
   if (!result.ok) return failureResult(result.reason)
-  revalidatePath('/painel', 'layout')
+  revalidatePath('/(signed-in)', 'layout')
   return { ok: true }
 }
 

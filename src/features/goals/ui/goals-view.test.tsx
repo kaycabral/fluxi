@@ -93,7 +93,7 @@ describe('GoalsView', () => {
     renderGoals([TRIP], [{ ...VERSION, targets: { ...VERSION.targets, goals: 0 } }])
     expect(screen.getByRole('link', { name: 'Defina um % no Orçamento' })).toHaveAttribute(
       'href',
-      '/painel/orcamento',
+      '/orcamento',
     )
   })
 

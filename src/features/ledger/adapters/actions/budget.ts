@@ -34,7 +34,7 @@ import type { z } from 'zod'
 
 function done(result: WriteResult): ActionResult {
   if (!result.ok) return failureResult(result.reason)
-  revalidatePath('/painel', 'layout')
+  revalidatePath('/(signed-in)', 'layout')
   return { ok: true }
 }
 
@@ -72,7 +72,7 @@ export async function removeBudgetGroupAction(
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) }
   const result = await removeBudgetGroup(scope, parsed.data)
   if (!result.ok) return failureResult(result.reason)
-  revalidatePath('/painel', 'layout')
+  revalidatePath('/(signed-in)', 'layout')
   return { ok: true, archived: result.outcome === 'archived' }
 }
 

@@ -9,6 +9,17 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
 const isLocalSupabase = supabaseUrl?.protocol === 'http:'
 const supabaseOrigin = supabaseUrl ? supabaseUrl.origin : 'https://*.supabase.co'
 
+/** Screens that left /painel for routes of their own (old links redirect). */
+const SCREENS = [
+  'calendario',
+  'transacoes',
+  'orcamento',
+  'objetivos',
+  'a-pagar',
+  'contas',
+  'linha-do-tempo',
+] as const
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
@@ -28,7 +39,13 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: devOrigins(),
   // "Lançamentos" became "Transações": old links and bookmarks keep working.
   redirects: async () => [
-    { source: '/painel/lancamentos', destination: '/painel/transacoes', permanent: true },
+    { source: '/painel/lancamentos', destination: '/transacoes', permanent: true },
+    // Every screen used to live under /painel; now each is its own route.
+    ...SCREENS.map((screen) => ({
+      source: `/painel/${screen}/:path*`,
+      destination: `/${screen}/:path*`,
+      permanent: true,
+    })),
     // The settings are a modal over the painel, addressed by the fragment; the
     // old pages redirect at the HTTP level so the browser loads the fragment.
     {
@@ -42,7 +59,7 @@ const nextConfig: NextConfig = {
     ...['modo', 'data', 'mes', 'conta'].map((key) => ({
       source: '/painel',
       has: [{ type: 'query' as const, key }],
-      destination: '/painel/calendario',
+      destination: '/calendario',
       permanent: true,
     })),
   ],

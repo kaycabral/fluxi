@@ -49,7 +49,7 @@ export async function categorizeEntriesAction(input: unknown): Promise<ActionRes
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) }
   const result = await categorizeEntries(scope, parsed.data)
   if (!result.ok) return failureResult(result.reason)
-  revalidatePath('/painel', 'layout')
+  revalidatePath('/(signed-in)', 'layout')
   return { ok: true }
 }
 

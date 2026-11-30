@@ -136,10 +136,7 @@ describe('DashboardView', () => {
       'nov/27',
     ])
 
-    expect(screen.getByRole('link', { name: /Orçamento/ })).toHaveAttribute(
-      'href',
-      '/painel/orcamento',
-    )
+    expect(screen.getByRole('link', { name: /Orçamento/ })).toHaveAttribute('href', '/orcamento')
     const budgetGroups = screen.getByRole('list', { name: 'Grupos em dez/26' })
     expect(within(budgetGroups).getByText('Essencial')).toBeInTheDocument()
     expect(screen.getByText(/: \d+ dentro, \d+ perto e \d+ fora da meta\.$/)).toBeInTheDocument()

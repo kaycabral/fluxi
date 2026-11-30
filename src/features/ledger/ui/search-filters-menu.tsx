@@ -105,7 +105,7 @@ function Options({ options }: { options: readonly Option[] }) {
 }
 
 /**
- * Filters of `/painel/transacoes` as the Claude app's filter menu: "Selecionar"
+ * Filters of `/transacoes` as the Claude app's filter menu: "Selecionar"
  * on top, then each filter as a drill-in showing its value ("Categoria / Todas
  * ›"). Phones open it from a round button in the app bar; larger screens from
  * the "Filtros" button in the toolbar.

@@ -20,6 +20,7 @@ export type WriteFailureReason =
   | 'last_version'
   | 'bank_locked'
   | 'account_connected'
+  | 'stale'
 
 const MESSAGES: Record<WriteFailureReason, string> = {
   not_found: 'Não encontrado. Atualize a página e tente de novo.',
@@ -33,6 +34,7 @@ const MESSAGES: Record<WriteFailureReason, string> = {
   last_version: 'O orçamento precisa de pelo menos uma versão.',
   account_connected:
     'Esta conta está vinculada a uma conta do banco. Desvincule em Configurações → Conexões antes de arquivar.',
+  stale: 'Esta transação mudou enquanto você editava. Atualize a página e tente de novo.',
   bank_locked:
     'Vem do banco: valor, data, conta, tipo, repetição e pagamento não podem ser alterados, nem a transação excluída.',
 }

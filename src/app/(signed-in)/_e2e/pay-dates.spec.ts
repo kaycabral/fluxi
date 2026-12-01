@@ -1,11 +1,10 @@
-import { fluxiDb } from '@/db'
-import { accounts, banks, entries, occurrencePayments } from '@/db/schema'
+import { rows } from '@/db'
 import { isoDayOf } from '@/features/ledger/core/format'
 import { addMonths, monthToDate } from '@/features/ledger/core/month'
 import { addDays } from '@/features/ledger/core/payments'
 import type { Scope } from '@/features/spaces/core/space'
 import { expect, test } from '@e2e/fixtures'
-import { and, eq } from 'drizzle-orm'
+import { adminClient } from '@e2e/seed'
 
 const TODAY = isoDayOf(new Date())
 // Overdue, so the "Contas" widget opens on its tab.
@@ -15,44 +14,57 @@ const PICKED = `${addMonths(TODAY.slice(0, 7), -1)}-01`
 
 /** A one-off bill due 5 days ago; returns its entry id. */
 async function seedOverdueBill(scope: Scope, description: string): Promise<string> {
-  const db = fluxiDb.db()
-  const [bank] = await db
-    .insert(banks)
-    .values({ ...scope, name: `Banco ${description}` })
-    .returning()
+  const db = adminClient()
+  const owner = { user_id: scope.userId, space_id: scope.spaceId }
+  const [bank] = rows(
+    await db
+      .from('banks')
+      .insert({ ...owner, name: `Banco ${description}` })
+      .select('id'),
+  )
   if (bank === undefined) throw new Error('bank not created')
-  const [account] = await db
-    .insert(accounts)
-    .values({ ...scope, bankId: bank.id, name: 'Conta', type: 'checking', openingBalanceCents: 0 })
-    .returning()
+  const [account] = rows(
+    await db
+      .from('accounts')
+      .insert({
+        ...owner,
+        bank_id: bank.id,
+        name: 'Conta',
+        type: 'checking',
+        opening_balance_cents: 0,
+      })
+      .select('id'),
+  )
   if (account === undefined) throw new Error('account not created')
-  const [entry] = await db
-    .insert(entries)
-    .values({
-      ...scope,
-      kind: 'expense',
-      description,
-      amountCents: -12300,
-      accountId: account.id,
-      budgetGroup: 'essential',
-      startMonth: monthToDate(DUE.slice(0, 7)),
-      day: Number(DUE.slice(8, 10)),
-      recurrence: 'none',
-    })
-    .returning()
+  const [entry] = rows(
+    await db
+      .from('entries')
+      .insert({
+        ...owner,
+        kind: 'expense',
+        description,
+        amount_cents: -12300,
+        account_id: account.id,
+        budget_group: 'essential',
+        start_month: monthToDate(DUE.slice(0, 7)),
+        day: Number(DUE.slice(8, 10)),
+        recurrence: 'none',
+      })
+      .select('id'),
+  )
   if (entry === undefined) throw new Error('entry not created')
   return entry.id
 }
 
 async function paidOnOf(scope: Scope, entryId: string): Promise<string | undefined> {
-  const [row] = await fluxiDb
-    .db()
-    .select({ paidOn: occurrencePayments.paidOn })
-    .from(occurrencePayments)
-    .where(
-      and(eq(occurrencePayments.entryId, entryId), eq(occurrencePayments.userId, scope.userId)),
-    )
-  return row?.paidOn
+  const [row] = rows(
+    await adminClient()
+      .from('occurrence_payments')
+      .select('paid_on')
+      .eq('entry_id', entryId)
+      .eq('user_id', scope.userId),
+  )
+  return row?.paid_on
 }
 
 test.describe('pay button dates', () => {

@@ -1,8 +1,7 @@
-import { fluxiDb } from '@/db'
-import { bankFeedItems } from '@/db/schema-bank-feed'
+import { rows } from '@/db'
 import { expect, test } from '@e2e/fixtures'
+import { adminClient } from '@e2e/seed'
 import type { Page } from '@playwright/test'
-import { eq } from 'drizzle-orm'
 
 /**
  * Configurações → Conexões shows each connection's sign of life (the health
@@ -22,45 +21,51 @@ test.describe('connection status', () => {
   test.use({ authAsUser: true })
 
   test.afterEach(async ({ user }) => {
-    await fluxiDb.db().delete(bankFeedItems).where(eq(bankFeedItems.userId, user.id))
+    rows(
+      await adminClient().from('bank_feed_items').delete().eq('user_id', user.id).select('item_id'),
+    )
   })
 
   test('shows a health dot per connection with its reason', async ({ page, user }) => {
     const now = Date.now()
-    const checked = new Date(now - HOUR)
-    await fluxiDb
-      .db()
-      .insert(bankFeedItems)
-      .values([
-        {
-          itemId: 'e2e-ok',
-          label: 'Feedbank',
-          ...user.scope,
-          spaceSource: 'manual',
-          itemStatus: 'UPDATED',
-          institutionHealth: 'ONLINE',
-          lastUpdatedAt: new Date(now - 2 * HOUR),
-          nextSyncAt: new Date(now + 20 * HOUR),
-          checkedAt: checked,
-        },
-        {
-          itemId: 'e2e-warn',
-          label: 'Feedcard',
-          ...user.scope,
-          spaceSource: 'manual',
-          itemStatus: 'UPDATING',
-          checkedAt: checked,
-        },
-        {
-          itemId: 'e2e-error',
-          label: 'Feedcred',
-          ...user.scope,
-          spaceSource: 'manual',
-          itemStatus: 'LOGIN_ERROR',
-          errorCode: 'INVALID_CREDENTIALS',
-          checkedAt: checked,
-        },
-      ])
+    const checked = new Date(now - HOUR).toISOString()
+    const at = (ms: number) => new Date(ms).toISOString()
+    const owner = { user_id: user.id, space_id: user.scope.spaceId }
+    rows(
+      await adminClient()
+        .from('bank_feed_items')
+        .insert([
+          {
+            item_id: 'e2e-ok',
+            label: 'Feedbank',
+            ...owner,
+            space_source: 'manual',
+            item_status: 'UPDATED',
+            institution_health: 'ONLINE',
+            last_updated_at: at(now - 2 * HOUR),
+            next_sync_at: at(now + 20 * HOUR),
+            checked_at: checked,
+          },
+          {
+            item_id: 'e2e-warn',
+            label: 'Feedcard',
+            ...owner,
+            space_source: 'manual',
+            item_status: 'UPDATING',
+            checked_at: checked,
+          },
+          {
+            item_id: 'e2e-error',
+            label: 'Feedcred',
+            ...owner,
+            space_source: 'manual',
+            item_status: 'LOGIN_ERROR',
+            error_code: 'INVALID_CREDENTIALS',
+            checked_at: checked,
+          },
+        ])
+        .select('item_id'),
+    )
 
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/painel#configuracoes/conexoes')

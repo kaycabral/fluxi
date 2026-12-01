@@ -1,8 +1,7 @@
-import { fluxiDb } from '@/db'
-import { accounts, banks, spaces } from '@/db/schema'
+import { rows } from '@/db'
 import { expect, test } from '@e2e/fixtures'
 import { expectHydrated } from '@e2e/hydration'
-import { and, eq } from 'drizzle-orm'
+import { adminClient } from '@e2e/seed'
 
 const SPACE = 'Freela E2E'
 
@@ -18,10 +17,14 @@ test.describe('spaces', () => {
   // The E2E user lives for the whole worker: drop the spaces it created (their
   // ledger goes with them by cascade) so later specs start from Pessoal only.
   test.afterEach(async ({ user }) => {
-    await fluxiDb
-      .db()
-      .delete(spaces)
-      .where(and(eq(spaces.userId, user.id), eq(spaces.kind, 'business')))
+    rows(
+      await adminClient()
+        .from('spaces')
+        .delete()
+        .eq('user_id', user.id)
+        .eq('kind', 'business')
+        .select('id'),
+    )
   })
 
   test('an entry created in another space never shows in Pessoal', async ({ page, user }) => {
@@ -50,26 +53,27 @@ test.describe('spaces', () => {
 
     // The new space starts empty: give it an account of its own.
     const space = firstRow(
-      await fluxiDb
-        .db()
-        .select({ id: spaces.id })
-        .from(spaces)
-        .where(and(eq(spaces.userId, user.id), eq(spaces.name, SPACE))),
+      rows(
+        await adminClient().from('spaces').select('id').eq('user_id', user.id).eq('name', SPACE),
+      ),
       'space',
     )
-    const owner = { userId: user.id, spaceId: space.id }
+    const owner = { user_id: user.id, space_id: space.id }
     const bank = firstRow(
-      await fluxiDb
-        .db()
-        .insert(banks)
-        .values({ ...owner, name: 'Banco PJ' })
-        .returning(),
+      rows(
+        await adminClient()
+          .from('banks')
+          .insert({ ...owner, name: 'Banco PJ' })
+          .select('id'),
+      ),
       'bank',
     )
-    await fluxiDb
-      .db()
-      .insert(accounts)
-      .values({ ...owner, bankId: bank.id, name: 'Conta PJ', type: 'checking' })
+    rows(
+      await adminClient()
+        .from('accounts')
+        .insert({ ...owner, bank_id: bank.id, name: 'Conta PJ', type: 'checking' })
+        .select('id'),
+    )
     await page.reload()
     await expect(
       page.getByRole('button', { name: `Espaço: ${SPACE}. Trocar de espaço e abrir a conta` }),

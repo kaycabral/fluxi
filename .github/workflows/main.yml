@@ -41,34 +41,20 @@ jobs:
       contents: read
 
   # `always()` matters: a skipped ancestor would skip this job silently, so it
-  # fails explicitly whenever the commit is not proven.
+  # fails explicitly whenever the commit is not proven. `supabase db push` runs
+  # on the CLI's temporary login role: no database password in CI.
   migrate-production:
     name: migrate-production
     needs: [provenance, checks]
     if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment: production
+    uses: kaycabral/toolkit/.github/workflows/supabase-migrate.yml@57a4ad92cdbdcbc1d7db3e1799af02cb6df33f4c # main
+    with:
+      project-ref: ${{ vars.SUPABASE_PROJECT_REF }}
+      proven: ${{ needs.provenance.result == 'success' && (needs.provenance.outputs.verified == 'true' || needs.checks.result == 'success') }}
+    # Required for the called job to read its environment's SUPABASE_ACCESS_TOKEN.
+    secrets: inherit # zizmor: ignore[secrets-inherit]
     permissions:
       contents: read
-    steps:
-      - name: Commit is proven
-        if: >-
-          needs.provenance.result != 'success' ||
-          (needs.provenance.outputs.verified != 'true' && needs.checks.result != 'success')
-        run: |
-          echo "::error::This commit is not proven by a PR nor by a green pipeline; production is not migrated and the deploy must not be promoted."
-          exit 1
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: kaycabral/toolkit/.github/actions/setup@bbf51e77698631fd010739c2f40a0061d24e6819 # main
-      - name: Apply pending migrations
-        env:
-          # Supabase session pooler (port 5432): IPv4-reachable from runners and
-          # it keeps the session the migrator's advisory lock needs.
-          POSTGRES_URL_NON_POOLING: ${{ secrets.POSTGRES_URL_NON_POOLING }}
-        run: pnpm db:migrate
 
   # The bank sync lives in Supabase (supabase/functions/pluggy-sync), deployed
   # only after the schema it writes is migrated. The CLI is the pinned

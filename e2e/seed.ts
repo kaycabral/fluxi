@@ -1,12 +1,39 @@
-import { getProfile } from '@/db'
+import { getProfile, type Database, type FluxiClient } from '@/db'
+import type { Scope } from '@/features/spaces/core/space'
 import { createClient, type User } from '@supabase/supabase-js'
 
-/** Admin (secret-key) client for the LOCAL stack. Env set by playwright.config / seed script. */
-function adminClient() {
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1'])
+
+let admin: FluxiClient | undefined
+
+/**
+ * Secret-key client of the LOCAL stack: bypasses RLS, so fixtures can write
+ * and inspect any row. Env set by playwright.config / the seed script. Refuses
+ * any non-local URL: the secret key never exists outside the local stack.
+ */
+export function adminClient(): FluxiClient {
+  if (admin) return admin
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.SUPABASE_SECRET_KEY
   if (!url || !key) throw new Error('NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY are required')
-  return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } })
+  const host = new URL(url).hostname
+  if (!LOCAL_HOSTS.has(host)) throw new Error(`refusing a non-local Supabase (host: ${host})`)
+  admin = createClient<Database>(url, key, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  })
+  return admin
+}
+
+/** The scope of `userId`'s personal space (created and seeded by the auth trigger). */
+export async function personalScope(userId: string): Promise<Scope> {
+  const { data, error } = await adminClient()
+    .from('spaces')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('kind', 'personal')
+    .single()
+  if (error) throw error
+  return { userId, spaceId: data.id }
 }
 
 export type AuthUserInput = { email: string; password: string; displayName: string }
@@ -69,4 +96,7 @@ export async function ensureAuthUser(
   return { id: await createUser(input), created: true }
 }
 
-export { getProfile }
+/** The profile of `userId`, read with the secret key. */
+export function profileOf(userId: string) {
+  return getProfile(adminClient(), userId)
+}

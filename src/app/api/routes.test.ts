@@ -7,7 +7,7 @@ let onError: (err: unknown) => void = () => undefined
 vi.mock('@cbrl/log', () => ({
   logger: { warn: (...a: unknown[]) => warn(...a), error: (...a: unknown[]) => error(...a) },
 }))
-vi.mock('@/lib/db', () => ({ fluxiDb: { ping: vi.fn() } }))
+vi.mock('@/lib/db', () => ({ pingDatabase: vi.fn() }))
 vi.mock('@cbrl/next/server', () => ({
   cspReportRoute: (options: { onReport: typeof onReport }) => {
     onReport = options.onReport

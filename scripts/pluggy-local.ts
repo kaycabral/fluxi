@@ -24,7 +24,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
-import pg from 'pg'
+import postgres from 'postgres'
 
 const ENV_FILE = path.resolve('supabase', 'functions', '.env')
 /** The local stack's Postgres as seen from the edge-runtime container (Docker alias; Deno rejects the underscore in the container name). */
@@ -54,18 +54,15 @@ async function existingHolderSecret(): Promise<string | null> {
 async function writeEnv(): Promise<void> {
   const file = await readFile(path.join(homedir(), '.config', 'fluxi', 'pluggy.env'), 'utf8')
   const pluggy = parsePluggyConfig(file, {})
-  const client = new pg.Client({ connectionString: localDbUrl() })
-  await client.connect()
+  const sql = postgres(localDbUrl(), { max: 1 })
   try {
-    const user = await client.query<{ id: string }>(
-      'select id from auth.users where lower(email) = lower($1) limit 1',
-      [values.email],
-    )
-    const userId = user.rows[0]?.id
+    const [user] = await sql<{ id: string }[]>`
+      select id from auth.users where lower(email) = lower(${values.email}) limit 1`
+    const userId = user?.id
     if (!userId) throw new Error('no local user with that email (run pnpm db:seed)')
     const password = randomBytes(32).toString('hex')
     // Hex only, so it is safe inside the literal (ALTER ROLE takes no parameters).
-    await client.query(`alter role fluxi_sync login password '${password}'`)
+    await sql.unsafe(`alter role fluxi_sync login password '${password}'`)
     const lines = {
       PLUGGY_CLIENT_ID: pluggy.clientId,
       PLUGGY_CLIENT_SECRET: pluggy.clientSecret,
@@ -81,12 +78,10 @@ async function writeEnv(): Promise<void> {
       ['pluggy_sync_url', 'http://kong:8000/functions/v1/pluggy-sync'],
       ['pluggy_sync_token', lines.FLUXI_SYNC_TOKEN],
     ] as const) {
-      const updated = await client.query(
-        'select vault.update_secret(id, $2) from vault.secrets where name = $1',
-        [name, value],
-      )
-      if (updated.rowCount === 0) {
-        await client.query('select vault.create_secret($2, $1)', [name, value])
+      const updated = await sql`
+        select vault.update_secret(id, ${value}) from vault.secrets where name = ${name}`
+      if (updated.count === 0) {
+        await sql`select vault.create_secret(${value}, ${name})`
       }
     }
     const body = Object.entries(lines)
@@ -97,7 +92,7 @@ async function writeEnv(): Promise<void> {
     })
     console.log(`wrote ${path.relative(process.cwd(), ENV_FILE)} for ${values.email}`)
   } finally {
-    await client.end()
+    await sql.end()
   }
 }
 

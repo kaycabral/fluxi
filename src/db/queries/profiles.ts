@@ -1,6 +1,4 @@
-import { fluxiDb } from '@/db/db'
-import { profiles } from '@/db/schema'
-import { eq } from 'drizzle-orm'
+import type { FluxiClient } from '../client'
 
 export type Profile = {
   id: string
@@ -8,16 +6,13 @@ export type Profile = {
   avatarUrl: string | null
 }
 
-export async function getProfile(id: string): Promise<Profile | null> {
-  const [row] = await fluxiDb
-    .db()
-    .select({
-      id: profiles.id,
-      displayName: profiles.displayName,
-      avatarUrl: profiles.avatarUrl,
-    })
-    .from(profiles)
-    .where(eq(profiles.id, id))
-    .limit(1)
-  return row ?? null
+/** Null when the profile does not exist or is not the session user's (RLS). */
+export async function getProfile(db: FluxiClient, id: string): Promise<Profile | null> {
+  const { data, error } = await db
+    .from('profiles')
+    .select('id, display_name, avatar_url')
+    .eq('id', id)
+    .maybeSingle()
+  if (error) throw error
+  return data ? { id: data.id, displayName: data.display_name, avatarUrl: data.avatar_url } : null
 }

@@ -1,31 +1,50 @@
-import { fluxiDb, personalScope, seedUser, truncateFluxiTables } from '@/db'
-import { ownerDb } from '@/db/owner'
-import { accounts, banks, entries, occurrencePayments } from '@/db/schema'
-import { bankEntryLinks, bankFeedAccounts, bankTransactions } from '@/db/schema-bank-feed'
+import { personalScope, seedUser, truncateFluxiTables } from '@/db/seed'
+import { owner } from '@/db/test-database'
 import type { FeedAccountRow, FeedTransactionRow } from '@/features/bank-feed/core/pluggy'
-import { loadLedger } from '@/features/ledger/adapters/ledger.repo'
-import {
-  changeOccurrenceDay,
-  deleteEntry,
-  updateEntry,
-} from '@/features/ledger/adapters/ledger.write'
-import { markOccurrencePaid, unmarkOccurrencePaid } from '@/features/ledger/adapters/payments.write'
-import { projectLedger } from '@/features/ledger/adapters/projection'
-import { undoLastAction } from '@/features/ledger/adapters/undo.write'
-import type { EntryFields } from '@/features/ledger/core/schemas'
 import type { Scope } from '@/features/spaces/core/space'
 import { requireEnv } from '@cbrl/env'
-import { and, eq, isNull } from 'drizzle-orm'
-import postgres from 'postgres'
+import postgres, { type TransactionSql } from 'postgres'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { syncFeedAccount } from './feed.write'
 import { materializeSpace } from './sync'
+
+type EntryRow = {
+  id: string
+  kind: string
+  description: string
+  amountCents: number
+  accountId: string
+  toAccountId: string | null
+  categoryId: string | null
+  budgetGroup: string | null
+  tags: string[]
+  startMonth: string
+  day: number
+  recurrence: string
+}
+type LinkRow = { entryId: string | null }
 
 const ANA = '11111111-1111-4111-8111-111111111111'
 const BIA = '22222222-2222-4222-8222-222222222222'
 const TODAY = '2026-11-25'
 
-const db = () => fluxiDb.db()
+const db = owner
+
+/**
+ * Runs `run` in a transaction as the signed-in `userId` (`authenticated` with
+ * its JWT claims), as the app's Data API requests do.
+ */
+async function asUser<T>(userId: string, run: (tx: TransactionSql) => Promise<T>): Promise<T> {
+  const results: T[] = []
+  await db().begin(async (tx) => {
+    await tx`set local role authenticated`
+    await tx`select set_config('request.jwt.claims', ${JSON.stringify({ sub: userId, role: 'authenticated' })}, true)`
+    results.push(await run(tx))
+  })
+  const [result] = results
+  if (result === undefined) throw new Error('asUser: no result')
+  return result
+}
 /** Exactly like the Edge Function: postgres.js as the `fluxi_sync` role. */
 const asSync = postgres(requireEnv('POSTGRES_URL'), { prepare: false, max: 1 })
 
@@ -84,56 +103,49 @@ async function feed(scope: Scope, acc: FeedAccountRow, rows: FeedTransactionRow[
     transactions: rows,
     coveredFrom: '2026-01-01',
   })
-  await db()
-    .update(bankFeedAccounts)
-    .set({ mappingSource: 'manual' })
-    .where(and(eq(bankFeedAccounts.spaceId, scope.spaceId), isNull(bankFeedAccounts.mappingSource)))
+  await db()`
+    update bank_feed_accounts set mapping_source = 'manual'
+    where space_id = ${scope.spaceId} and mapping_source is null`
   return done
 }
 
 const materialize = (scope: Scope = ana) => materializeSpace(asSync, scope, TODAY)
 
 async function map(scope: Scope, externalId: string, accountId: string) {
-  await db()
-    .update(bankFeedAccounts)
-    .set({ accountId, mappingSource: 'manual' })
-    .where(
-      and(eq(bankFeedAccounts.spaceId, scope.spaceId), eq(bankFeedAccounts.externalId, externalId)),
-    )
+  await db()`
+    update bank_feed_accounts set account_id = ${accountId}, mapping_source = 'manual'
+    where space_id = ${scope.spaceId} and external_id = ${externalId}`
 }
 
 async function seedAccounts(scope: Scope) {
-  const [bank] = await db()
-    .insert(banks)
-    .values({ ...scope, name: 'BTG' })
-    .returning()
+  const [bank] = await db()<{ id: string }[]>`
+    insert into banks (user_id, space_id, name)
+    values (${scope.userId}, ${scope.spaceId}, 'BTG') returning id`
   if (bank === undefined) throw new Error('bank not created')
-  const rows = await db()
-    .insert(accounts)
-    .values([
-      { ...scope, bankId: bank.id, name: 'Conta', type: 'checking', openingBalanceCents: 0 },
-      { ...scope, bankId: bank.id, name: 'Cartão', type: 'credit', openingBalanceCents: 0 },
-    ])
-    .returning()
+  const rows = await db()<{ id: string }[]>`
+    insert into accounts (user_id, space_id, bank_id, name, type, opening_balance_cents)
+    values (${scope.userId}, ${scope.spaceId}, ${bank.id}, 'Conta', 'checking', 0),
+      (${scope.userId}, ${scope.spaceId}, ${bank.id}, 'Cartão', 'credit', 0)
+    returning id`
   const [checking, card] = rows
   if (checking === undefined || card === undefined) throw new Error('accounts not created')
   return { checking: checking.id, card: card.id }
 }
 
 const entriesOf = (scope: Scope) =>
-  db().select().from(entries).where(eq(entries.spaceId, scope.spaceId)).orderBy(entries.description)
+  db()<EntryRow[]>`select * from entries where space_id = ${scope.spaceId} order by description`
 
 const linksOf = (scope: Scope) =>
-  db().select().from(bankEntryLinks).where(eq(bankEntryLinks.spaceId, scope.spaceId))
+  db()<LinkRow[]>`select * from bank_entry_links where space_id = ${scope.spaceId}`
 
 beforeAll(async () => {
   await asSync`set role fluxi_sync`
 })
 
 beforeEach(async () => {
-  await truncateFluxiTables(ownerDb.db())
-  await seedUser(ownerDb.db(), { id: ANA, email: 'ana@example.test' })
-  await seedUser(ownerDb.db(), { id: BIA, email: 'bia@example.test' })
+  await truncateFluxiTables(db())
+  await seedUser(db(), { id: ANA, email: 'ana@example.test' })
+  await seedUser(db(), { id: BIA, email: 'bia@example.test' })
   ana = await personalScope(db(), ANA)
   const ids = await seedAccounts(ana)
   checkingId = ids.checking
@@ -141,7 +153,7 @@ beforeEach(async () => {
 })
 
 afterAll(async () => {
-  await truncateFluxiTables(ownerDb.db())
+  await truncateFluxiTables(db())
   await asSync.end()
 })
 
@@ -174,10 +186,11 @@ describe('materialize_bank_feed (Postgres)', () => {
       ['Banco t2', 'income', 250000, '2026-11-01', 5, 'none'],
     ])
     expect(rows.every((e) => e.categoryId === null && e.budgetGroup === null)).toBe(true)
-    const paid = await db().select().from(occurrencePayments)
+    const paid = await db()<{ paidOn: string }[]>`select paid_on from occurrence_payments`
     expect(paid.map((p) => p.paidOn).sort()).toEqual(['2026-11-03', '2026-11-05'])
     // The Pluggy category stays on the bank transaction for later categorization.
-    const raw = await db().select().from(bankTransactions)
+    const raw = await db()<{ externalId: string; category: string | null }[]>`
+      select external_id, category from bank_transactions`
     expect(raw.find((r) => r.externalId === 't2')?.category).toBe('Salary')
 
     expect(await materialize()).toEqual({
@@ -201,10 +214,9 @@ describe('materialize_bank_feed (Postgres)', () => {
     await map(ana, 'acc-checking', checkingId)
     await materialize()
     const [entry] = await entriesOf(ana)
-    await db()
-      .update(entries)
-      .set({ description: 'Farmácia', budgetGroup: 'essential' })
-      .where(eq(entries.id, entry!.id))
+    await db()`
+      update entries set description = 'Farmácia', budget_group = 'essential'
+      where id = ${entry!.id}`
 
     await feed(ana, checkingFeed, [tx('t1', { date: '2026-12-02', amountCents: -6100 })])
     expect(await materialize()).toMatchObject({ created: 0, updated: 1 })
@@ -217,63 +229,31 @@ describe('materialize_bank_feed (Postgres)', () => {
       startMonth: '2026-12-01',
       day: 2,
     })
-    const paid = await db().select().from(occurrencePayments)
+    const paid = await db()<{ month: string; paidOn: string }[]>`
+      select month, paid_on from occurrence_payments`
     expect(paid.map((p) => [p.month, p.paidOn])).toEqual([['2026-12-01', '2026-12-02']])
   })
 
-  it('refuses every change of a bank entry the bank owns, and keeps the user fields', async () => {
+  it('lets the user edit a bank entry and undo it, keeping it linked to the bank', async () => {
     await feed(ana, checkingFeed, [tx('t1', { date: '2026-11-03' })])
     await map(ana, 'acc-checking', checkingId)
     await materialize()
     const [row] = await entriesOf(ana)
     const id = row!.id
-    const fields: EntryFields = {
-      kind: 'expense',
-      description: 'Banco t1',
-      amountCents: -5000,
-      accountId: checkingId,
-      toAccountId: null,
-      categoryId: null,
-      budgetGroup: null,
-      tags: [],
-      startMonth: '2026-11',
-      day: 3,
-      recurrence: 'none',
-      repeatEvery: 1,
-      monthBy: 'day',
-      installments: null,
-      endMonth: null,
-      parts: [],
-    }
-    const locked = { ok: false, reason: 'bank_locked' }
-    for (const patch of [
-      { amountCents: -1 },
-      { amountCents: 5000 },
-      { kind: 'income' as const, amountCents: 5000 },
-      { accountId: cardId },
-      { day: 4 },
-      { startMonth: '2026-12' },
-      { recurrence: 'monthly' as const },
-      { parts: [{ label: 'A', bps: 10000, day: 3, nextMonth: false }] },
-    ]) {
-      expect(await updateEntry(ana, id, { ...fields, ...patch }, null)).toEqual(locked)
-    }
-    expect(await deleteEntry(ana, id, null)).toEqual(locked)
-    expect(await deleteEntry(ana, id, { month: '2026-11', scope: 'one' })).toEqual(locked)
-    expect(
-      await changeOccurrenceDay(ana, { entryId: id, month: '2026-11', day: 9, scope: 'one' }),
-    ).toEqual(locked)
-    const key = { entryId: id, month: '2026-11', partId: null }
-    expect(await unmarkOccurrencePaid(ana, key)).toEqual(locked)
-    expect(await markOccurrencePaid(ana, { ...key, paidOn: '2026-11-04' })).toEqual(locked)
-
-    const edited = await updateEntry(
-      ana,
-      id,
-      { ...fields, description: 'Farmácia', budgetGroup: 'essential', tags: ['saúde'] },
-      null,
+    // The user's fields only, as the app's ledger write sends them (the bank
+    // lock itself is the app's, proven by the Data API suite).
+    const [edited] = await asUser(
+      ANA,
+      (tx) => tx<{ token: string | null }[]>`
+      select public.apply_entry_changes(${ana.spaceId}, jsonb_build_object(
+        'expect', jsonb_build_array(jsonb_build_object('id', e.id, 'updated_at', e.updated_at)),
+        'undo', jsonb_build_object('capture', jsonb_build_array(e.id)),
+        'update_entries', jsonb_build_array(to_jsonb(e) || jsonb_build_object(
+          'description', 'Farmácia', 'budget_group', 'essential',
+          'tags', jsonb_build_array('saúde')))
+      )) as token
+      from entries e where e.id = ${id}`,
     )
-    expect(edited.ok).toBe(true)
     const [after] = await entriesOf(ana)
     expect(after).toMatchObject({
       description: 'Farmácia',
@@ -282,12 +262,22 @@ describe('materialize_bank_feed (Postgres)', () => {
       amountCents: -5000,
       day: 3,
     })
-    expect(await db().select().from(occurrencePayments)).toHaveLength(1)
+    expect(await db()`select 1 from occurrence_payments`).toHaveLength(1)
+    // The edit does not change what the bank owns: the next sync keeps it.
+    expect(await materialize()).toMatchObject({ created: 0, removed: 0, updated: 0 })
 
     // Undo of the edit restores the row and keeps it linked to the bank.
-    if (!edited.ok || edited.undo === undefined) throw new Error('no undo token')
-    expect(await undoLastAction(ana, edited.undo)).toEqual({ ok: true })
+    const token = edited?.token
+    if (token === null || token === undefined) throw new Error('no undo token')
+    const [undone] = await asUser(
+      ANA,
+      (tx) => tx<{ ok: boolean }[]>`
+      select public.undo_last_action(${ana.spaceId}, ${token}) as ok`,
+    )
+    expect(undone?.ok).toBe(true)
+    expect((await entriesOf(ana)).map((e) => e.description)).toEqual(['Banco t1'])
     expect((await linksOf(ana)).map((l) => l.entryId)).toEqual([id])
+    expect(await db()`select 1 from occurrence_payments`).toHaveLength(1)
     expect(await materialize()).toMatchObject({ created: 0, removed: 0 })
   })
 
@@ -312,7 +302,7 @@ describe('materialize_bank_feed (Postgres)', () => {
     await materialize()
     expect((await entriesOf(ana)).map((e) => e.kind)).toEqual(['expense', 'expense'])
     const payId = (await entriesOf(ana)).find((e) => e.description === 'Banco pay')!.id
-    await db().update(entries).set({ description: 'Fatura' }).where(eq(entries.id, payId))
+    await db()`update entries set description = 'Fatura' where id = ${payId}`
 
     await feed(ana, cardFeed, [
       tx('bill', { amountCents: 30000, date: '2026-11-11', operationType: 'PAGAMENTO_FATURA' }),
@@ -348,36 +338,32 @@ describe('materialize_bank_feed (Postgres)', () => {
     await map(ana, 'acc-card', cardId)
     await materialize()
 
-    const [checking] = await db().select().from(accounts).where(eq(accounts.id, checkingId))
-    const [card] = await db().select().from(accounts).where(eq(accounts.id, cardId))
+    const balance = (id: string) =>
+      db()<{ openingBalanceCents: number }[]>`
+        select opening_balance_cents from accounts where id = ${id}`
+    const [checking] = await balance(checkingId)
+    const [card] = await balance(cardId)
     expect(checking?.openingBalanceCents).toBe(100000 - 150000)
     expect(card?.openingBalanceCents).toBe(-30000 + 12000)
 
-    // A planned rent on the connected account, already past: the bank's past wins.
-    await db()
-      .insert(entries)
-      .values({
-        ...ana,
-        kind: 'expense',
-        description: 'Aluguel planejado',
-        amountCents: -80000,
-        accountId: checkingId,
-        startMonth: '2026-11-01',
-        day: 10,
-        recurrence: 'none',
-      })
-    const ledger = await loadLedger(ana, { from: '2026-11', to: '2026-11' })
-    expect(ledger.connectedAccountIds).toEqual([checkingId, cardId].sort())
-    expect(ledger.entries.filter((e) => e.fromBank)).toHaveLength(4)
-    const bia = await personalScope(db(), BIA)
-    expect((await loadLedger(bia, { from: '2026-11', to: '2026-11' })).connectedAccountIds).toEqual(
-      [],
+    // What the app reads of it, as each user: the connected accounts and
+    // which entries are the bank's (`entry_bank_info`).
+    const connected = (userId: string) =>
+      asUser(
+        userId,
+        (tx) => tx<{ accountId: string }[]>`
+        select distinct account_id from bank_feed_accounts
+        where account_id is not null order by account_id`,
+      )
+    expect((await connected(ANA)).map((r) => r.accountId)).toEqual([checkingId, cardId].sort())
+    expect(await connected(BIA)).toEqual([])
+    const fromBank = await asUser(
+      ANA,
+      (tx) => tx`
+      select entry_id from entry_bank_info where space_id = ${ana.spaceId}`,
     )
-    const { months } = await projectLedger(ana, { from: '2026-11', to: '2026-11' }, TODAY)
-    const balances = months[0]!.closingBalances
-    // End of November = today's bank balance + what lands after today.
-    expect(balances[checkingId]).toBe(100000 - 1000)
-    expect(balances[cardId]).toBe(-30000)
+    expect(fromBank).toHaveLength(4)
+    expect(await asUser(BIA, (tx) => tx`select entry_id from entry_bank_info`)).toHaveLength(0)
   })
 
   it('keeps fluxi_sync away from the ledger and refuses another user’s space', async () => {

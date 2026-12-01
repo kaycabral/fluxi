@@ -74,6 +74,8 @@ vi.mock('next/navigation', () => ({
   notFound: () => notFound(),
   useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/painel',
+  // `readBackend` (`@cbrl/next` 0.5.2) rethrows Next's control-flow errors; none here.
+  unstable_rethrow: () => undefined,
 }))
 let prefsCookie: string | undefined
 let sidebarCookie: string | undefined

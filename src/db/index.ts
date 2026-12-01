@@ -1,6 +1,13 @@
-export { fluxiDb, type FluxiDb } from './db'
+export {
+  PAGE_SIZE,
+  RPC_REFUSAL,
+  chunks,
+  refusalOf,
+  rows,
+  selectAll,
+  type FluxiClient,
+  type Tables,
+  type Views,
+} from './client'
+export type { Database, Json } from './database.types'
 export { getProfile, type Profile } from './queries/profiles'
-export { personalScope } from './queries/spaces'
-export * as fluxiSchema from './schema'
-export { seedUser, truncateFluxiTables, type SeedUserInput } from './seed'
-export { TEST_DATABASE, assertTestDatabase } from './test-database'

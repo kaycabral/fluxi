@@ -6,24 +6,19 @@
 // data). Reads URL/keys/database from `supabase status`, so it can only ever
 // target the local stack.
 
-import { fluxiDb, fluxiSchema, personalScope } from '@/db'
+import { rows } from '@/db'
 import { seedDemoGoals } from '@/db/demo-goals'
 import { seedDemoLedger } from '@/db/demo-ledger'
-import { localAppUrl } from '@/db/local-app-role'
-import * as fluxiSchemaGoals from '@/db/schema-goals'
 import { monthOf } from '@/features/ledger/core/format'
 import { DEV_USER } from '@/lib/dev-user'
 import { readLocalSupabase } from '@cbrl/supabase/local'
 
-import { ensureAuthUser } from '@e2e/seed'
-import { eq } from 'drizzle-orm'
+import { adminClient, ensureAuthUser, personalScope } from '@e2e/seed'
 
 const local = readLocalSupabase()
 Object.assign(process.env, {
   NEXT_PUBLIC_SUPABASE_URL: local.apiUrl,
   SUPABASE_SECRET_KEY: local.secretKey,
-  POSTGRES_URL: local.dbUrl,
-  FLUXI_DATABASE_URL: localAppUrl(local.dbUrl),
 })
 
 const USER = DEV_USER
@@ -32,21 +27,13 @@ const PORT = 3004
 async function main(): Promise<void> {
   try {
     const { id: userId, created } = await ensureAuthUser(USER)
-    const db = fluxiDb.db()
-    const banks = await db
-      .select({ id: fluxiSchema.banks.id })
-      .from(fluxiSchema.banks)
-      .where(eq(fluxiSchema.banks.userId, userId))
-      .limit(1)
-    const scope = await personalScope(db, userId)
+    const db = adminClient()
+    const banks = rows(await db.from('banks').select('id').eq('user_id', userId).limit(1))
+    const scope = await personalScope(userId)
     // Demo data shaped like the prototype, counting from the current month.
     const seeded = banks.length === 0
     if (seeded) await seedDemoLedger(db, scope, monthOf(new Date()))
-    const goals = await db
-      .select({ id: fluxiSchemaGoals.goals.id })
-      .from(fluxiSchemaGoals.goals)
-      .where(eq(fluxiSchemaGoals.goals.userId, userId))
-      .limit(1)
+    const goals = rows(await db.from('goals').select('id').eq('user_id', userId).limit(1))
     if (goals.length === 0) await seedDemoGoals(db, scope, monthOf(new Date()))
     const line = '─'.repeat(64)
     console.log(`\n${line}`)
@@ -66,8 +53,6 @@ async function main(): Promise<void> {
     console.error('\n❌ Seed falhou:', err)
     console.error('\nO stack local está rodando? Suba com `pnpm db:start` antes.\n')
     process.exitCode = 1
-  } finally {
-    await fluxiDb.close()
   }
 }
 

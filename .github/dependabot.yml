@@ -48,9 +48,7 @@ updates:
           - stripe
           - '@supabase/*'
           - supabase
-          - drizzle-orm
-          - drizzle-kit
-          - pg
+          - postgres
           - '@sentry/*'
           - effect
       minor-and-patch:
@@ -63,9 +61,7 @@ updates:
           - stripe
           - '@supabase/*'
           - supabase
-          - drizzle-orm
-          - drizzle-kit
-          - pg
+          - postgres
           - '@sentry/*'
           - effect
 

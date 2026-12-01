@@ -1,4 +1,4 @@
-import { fluxiDb } from '@/lib/db'
+import { pingDatabase } from '@/lib/db'
 import { logger } from '@cbrl/log'
 import { healthRoute } from '@cbrl/next/server'
 
@@ -7,6 +7,6 @@ import { healthRoute } from '@cbrl/next/server'
 // which keeps the Supabase Free project from pausing after 7 idle days.
 
 export const GET = healthRoute({
-  ping: fluxiDb.ping,
+  ping: pingDatabase,
   onError: (error) => logger.error('health ping failed', { err: error }),
 })

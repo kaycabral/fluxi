@@ -144,7 +144,7 @@ test.describe('bank feed in the ledger', () => {
     await page.keyboard.press('Escape')
 
     await page.goto('/transacoes')
-    const row = page.getByRole('listitem').filter({ hasText: 'Padaria Feed E2E' })
+    const row = page.getByRole('listitem').filter({ hasText: 'Padaria Feed E2E', visible: true })
     await expect(row.getByRole('img', { name: 'Vem do banco' })).toBeVisible()
     await snap(page, 'ui4-transacoes')
     // Scoped to the row: the text can also live in a hidden page kept by

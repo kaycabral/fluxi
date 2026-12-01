@@ -1,6 +1,6 @@
 # ADR 0001 — Acesso a dados pelo Data API do Supabase
 
-- **Status**: accepted
+- **Status**: accepted (contract concluído na migration `20261201180000_drop_legacy_runtime_role`)
 - **Date**: 2026-12-01
 - **Deciders**: kaycabral
 - **Supersedes**: a decisão do papel de runtime `fluxi_app` (migration `0034_app_role`, issue #65), que não tinha ADR próprio

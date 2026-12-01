@@ -166,20 +166,13 @@ async function withSql<T>(url: string, run: (sql: Sql) => Promise<T>): Promise<T
   }
 }
 
-/** Creates {@link TEST_DATABASE}; one left by the Drizzle era (`drizzle` schema) is recreated. */
-async function createDatabase(adminUrl: string, testUrl: string): Promise<void> {
+/** Creates {@link TEST_DATABASE} if missing. */
+async function createDatabase(adminUrl: string): Promise<void> {
   const exists = await withSql(adminUrl, async (sql) => {
     const found = await sql`select 1 from pg_database where datname = ${TEST_DATABASE}`
     return found.length > 0
   })
-  if (exists) {
-    const legacy = await withSql(testUrl, async (sql) => {
-      const found = await sql`select 1 from pg_namespace where nspname = 'drizzle'`
-      return found.length > 0
-    })
-    if (!legacy) return
-    await withSql(adminUrl, (sql) => sql.unsafe(`drop database ${TEST_DATABASE} with (force)`))
-  }
+  if (exists) return
   try {
     await withSql(adminUrl, (sql) => sql.unsafe(`create database ${TEST_DATABASE}`))
   } catch (error) {
@@ -217,7 +210,7 @@ export async function prepareTestDatabase(baseUrl: string): Promise<string> {
   const testUrl = testDatabaseUrl(baseUrl)
   const adminUrl = new URL(testUrl)
   adminUrl.pathname = '/postgres'
-  await createDatabase(adminUrl.toString(), testUrl)
+  await createDatabase(adminUrl.toString())
   await withSql(testUrl, async (sql) => {
     await sql.unsafe(AUTH_STUB)
     await migrate(sql)

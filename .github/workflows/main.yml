@@ -1,4 +1,6 @@
-# Push to main: migrate the production schema, then Vercel promotes the deploy.
+# Push to main: migrate the production schema, then build and deploy the app.
+# Vercel's Git integration is off (vercel.json): this workflow is the only path
+# to production, so the app can never go live before the schema it uses.
 #
 # `provenance` checks through the API that main's tree is the exact tree a PR
 # proved with `CI passed` (the ruleset requires it on an up-to-date branch), so
@@ -38,9 +40,7 @@ jobs:
     permissions:
       contents: read
 
-  # Its name is the GitHub check Vercel's Deployment Checks wait on before
-  # promoting (docs/production.md): renaming it means changing it there too.
-  # `always()` matters: a skipped check counts as passing there, so this job
+  # `always()` matters: a skipped ancestor would skip this job silently, so it
   # fails explicitly whenever the commit is not proven.
   migrate-production:
     name: migrate-production
@@ -118,3 +118,20 @@ jobs:
             exit 1
           fi
           pnpm exec supabase functions deploy pluggy-sync --workdir . --remote="$SUPABASE_PROJECT_REF" --use-api --yes
+
+  # Builds on this runner and uploads the prebuilt output (toolkit
+  # vercel-deploy.yml), only after the migrations: the old app keeps serving
+  # until the new one is promoted, which is why migrations are expand → contract.
+  deploy-production:
+    name: deploy-production
+    needs: migrate-production
+    if: always() && needs.migrate-production.result == 'success'
+    uses: kaycabral/toolkit/.github/workflows/vercel-deploy.yml@c905302b418b8f1bac084f49120324ee33429f5f # main
+    with:
+      environment: production
+      project-id: ${{ vars.VERCEL_PROJECT_ID }}
+    # Required for the called job to read its environment's VERCEL_TOKEN.
+    secrets: inherit # zizmor: ignore[secrets-inherit]
+    permissions:
+      contents: read
+      pull-requests: write

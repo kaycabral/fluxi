@@ -1,5 +1,6 @@
 'use client'
 
+import { deleteAccountAction } from '@/features/account/adapters/actions/account'
 import { loadAccountsAction, type AccountsData } from '@/features/ledger/adapters/actions/accounts'
 import { loadRulesAction } from '@/features/ledger/adapters/actions/categorize'
 import type { CategorizationRule } from '@/features/ledger/core/similar'
@@ -15,6 +16,7 @@ import { switcherSpaces, type Space } from '@/features/spaces/core/space'
 import { BankConnections } from '@/features/spaces/ui/bank-connections'
 import { SpaceDialog } from '@/features/spaces/ui/space-account-menu'
 import { SpaceSettings } from '@/features/spaces/ui/space-settings'
+import { useSignOut } from '@/hooks/use-sign-out'
 import {
   AccountSettings,
   Button,
@@ -180,7 +182,18 @@ function AppearanceSection() {
 }
 
 function AccountSection({ account }: { account: SettingsAccount }) {
-  return <AccountSettings account={account} />
+  const signOut = useSignOut()
+  return (
+    <AccountSettings
+      account={account}
+      onDeleteAccount={async () => {
+        const result = await deleteAccountAction()
+        // The server already dropped the session; clear the browser's and go home.
+        if (result.ok) await signOut()
+        return result
+      }}
+    />
+  )
 }
 
 function LoadedSection({ loaded, reload }: { loaded: Loaded | null; reload: () => void }) {

@@ -5,7 +5,7 @@ import { addMonths } from '@/features/ledger/core/month'
 import { AccountsView } from '@/features/ledger/ui/accounts-view'
 import { listFeedItems } from '@/features/spaces/adapters/space.repo'
 import { BankConnections } from '@/features/spaces/ui/bank-connections'
-import { Container, PageHeader } from '@cbrl/design'
+import { Main, PageHeader } from '@cbrl/design'
 import { readBackend } from '@cbrl/next/server'
 import type { Metadata } from 'next'
 import { connection } from 'next/server'
@@ -25,7 +25,7 @@ export default async function AccountsPage() {
   })
 
   return (
-    <Container className="grid gap-4 px-4 py-5 md:px-6 md:py-8">
+    <Main className="grid gap-4">
       <PageHeader title="Bancos e contas" />
       {refs.ok && balances.ok ? (
         <AccountsView
@@ -39,6 +39,6 @@ export default async function AccountsPage() {
         <Unavailable />
       )}
       {connections.ok && <BankConnections connections={connections.data} spaces={scope.spaces} />}
-    </Container>
+    </Main>
   )
 }

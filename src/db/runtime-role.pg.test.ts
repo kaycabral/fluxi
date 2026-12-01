@@ -45,6 +45,7 @@ const APP_TABLES = [
 /** The SECURITY DEFINER functions the app calls (and nothing else it may run as their owner). */
 const APP_DEFINER_FUNCTIONS = [
   'ensure_personal_space(uuid)',
+  'private.delete_account(uuid)',
   'private.materialize_bank_feed(uuid,uuid,date)',
   'seed_space_defaults(uuid)',
 ]

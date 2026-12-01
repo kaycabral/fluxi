@@ -3,7 +3,7 @@ import { requirePainelScope, todayIso } from '@/app/(signed-in)/_lib/session'
 import { loadLedgerData } from '@/features/ledger/adapters/views'
 import { timelineWindow } from '@/features/ledger/core/timeline'
 import { TimelineView } from '@/features/ledger/ui/timeline-view'
-import { Container, PageHeader } from '@cbrl/design'
+import { Main, PageHeader } from '@cbrl/design'
 import { connection } from 'next/server'
 
 export default async function TimelinePage() {
@@ -15,9 +15,9 @@ export default async function TimelinePage() {
   const data = await loadLedgerData(scope, window, day)
 
   return (
-    <Container className="grid gap-4 px-4 py-5 md:px-6 md:py-8">
+    <Main className="grid gap-4">
       <PageHeader title="Linha do tempo" />
       {data.ok ? <TimelineView data={data.data} window={window} today={today} /> : <Unavailable />}
-    </Container>
+    </Main>
   )
 }

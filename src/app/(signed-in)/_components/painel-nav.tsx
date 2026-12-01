@@ -16,7 +16,7 @@ export function PainelNav() {
   const pathname = usePathname()
   return (
     <nav aria-label="Seções" className="border-border/60 border-b">
-      <div className="mx-auto flex max-w-[1200px] gap-1 overflow-x-auto px-4 md:px-6">
+      <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 md:px-6">
         {LINKS.map((link) => {
           const active = pathname.startsWith(link.href)
           return (

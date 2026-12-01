@@ -26,6 +26,7 @@ vi.mock('@/features/ledger/adapters/actions/accounts', () => ({
   renameAccountAction: vi.fn(),
   setAccountArchivedAction: vi.fn(),
 }))
+vi.mock('@/features/account/adapters/actions/account', () => ({ deleteAccountAction: vi.fn() }))
 vi.mock('@/hooks/use-sign-out', () => ({ useSignOut: () => signOut }))
 vi.mock('next/navigation', () => ({
   usePathname: () => pathname,

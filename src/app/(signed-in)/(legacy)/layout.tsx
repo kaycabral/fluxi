@@ -14,7 +14,7 @@ export default function LegacyLayout({ children }: { children: React.ReactNode }
     <div className="bg-background text-foreground flex min-h-screen flex-col">
       <Topbar />
       <PainelNav />
-      <main className="flex-1">{children}</main>
+      <div className="flex flex-1 flex-col">{children}</div>
       <Footer className="mt-12" />
     </div>
   )

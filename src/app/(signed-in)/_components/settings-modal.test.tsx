@@ -30,6 +30,13 @@ vi.mock('@/features/ledger/adapters/actions/accounts', () => ({
   setAccountArchivedAction: (i: unknown) => setAccountArchivedAction(i),
   renameAccountAction: (i: unknown) => renameAccountAction(i),
 }))
+type DeleteResult = { ok: true } | { ok: false; error: string }
+const deleteAccountAction = vi.fn<() => Promise<DeleteResult>>()
+vi.mock('@/features/account/adapters/actions/account', () => ({
+  deleteAccountAction: () => deleteAccountAction(),
+}))
+const signOut = vi.fn<() => Promise<void>>()
+vi.mock('@/hooks/use-sign-out', () => ({ useSignOut: () => signOut }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const PERSONAL = { id: '00000000-0000-4000-8000-000000000001', name: 'Pessoal' } as const
@@ -125,6 +132,27 @@ describe('SettingsModal', () => {
     expect(section).toHaveTextContent('Ana Souza')
     expect(section).toHaveTextContent('ana@example.com')
     expect(within(section).queryByRole('button', { name: /Sair/ })).not.toBeInTheDocument()
+  })
+
+  it('deletes the account after confirming, then signs out', async () => {
+    deleteAccountAction.mockResolvedValue({ ok: true })
+    signOut.mockResolvedValue(undefined)
+    openAt(settingsHash('conta'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Excluir conta' }))
+    const confirm = await screen.findByRole('alertdialog')
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Excluir conta' }))
+    await waitFor(() => expect(signOut).toHaveBeenCalledOnce())
+    expect(deleteAccountAction).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the session when the deletion fails', async () => {
+    deleteAccountAction.mockResolvedValue({ ok: false, error: 'Falhou.' })
+    openAt(settingsHash('conta'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Excluir conta' }))
+    const confirm = await screen.findByRole('alertdialog')
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Excluir conta' }))
+    await waitFor(() => expect(deleteAccountAction).toHaveBeenCalledOnce())
+    expect(signOut).not.toHaveBeenCalled()
   })
 
   it('ignores an unknown section and a load that ends after closing', async () => {

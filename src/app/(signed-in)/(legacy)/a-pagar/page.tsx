@@ -3,7 +3,7 @@ import { requirePainelScope, todayIso } from '@/app/(signed-in)/_lib/session'
 import { loadLedgerData } from '@/features/ledger/adapters/views'
 import { payablesWindow } from '@/features/ledger/core/payments'
 import { PayablesView } from '@/features/ledger/ui/payables-view'
-import { Container, PageHeader } from '@cbrl/design'
+import { Main, PageHeader } from '@cbrl/design'
 import type { Metadata } from 'next'
 import { connection } from 'next/server'
 
@@ -18,9 +18,9 @@ export default async function PayablesPage() {
   const data = await loadLedgerData(scope, window, today)
 
   return (
-    <Container className="grid gap-4 px-4 py-5 md:px-6 md:py-8">
+    <Main className="grid gap-4">
       <PageHeader title="A pagar" />
       {data.ok ? <PayablesView data={data.data} window={window} today={today} /> : <Unavailable />}
-    </Container>
+    </Main>
   )
 }

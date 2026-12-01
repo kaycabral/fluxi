@@ -14,7 +14,7 @@ Runbook do ambiente de produção do fluxi: o que roda onde, como mudança chega
 | Sync bancário (Pluggy) | Supabase Edge Function `pluggy-sync`, diária via `pg_cron` + `pg_net`   |
 | Deploy da função       | GitHub Actions, job `deploy-edge-functions` do `main.yml`               |
 
-**Ninguém acessa o banco de produção da própria máquina.** Dev local roda inteiro no stack Supabase em Docker (`pnpm db:start`). O app não tem credencial de banco: usa só a URL e a chave publicável (Data API sob RLS, como o usuário da sessão), e o CI migra com um access token com escopo, sem senha ([ADR 0001](adr/0001-native-data-api.md)). A única senha de papel que resta é a do `fluxi_sync`, nos secrets da Edge Function.
+**Ninguém acessa o banco de produção da própria máquina.** Dev local roda inteiro no stack Supabase em Docker (`pnpm db:start`). O app não tem credencial de banco: usa só a URL e a chave publicável (Data API sob RLS, como o usuário da sessão), e o CI migra com um access token com escopo, sem senha ([ADR 0001](adr/0001-native-data-api.md)). Nenhuma senha de papel existe: o sync bancário usa a chave secreta que o runtime das Edge Functions injeta.
 
 ## Fluxo de uma mudança
 
@@ -66,7 +66,7 @@ Runbook do ambiente de produção do fluxi: o que roda onde, como mudança chega
 
 ## Sync bancário (Pluggy → `bank_feed_*`)
 
-A sincronização roda **dentro do Supabase**, na Edge Function `pluggy-sync` (`supabase/functions/pluggy-sync`, lógica em `src/features/bank-feed/adapters/sync.ts`). Decisão de segurança: os dados ficam no processador que já os guarda (LGPD), o segredo da Pluggy vive num componente com superfície mínima, o banco é acessado pelo papel `fluxi_sync` (só `SELECT/INSERT/UPDATE/DELETE` em `bank_feed_accounts` e `bank_transactions` e `SELECT/INSERT/UPDATE` em `bank_feed_items`, via policies próprias, e `EXECUTE` em `private.materialize_bank_feed` e `private.route_bank_feed_item`; sem `auth`, sem outras tabelas; conexão direta pelo pooler com `postgres.js`, a única do projeto) e não há superfície pública nova: a função tem `verify_jwt = false` mas responde 401 a qualquer chamada sem o header `x-fluxi-sync-token` (comparação em tempo constante).
+A sincronização roda **dentro do Supabase**, na Edge Function `pluggy-sync` (`supabase/functions/pluggy-sync`, lógica em `src/features/bank-feed/adapters/sync.ts`). Decisão de segurança: os dados ficam no processador que já os guarda (LGPD), o segredo da Pluggy vive num componente com superfície mínima, o banco é acessado pelo Data API com a chave secreta que o runtime das Edge Functions injeta (`SUPABASE_URL` + `SUPABASE_SECRET_KEYS`, ou `SUPABASE_SERVICE_ROLE_KEY`), **só** pelas quatro funções `bank_sync_*` (migration `20261202120000_bank_sync_rpc`: registrar item, rotear item, gravar uma conta do feed numa transação, materializar o espaço; `SECURITY DEFINER`, `search_path` vazio, `EXECUTE` só pro `service_role`). Não existe senha de banco em lugar nenhum nem conexão direta ao Postgres no projeto e não há superfície pública nova: a função tem `verify_jwt = false` mas responde 401 a qualquer chamada sem o header `x-fluxi-sync-token` (comparação em tempo constante).
 
 - **Espaços**: cada item configurado em `PLUGGY_ITEM_IDS` é registrado em `bank_feed_items` e só é sincronizado depois que o usuário escolhe o espaço dele em Configurações → Conexões (menu da conta no painel) (item novo sai como `unassigned` no resumo, sem gravar nada). Os itens que já tinham dados antes da migration `0016_spaces` foram atribuídos ao espaço Pessoal. O módulo da função mudou junto com o schema: depois do merge de `0016`–`0018`, a função **precisa** ser reimplantada (o job `deploy-edge-functions` faz isso; sem o PAT, deploy manual), senão o sync antigo tenta gravar sem `space_id` e falha.
 - **Agenda**: job `pluggy-sync-daily` do `pg_cron` (migration `0015_sync_schedule`), `0 9 * * *` UTC = 06:00 em São Paulo. Lê a URL e o token do Vault (`pluggy_sync_url`, `pluggy_sync_token`) e chama a função com `net.http_post` (timeout 150 s, o limite de inatividade da função).
@@ -83,29 +83,26 @@ Tudo pelo Dashboard ou pelo CLI com o login do operador; nada de conexão ao ban
 
    ```bash
    umask 077; f=$(mktemp)
-   PW=$(openssl rand -hex 32); TOKEN=$(openssl rand -hex 32); HOLDER=$(openssl rand -hex 32)
+   TOKEN=$(openssl rand -hex 32); HOLDER=$(openssl rand -hex 32)
    cat > "$f" <<EOF
    PLUGGY_CLIENT_ID=<client id>
    PLUGGY_CLIENT_SECRET=<secret regenerado no passo 1>
    PLUGGY_ITEM_IDS=<item id>,<item id>
    FLUXI_SYNC_USER_ID=<UID do usuário em Authentication → Users>
-   FLUXI_SYNC_DB_URL=postgresql://fluxi_sync.<ref>:$PW@aws-<n>-sa-east-1.pooler.supabase.com:6543/postgres
    FLUXI_SYNC_TOKEN=$TOKEN
    FLUXI_HOLDER_KEY_SECRET=$HOLDER
    EOF
    pnpm exec supabase secrets set --remote=<ref> --env-file "$f"
-   printf %s "$PW" | pnpm -s scram:verifier   # copie a linha SCRAM-SHA-256$... (passo 4)
-   printf %s "$TOKEN"                         # copie pro Vault (passo 5)
-   shred -u "$f"; unset PW TOKEN HOLDER
+   printf %s "$TOKEN"   # copie pro Vault (passo 4)
+   shred -u "$f"; unset TOKEN HOLDER
    ```
 
    `FLUXI_HOLDER_KEY_SECRET` é a chave do HMAC que guarda o `holder_key` das contas de empresa (CNPJ nunca é gravado; só o tipo do titular e esse hash). Sem ele o sync funciona, mas loga um aviso e não reconhece "mesma empresa" entre conexões. **Não rotacione** sem necessidade: chave nova = hashes novos (as conexões já atribuídas não mudam, mas o roteamento automático de uma nova conexão da mesma empresa só volta a funcionar depois que as antigas sincronizarem de novo com a chave nova). Pra adicionar num ambiente existente: `pnpm exec supabase secrets set --remote=<ref> FLUXI_HOLDER_KEY_SECRET=$(openssl rand -hex 32)` (por arquivo, como acima, pra não ficar no histórico do shell) e redeploy da função.
 
-   O pooler de transação (6543) com usuário `<papel>.<ref>` é o formato do Supavisor pra papéis próprios; a função conecta com `prepare: false`.
+   `SUPABASE_URL` e a chave secreta não entram aqui: o runtime das Edge Functions já os injeta.
 
-4. **Login do `fluxi_sync`** (SQL Editor): `alter role fluxi_sync login password 'SCRAM-SHA-256$...';` com o verificador do passo 3. Só o verificador passa pelo servidor e pelo histórico do editor, nunca a senha.
-5. **Vault** (Integrations → Vault → Add secret, pela UI, não por SQL): `pluggy_sync_url` = `https://<ref>.supabase.co/functions/v1/pluggy-sync`; `pluggy_sync_token` = o token do passo 3.
-6. **Primeira execução manual** (SQL Editor), depois do deploy da função pelo CI:
+4. **Vault** (Integrations → Vault → Add secret, pela UI, não por SQL): `pluggy_sync_url` = `https://<ref>.supabase.co/functions/v1/pluggy-sync`; `pluggy_sync_token` = o token do passo 3.
+5. **Primeira execução manual** (SQL Editor), depois do deploy da função pelo CI:
 
    ```sql
    do $$ begin execute (select command from cron.job where jobname = 'pluggy-sync-daily'); end $$;
@@ -116,13 +113,13 @@ Tudo pelo Dashboard ou pelo CLI com o login do operador; nada de conexão ao ban
 
    `200` com `"ok": true` = sincronizou; `401` = token do Vault ≠ `FLUXI_SYNC_TOKEN`; `500` = veja os logs em Edge Functions → `pluggy-sync` → Logs (só agregados e o motivo). Execuções agendadas: `select * from cron.job_run_details order by start_time desc limit 5;`.
 
-**Rotação**: token → gere outro, `supabase secrets set FLUXI_SYNC_TOKEN=...` (vale sem redeploy) e atualize o Vault; senha do `fluxi_sync` → passos 3 (só `FLUXI_SYNC_DB_URL`) e 4; Pluggy → regenere e `supabase secrets set PLUGGY_CLIENT_SECRET=...`. **Ressalva conhecida**: enquanto a requisição do `pg_net` está na fila, o token aparece decifrado em `net.http_request_queue`; por isso ele só serve pra disparar o sync (não é uma chave do Supabase).
+**Rotação**: token → gere outro, `supabase secrets set FLUXI_SYNC_TOKEN=...` (vale sem redeploy) e atualize o Vault; Pluggy → regenere e `supabase secrets set PLUGGY_CLIENT_SECRET=...`. **Ressalva conhecida**: enquanto a requisição do `pg_net` está na fila, o token aparece decifrado em `net.http_request_queue`; por isso ele só serve pra disparar o sync (não é uma chave do Supabase).
 
-**Sinal de vida das conexões** (migration `0030_connection_status`): a cada execução o sync grava em `bank_feed_items`, pra **toda** conexão configurada (inclusive as puladas por não estarem `UPDATED` e as sem espaço), o status do item na Pluggy: `item_status`, `execution_status`, `error_code` (só o código, nunca a mensagem), `last_updated_at`, `next_sync_at`, `consent_expires_at`, `institution_health` e `checked_at`. O `fluxi_sync` já tinha `UPDATE` na tabela (migration `0018`); nenhum grant novo. Pra ativar em produção: (1) merge → `migrate-production` aplica a `0030` (expand: colunas novas nulas); (2) **reimplantar a função** `pluggy-sync` (job `deploy-edge-functions`), senão a versão antiga não grava as colunas novas; (3) o próximo sync (diário ou disparado pelo job) preenche os status. Até lá, o app mostra as conexões com o ponto cinza ("Ainda não verificada pela sincronização").
+**Sinal de vida das conexões** (migration `0030_connection_status`): a cada execução o sync grava em `bank_feed_items`, pra **toda** conexão configurada (inclusive as puladas por não estarem `UPDATED` e as sem espaço), o status do item na Pluggy: `item_status`, `execution_status`, `error_code` (só o código, nunca a mensagem), `last_updated_at`, `next_sync_at`, `consent_expires_at`, `institution_health` e `checked_at`. (Hoje gravado por `bank_sync_record_item`.) Pra ativar em produção: (1) merge → `migrate-production` aplica a `0030` (expand: colunas novas nulas); (2) **reimplantar a função** `pluggy-sync` (job `deploy-edge-functions`), senão a versão antiga não grava as colunas novas; (3) o próximo sync (diário ou disparado pelo job) preenche os status. Até lá, o app mostra as conexões com o ponto cinza ("Ainda não verificada pela sincronização").
 
 ## Integração do feed bancário ao ledger
 
-O sync (`pluggy-sync`) chama `private.materialize_bank_feed(user, space, today)` depois de gravar o feed de cada espaço, e o app chama a mesma função ao mapear uma conta em Configurações → Conexões: cada transação de uma conta do feed **mapeada** (`bank_feed_accounts.account_id`) vira um lançamento avulso pago, ligado pela `bank_entry_links` (transferências entre contas mapeadas viram uma transferência só), e o saldo inicial das contas mapeadas é ancorado no saldo do banco. Nas contas conectadas, o planejado até hoje deixa de contar (o passado é o do banco). Nenhum dado existente é apagado. A função roda como `SECURITY DEFINER` num schema não exposto (`private`); executam só o dono (`postgres`) e o `fluxi_sync`; o app chega nela por `private.materialize_own_space` (definer que só aceita espaço do usuário do JWT), chamada dentro das RPCs `map_feed_account`/`assign_feed_item`.
+O sync (`pluggy-sync`) chama `private.materialize_bank_feed(user, space, today)` (via `bank_sync_materialize`) depois de gravar o feed de cada espaço, e o app chama a mesma função ao mapear uma conta em Configurações → Conexões: cada transação de uma conta do feed **mapeada** (`bank_feed_accounts.account_id`) vira um lançamento avulso pago, ligado pela `bank_entry_links` (transferências entre contas mapeadas viram uma transferência só), e o saldo inicial das contas mapeadas é ancorado no saldo do banco. Nas contas conectadas, o planejado até hoje deixa de contar (o passado é o do banco). Nenhum dado existente é apagado. A função roda como `SECURITY DEFINER` num schema não exposto (`private`); executa só o dono (`postgres`; o sync chega nela por `bank_sync_materialize`, só `service_role`); o app chega nela por `private.materialize_own_space` (definer que só aceita espaço do usuário do JWT), chamada dentro das RPCs `map_feed_account`/`assign_feed_item`.
 
 O código não usa mais `count_from_month`: o saldo de cada conta começa no `opening_balance_cents` e soma todos os lançamentos. A coluna `user_settings.count_from_month` foi removida na migration `0031` (contract), depois de o código sem ela estar no ar.
 
@@ -162,4 +159,4 @@ Registro histórico. O app saiu do Drizzle + papel `fluxi_app` para o Data API (
 
    Escopos que o CI de fato usa no `SUPABASE_ACCESS_TOKEN`: **Database** (leitura e escrita); **Project settings**, **Database config** e **Connection pooling** (leitura); **Edge Functions** (leitura e escrita).
 
-   Stack local com um banco `fluxi_test` migrado antes do contract: o papel ainda tem grants lá e a migration recusa com uma dica; `drop database fluxi_test` (a suíte do sync recria) e rode de novo.
+   Stack local com um banco `fluxi_test` (da antiga suíte Postgres do sync): não é mais usado; pode apagar (`drop database fluxi_test`).

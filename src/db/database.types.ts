@@ -673,6 +673,20 @@ isOneToOne: false
 "assign_feed_item":
 { Args: { "p_item_id": string,"p_space_id"?: string,"p_today": string }; Returns: boolean
                            },
+"bank_sync_feed_account":
+{ Args: { "p_account": Json,"p_covered_from": string,"p_source": string,"p_space": string,"p_transactions": Json,"p_user": string }; Returns: Json
+                           },
+"bank_sync_materialize":
+{ Args: { "p_space": string,"p_today": string,"p_user": string }; Returns: Json
+                           },
+"bank_sync_record_item":
+{ Args: { "p_item": string,"p_label": string,"p_status": Json,"p_user": string }; Returns: {
+              "space_id": string,"space_source": string
+            }[]
+                           },
+"bank_sync_route_item":
+{ Args: { "p_holder_keys": (string)[],"p_holder_types": (string)[],"p_item": string,"p_suggested": string,"p_user": string }; Returns: string
+                           },
 "categorize_entries":
 { Args: { "p_budget_group"?: string,"p_category_id"?: string,"p_entry_ids": (string)[],"p_rule"?: Json,"p_set_budget_group": boolean,"p_set_category": boolean,"p_space_id": string }; Returns: undefined
                            },

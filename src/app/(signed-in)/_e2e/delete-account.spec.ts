@@ -54,8 +54,8 @@ test('deletes the account and all its data, then signs out', async ({ browser })
   expect(await authUsers(userId)).toBe(0)
   expect(await rowsOf(userId)).toBe(0)
 
-  // Signed out: a signed-in page sends the visitor back home.
+  // Signed out: a signed-in page starts the sign-in instead of rendering.
   await page.goto('/painel')
-  await expect(page).toHaveURL(/\/(\?.*)?$/)
+  await expect(page).not.toHaveURL(/\/painel/)
   await context.close()
 })

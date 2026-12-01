@@ -24,12 +24,12 @@ export function BudgetView({
   today: Month
 }) {
   return (
-    <div className="grid gap-4">
+    <>
       {/* Phones: the app bar shows the title. */}
       <Typography variant="pageTitle" as="h1" className="max-md:sr-only">
         Orçamento
       </Typography>
-      <div className="grid gap-4">
+      <>
         <BudgetGroupsCard
           budgetGroups={data.budgetGroups}
           versions={versions}
@@ -56,7 +56,7 @@ export function BudgetView({
             />
           </CardContent>
         </Card>
-      </div>
-    </div>
+      </>
+    </>
   )
 }

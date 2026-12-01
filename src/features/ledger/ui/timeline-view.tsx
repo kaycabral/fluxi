@@ -63,7 +63,7 @@ export function TimelineView({ data, window, today }: Props) {
   }
 
   return (
-    <div className="grid gap-4">
+    <>
       <Card>
         <CardHeader className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle asChild>
@@ -210,6 +210,6 @@ export function TimelineView({ data, window, today }: Props) {
       {selectedResult !== undefined && (
         <MonthDetail key={selectedResult.month} result={selectedResult} data={data} />
       )}
-    </div>
+    </>
   )
 }

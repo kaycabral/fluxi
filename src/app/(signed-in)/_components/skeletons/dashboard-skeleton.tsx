@@ -164,7 +164,7 @@ export function DashboardSkeleton() {
     <>
       <LoadingStatus />
       <Main {...SKELETON_ROOT}>
-        <div className="grid gap-4">
+        <>
           <PageHeaderSkeleton
             title="Painel"
             align="end"
@@ -263,7 +263,7 @@ export function DashboardSkeleton() {
               </CardContent>
             </Card>
           </div>
-        </div>
+        </>
       </Main>
     </>
   )

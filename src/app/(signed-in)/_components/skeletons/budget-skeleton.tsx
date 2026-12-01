@@ -108,11 +108,11 @@ export function BudgetSkeleton() {
     <>
       <LoadingStatus />
       <Main {...SKELETON_ROOT}>
-        <div className="grid gap-4">
+        <>
           <Typography variant="pageTitle" as="h1" className="max-md:sr-only">
             <VisualText text="Orçamento" />
           </Typography>
-          <div className="grid gap-4">
+          <>
             <GroupsCardSkeleton />
             <Card className="min-w-0">
               <CardHeader>
@@ -129,8 +129,8 @@ export function BudgetSkeleton() {
                 <TrafficLightSkeleton span={WINDOW.span} before={WINDOW.before} />
               </CardContent>
             </Card>
-          </div>
-        </div>
+          </>
+        </>
       </Main>
     </>
   )

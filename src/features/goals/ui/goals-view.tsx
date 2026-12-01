@@ -98,7 +98,7 @@ export function GoalsView({
   const over = pots.filter((p) => p.freeCents < 0)
 
   return (
-    <div className="grid gap-4">
+    <>
       {/* Phones: the app bar shows the title and the create action floats. */}
       <div className="flex items-start justify-between gap-3 max-md:sr-only">
         <div className="grid gap-1">
@@ -154,7 +154,7 @@ export function GoalsView({
           onClose={() => setEditing(null)}
         />
       )}
-    </div>
+    </>
   )
 }
 

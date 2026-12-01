@@ -30,7 +30,7 @@ export function GoalsSkeleton() {
     <>
       <LoadingStatus />
       <Main {...SKELETON_ROOT}>
-        <div className="grid gap-4">
+        <>
           {/* Phones: the app bar shows the title and the drawer holds the create action. */}
           <div className="flex items-start justify-between gap-3 max-md:sr-only">
             <div className="grid gap-1">
@@ -87,7 +87,7 @@ export function GoalsSkeleton() {
               </Card>
             ))}
           </div>
-        </div>
+        </>
       </Main>
     </>
   )

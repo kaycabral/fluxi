@@ -300,19 +300,19 @@ export function DashboardView({
 
   if (data.accounts.length === 0) {
     return (
-      <div className="grid gap-4">
+      <>
         {header}
         <EmptyState
           title="Cadastre seu primeiro banco e conta"
           description="O painel resume saldos, contas a pagar e o orçamento assim que houver contas e transações."
           action={{ label: 'Criar conta', href: '#configuracoes/contas' }}
         />
-      </div>
+      </>
     )
   }
 
   return (
-    <div className="grid gap-4">
+    <>
       {header}
 
       <section aria-label="Resumo" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -421,6 +421,6 @@ export function DashboardView({
           </CardContent>
         </Card>
       </div>
-    </div>
+    </>
   )
 }

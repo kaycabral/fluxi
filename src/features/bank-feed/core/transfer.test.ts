@@ -11,6 +11,11 @@ describe('isTransferPair', () => {
     const pix = { category: 'Transfer - PIX', operationType: 'PIX' }
     expect(isTransferPair(pix, pix)).toBe(false)
   })
+
+  it('needs the other side to look like a transfer, even an uncategorized one', () => {
+    const bill = { category: null, operationType: 'PAGAMENTO_FATURA' }
+    expect(isTransferPair(bill, { category: null, operationType: 'PIX' })).toBe(false)
+  })
 })
 
 describe('hasStrongTransferSignal', () => {

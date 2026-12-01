@@ -9,9 +9,9 @@ import { sampleData } from './test-fixtures'
 
 const TODAY = '2026-12-15'
 
-function renderMenu(query: Partial<SearchQuery> = {}, data = sampleData()) {
+function renderMenu(query: Partial<SearchQuery> = {}, data = sampleData(), selecting = false) {
   const full = { ...EMPTY_SEARCH_QUERY, ...query }
-  const onChange = vi.fn()
+  const onChange = vi.fn<(patch: Partial<SearchQuery>) => void>()
   const onClear = vi.fn()
   const onToggleSelecting = vi.fn()
   render(
@@ -31,7 +31,7 @@ function renderMenu(query: Partial<SearchQuery> = {}, data = sampleData()) {
         chips={activeFilters(full, data).filter((c) => c.key !== 'text')}
         today={TODAY}
         range={{ min: '2026-01-01', max: '2027-12-31' }}
-        selecting={false}
+        selecting={selecting}
         onToggleSelecting={onToggleSelecting}
         onChange={onChange}
         onClear={onClear}
@@ -96,6 +96,43 @@ describe('SearchFiltersMenu', () => {
     await drill('Dinheiro')
     await userEvent.click(screen.getByRole('menuitemradio', { name: 'Benefícios' }))
     expect(onChange.mock.calls).toEqual([[{ status: 'paid' }], [{ money: 'benefit' }]])
+  })
+
+  it('offers "Concluir seleção" while selecting', async () => {
+    const { onToggleSelecting } = renderMenu({}, sampleData(), true)
+    await userEvent.click(screen.getByRole('button', { name: /^Filtros/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Concluir seleção' }))
+    expect(onToggleSelecting).toHaveBeenCalledOnce()
+  })
+
+  it('shows a custom range as its chip', async () => {
+    renderMenu({ from: '2026-02-03', to: '2026-03-04' })
+    await userEvent.click(screen.getByRole('button', { name: /^Filtros/ }))
+    const row = await screen.findByRole('menuitem', { name: /^Período/ })
+    expect(row).not.toHaveTextContent('2026-02-03')
+    expect(row).not.toHaveTextContent('Qualquer data')
+  })
+
+  it('picks accounts and categories by group, and the other lists', async () => {
+    const { onChange } = renderMenu()
+    await drill('Banco ou conta')
+    expect(screen.queryByRole('menuitemradio', { name: 'Antiga' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Conta Nu' }))
+    await drill('Categoria')
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Contas (todas)' }))
+    await drill('Ordenar por')
+    await userEvent.click(screen.getAllByRole('menuitemradio')[1]!)
+    await drill('Tipo')
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Saídas' }))
+    await drill('Grupo')
+    await userEvent.click(screen.getAllByRole('menuitemradio')[1]!)
+    await drill('Tag')
+    await userEvent.click(screen.getByRole('menuitemradio', { name: '#casa' }))
+    const keys = onChange.mock.calls.map(([patch]) => Object.keys(patch)[0])
+    expect(keys).toEqual(['account', 'category', 'sort', 'kind', 'budgetGroup', 'tag'])
+    expect(onChange).toHaveBeenCalledWith({ category: 'g:Contas' })
+    expect(onChange).toHaveBeenCalledWith({ kind: 'expense' })
+    expect(onChange).toHaveBeenCalledWith({ tag: 'casa' })
   })
 
   it('hides Tag without tags and clears only when something is set', async () => {

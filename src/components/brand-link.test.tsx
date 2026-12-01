@@ -27,5 +27,6 @@ describe('BrandLink', () => {
     const link = screen.getByRole('link', { name: 'Fluxi' })
     expect(link).toHaveAttribute('href', '/painel')
     expect(link).not.toHaveAttribute('aria-current')
+    expect(fireEvent.click(link)).toBe(true)
   })
 })

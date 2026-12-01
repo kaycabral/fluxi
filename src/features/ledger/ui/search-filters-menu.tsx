@@ -13,102 +13,44 @@ import {
 } from '@/features/ledger/core/search'
 import { distinctTags, type LedgerData } from '@/features/ledger/core/view'
 import {
-  AppBarActions,
-  AppBarButton,
-  Badge,
-  Button,
-  DateField,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuDrill,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  Field,
-  FieldLabel,
+  FilterMenu,
+  type FilterMenuFilter,
+  type FilterOption,
 } from '@cbrl/design'
-import { ListChecks, ListFilter, X } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { ListChecks, X } from 'lucide-react'
 
-// Radix radio items speak strings; "all" options use this instead of ''.
-const ALL = '__all__'
-const toRadio = (value: string) => (value === '' ? ALL : value)
-const fromRadio = (value: string) => (value === ALL ? '' : value)
-
-type Option = readonly [value: string, label: string]
-
-const KIND: readonly Option[] = [
-  ['', 'Todos'],
-  ['income', 'Entradas'],
-  ['expense', 'Saídas'],
-  ['transfer', 'Transferências'],
+const KIND: readonly FilterOption[] = [
+  { value: '', label: 'Todos' },
+  { value: 'income', label: 'Entradas' },
+  { value: 'expense', label: 'Saídas' },
+  { value: 'transfer', label: 'Transferências' },
 ]
-const STATUS: readonly Option[] = [
-  ['', 'Todos'],
-  ['paid', 'Pagos'],
-  ['unpaid', 'Não pagos'],
+const STATUS: readonly FilterOption[] = [
+  { value: '', label: 'Todos' },
+  { value: 'paid', label: 'Pagos' },
+  { value: 'unpaid', label: 'Não pagos' },
 ]
-const MONEY: readonly Option[] = [
-  ['', 'Tudo'],
-  ['available', 'Disponível'],
-  ['benefit', 'Benefícios'],
+const MONEY: readonly FilterOption[] = [
+  { value: '', label: 'Tudo' },
+  { value: 'available', label: 'Disponível' },
+  { value: 'benefit', label: 'Benefícios' },
 ]
-const SORT: readonly Option[] = [
-  ['asc', SORT_LABELS.asc],
-  ['desc', SORT_LABELS.desc],
+const SORT: readonly FilterOption[] = [
+  { value: 'asc', label: SORT_LABELS.asc },
+  { value: 'desc', label: SORT_LABELS.desc },
 ]
 
-const isKind = (v: string): v is KindFilter => KIND.some(([k]) => k === v)
-const isStatus = (v: string): v is StatusFilter => STATUS.some(([k]) => k === v)
-const isMoney = (v: string): v is MoneyFilter => MONEY.some(([k]) => k === v)
+const isKind = (v: string): v is KindFilter => KIND.some((o) => o.value === v)
+const isStatus = (v: string): v is StatusFilter => STATUS.some((o) => o.value === v)
+const isMoney = (v: string): v is MoneyFilter => MONEY.some((o) => o.value === v)
 const isSort = (v: string): v is SortOrder => v === 'asc' || v === 'desc'
 
-const CUSTOM = '__custom__'
-
-/** One filter as a drill-in: label over its current value, options inside. */
-function Choice({
-  label,
-  value,
-  current,
-  onChange,
-  children,
-}: {
-  label: string
-  value: string
-  current: string
-  onChange: (value: string) => void
-  children: ReactNode
-}) {
-  return (
-    <DropdownMenuDrill label={label} value={current}>
-      <DropdownMenuRadioGroup value={toRadio(value)} onValueChange={(v) => onChange(fromRadio(v))}>
-        {children}
-      </DropdownMenuRadioGroup>
-    </DropdownMenuDrill>
-  )
-}
-
-function Options({ options }: { options: readonly Option[] }) {
-  return options.map(([value, label]) => (
-    <DropdownMenuRadioItem key={value} value={toRadio(value)}>
-      {label}
-    </DropdownMenuRadioItem>
-  ))
-}
-
 /**
- * Filters of `/transacoes` as the Claude app's filter menu: "Selecionar"
- * on top, then each filter as a drill-in showing its value ("Categoria / Todas
- * ›"). Phones open it from a round button in the app bar; larger screens from
- * the "Filtros" button in the toolbar.
+ * Filters of `/transacoes` on the DS `FilterMenu` (the Claude app's filter
+ * menu): "Selecionar" on top, then each filter as a drill-in showing its
+ * value. The URL stays the source of truth: every change goes through
+ * `onChange`.
  */
 export function SearchFiltersMenu({
   data,
@@ -123,7 +65,7 @@ export function SearchFiltersMenu({
 }: {
   data: LedgerData
   query: SearchQuery
-  /** Filters in use (search text aside): the values shown on each row. */
+  /** Filters in use (search text aside). */
   chips: readonly ActiveFilter[]
   today: string
   /** Bounds of the custom period's date pickers. */
@@ -133,254 +75,130 @@ export function SearchFiltersMenu({
   onChange: (patch: Partial<SearchQuery>) => void
   onClear: () => void
 }) {
-  const [customOpen, setCustomOpen] = useState(false)
-  const count = chips.length
-  const label = (key: ActiveFilter['key'], fallback: string) =>
-    chips.find((c) => c.key === key)?.label ?? fallback
-  const presets = periodPresets(today)
-  const preset = presets.find((p) => p.from === query.from && p.to === query.to)
-  let period = ''
-  if (preset) period = preset.key
-  else if (query.from !== '' || query.to !== '') period = CUSTOM
   const groups = [...new Set(data.categories.map((c) => c.groupName))]
   const budgetGroups = [...data.budgetGroups]
     .filter((g) => !g.archived || g.key === query.budgetGroup)
     .sort((a, b) => a.sort - b.sort)
   const tags = distinctTags(data.entries)
+  const periodChip = chips.find((c) => c.key === 'period')?.label
 
-  const content = (
-    <DropdownMenuContent align="end" className="w-72">
-      <DropdownMenuItem onSelect={onToggleSelecting}>
-        {selecting ? <X /> : <ListChecks />}
-        {selecting ? 'Concluir seleção' : 'Selecionar'}
-      </DropdownMenuItem>
-      <DropdownMenuSeparator />
-      <Choice
-        label="Ordenar por"
-        value={query.sort}
-        current={SORT_LABELS[query.sort]}
-        onChange={(sort) => {
-          if (isSort(sort)) onChange({ sort })
-        }}
-      >
-        <Options options={SORT} />
-      </Choice>
-      <Choice
-        label="Período"
-        value={period}
-        current={preset?.label ?? label('period', 'Qualquer data')}
-        onChange={(key) => {
-          if (key === CUSTOM) return setCustomOpen(true)
-          const next = presets.find((p) => p.key === key)
-          onChange({ from: next?.from ?? '', to: next?.to ?? '' })
-        }}
-      >
-        <Options
-          options={[
-            ['', 'Qualquer data'],
-            ...presets.map((p) => [p.key, p.label] as const),
-            [CUSTOM, 'Personalizado…'],
-          ]}
-        />
-      </Choice>
-      <Choice
-        label="Tipo"
-        value={query.kind}
-        current={label('kind', 'Todos')}
-        onChange={(kind) => {
-          if (isKind(kind)) onChange({ kind })
-        }}
-      >
-        <Options options={KIND} />
-      </Choice>
-      <Choice
-        label="Banco ou conta"
-        value={query.account}
-        current={label('account', 'Todas as contas')}
-        onChange={(account) => onChange({ account })}
-      >
-        <DropdownMenuRadioItem value={ALL}>Todas as contas</DropdownMenuRadioItem>
-        {data.banks.map((bank) => (
-          <div key={bank.id} role="group" aria-label={bank.name}>
-            <DropdownMenuLabel>{bank.name}</DropdownMenuLabel>
-            <DropdownMenuRadioItem value={bankFilter(bank.id)}>
-              {bank.name} (todas)
-            </DropdownMenuRadioItem>
-            {data.accounts
-              .filter((a) => a.bankId === bank.id && !a.archived)
-              .map((account) => (
-                <DropdownMenuRadioItem key={account.id} value={account.id}>
-                  {account.name}
-                </DropdownMenuRadioItem>
-              ))}
-          </div>
-        ))}
-      </Choice>
-      <Choice
-        label="Dinheiro"
-        value={query.money}
-        current={label('money', 'Tudo')}
-        onChange={(money) => {
-          if (isMoney(money)) onChange({ money })
-        }}
-      >
-        <Options options={MONEY} />
-      </Choice>
-      <Choice
-        label="Categoria"
-        value={query.category}
-        current={label('category', 'Todas')}
-        onChange={(category) => onChange({ category })}
-      >
-        <DropdownMenuRadioItem value={ALL}>Todas</DropdownMenuRadioItem>
-        {groups.map((group) => (
-          <div key={group} role="group" aria-label={group}>
-            <DropdownMenuLabel>{group}</DropdownMenuLabel>
-            <DropdownMenuRadioItem value={`g:${group}`}>{group} (todas)</DropdownMenuRadioItem>
-            {data.categories
-              .filter((c) => c.groupName === group)
-              .map((c) => (
-                <DropdownMenuRadioItem key={c.id} value={c.id}>
-                  {c.name}
-                </DropdownMenuRadioItem>
-              ))}
-          </div>
-        ))}
-      </Choice>
-      <Choice
-        label="Grupo"
-        value={query.budgetGroup}
-        current={label('budgetGroup', 'Todos')}
-        onChange={(budgetGroup) => onChange({ budgetGroup })}
-      >
-        <Options options={[['', 'Todos'], ...budgetGroups.map((g) => [g.key, g.name] as const)]} />
-      </Choice>
-      {tags.length > 0 && (
-        <Choice
-          label="Tag"
-          value={query.tag}
-          current={label('tag', 'Todas')}
-          onChange={(tag) => onChange({ tag })}
-        >
-          <Options options={[['', 'Todas'], ...tags.map((t) => [t, `#${t}`] as const)]} />
-        </Choice>
-      )}
-      <Choice
-        label="Status"
-        value={query.status}
-        current={label('status', 'Todos')}
-        onChange={(status) => {
-          if (isStatus(status)) onChange({ status })
-        }}
-      >
-        <Options options={STATUS} />
-      </Choice>
-      <DropdownMenuSeparator />
-      <DropdownMenuItem disabled={count === 0} onSelect={onClear}>
-        Limpar filtros
-      </DropdownMenuItem>
-    </DropdownMenuContent>
-  )
+  const filters: FilterMenuFilter[] = [
+    {
+      key: 'sort',
+      label: 'Ordenar por',
+      value: query.sort,
+      options: SORT,
+      onChange: (sort: string) => {
+        if (isSort(sort)) onChange({ sort })
+      },
+    },
+    {
+      key: 'period',
+      kind: 'period',
+      label: 'Período',
+      from: query.from,
+      to: query.to,
+      presets: periodPresets(today),
+      min: range.min,
+      max: range.max,
+      onChange: (from, to) => onChange({ from, to }),
+    },
+    {
+      key: 'kind',
+      label: 'Tipo',
+      value: query.kind,
+      options: KIND,
+      onChange: (kind: string) => {
+        if (isKind(kind)) onChange({ kind })
+      },
+    },
+    {
+      key: 'account',
+      label: 'Banco ou conta',
+      value: query.account,
+      options: [
+        { value: '', label: 'Todas as contas' },
+        ...data.banks.flatMap((bank) => [
+          { value: bankFilter(bank.id), label: `${bank.name} (todas)`, group: bank.name },
+          ...data.accounts
+            .filter((a) => a.bankId === bank.id && !a.archived)
+            .map((a) => ({ value: a.id, label: a.name, group: bank.name })),
+        ]),
+      ],
+      onChange: (account: string) => onChange({ account }),
+    },
+    {
+      key: 'money',
+      label: 'Dinheiro',
+      value: query.money,
+      options: MONEY,
+      onChange: (money: string) => {
+        if (isMoney(money)) onChange({ money })
+      },
+    },
+    {
+      key: 'category',
+      label: 'Categoria',
+      value: query.category,
+      options: [
+        { value: '', label: 'Todas' },
+        ...groups.flatMap((group) => [
+          { value: `g:${group}`, label: `${group} (todas)`, group },
+          ...data.categories
+            .filter((c) => c.groupName === group)
+            .map((c) => ({ value: c.id, label: c.name, group })),
+        ]),
+      ],
+      onChange: (category: string) => onChange({ category }),
+    },
+    {
+      key: 'budgetGroup',
+      label: 'Grupo',
+      value: query.budgetGroup,
+      options: [
+        { value: '', label: 'Todos' },
+        ...budgetGroups.map((g) => ({ value: g.key, label: g.name })),
+      ],
+      onChange: (budgetGroup: string) => onChange({ budgetGroup }),
+    },
+    ...(tags.length > 0
+      ? [
+          {
+            key: 'tag',
+            label: 'Tag',
+            value: query.tag,
+            options: [
+              { value: '', label: 'Todas' },
+              ...tags.map((t) => ({ value: t, label: `#${t}` })),
+            ],
+            onChange: (tag: string) => onChange({ tag }),
+          },
+        ]
+      : []),
+    {
+      key: 'status',
+      label: 'Status',
+      value: query.status,
+      options: STATUS,
+      onChange: (status: string) => {
+        if (isStatus(status)) onChange({ status })
+      },
+    },
+  ]
 
   return (
-    <>
-      {/* Phones: the round button on the right of the app bar. */}
-      <AppBarActions>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <AppBarButton aria-label={count > 0 ? `Filtros (${count})` : 'Filtros'}>
-              <ListFilter />
-              {count > 0 && (
-                <span
-                  aria-hidden
-                  className="bg-primary absolute top-1.5 right-1.5 size-2.5 rounded-full"
-                />
-              )}
-            </AppBarButton>
-          </DropdownMenuTrigger>
-          {content}
-        </DropdownMenu>
-      </AppBarActions>
-      {/* Larger screens: the toolbar button. */}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="max-md:hidden">
-            <ListFilter /> Filtros
-            {count > 0 && <Badge>{count}</Badge>}
-          </Button>
-        </DropdownMenuTrigger>
-        {content}
-      </DropdownMenu>
-      {/* Mounted on open, so it starts from the period in use. */}
-      {customOpen && (
-        <CustomPeriodDialog
-          onOpenChange={setCustomOpen}
-          query={query}
-          range={range}
-          onApply={(from, to) => onChange({ from, to })}
-        />
-      )}
-    </>
-  )
-}
-
-/** "Personalizado…": any range, with the same date pickers as before. */
-function CustomPeriodDialog({
-  onOpenChange,
-  query,
-  range,
-  onApply,
-}: {
-  onOpenChange: (open: boolean) => void
-  query: SearchQuery
-  range: { min: string; max: string }
-  onApply: (from: string, to: string) => void
-}) {
-  const [from, setFrom] = useState(query.from)
-  const [to, setTo] = useState(query.to)
-  return (
-    <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Período</DialogTitle>
-        </DialogHeader>
-        <div className="grid grid-cols-2 gap-3">
-          <Field>
-            <FieldLabel htmlFor="q-from">De</FieldLabel>
-            <DateField
-              id="q-from"
-              value={from}
-              min={range.min}
-              max={range.max}
-              captionLayout="dropdown"
-              placeholder="Início"
-              onValueChange={setFrom}
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="q-to">Até</FieldLabel>
-            <DateField
-              id="q-to"
-              value={to}
-              min={range.min}
-              max={range.max}
-              captionLayout="dropdown"
-              placeholder="Fim"
-              onValueChange={setTo}
-            />
-          </Field>
-        </div>
-        <DialogFooter>
-          <Button
-            onClick={() => {
-              onApply(from, to)
-              onOpenChange(false)
-            }}
-          >
-            Aplicar
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <FilterMenu
+      filters={filters}
+      activeCount={chips.length}
+      onClear={onClear}
+      // A custom range reads as its chip, as the rest of the screen shows it.
+      labels={periodChip === undefined ? undefined : { range: () => periodChip }}
+      leading={
+        <DropdownMenuItem onSelect={onToggleSelecting}>
+          {selecting ? <X /> : <ListChecks />}
+          {selecting ? 'Concluir seleção' : 'Selecionar'}
+        </DropdownMenuItem>
+      }
+    />
   )
 }

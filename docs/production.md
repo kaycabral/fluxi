@@ -14,30 +14,31 @@ Runbook do ambiente de produção do fluxi: o que roda onde, como mudança chega
 | Sync bancário (Pluggy) | Supabase Edge Function `pluggy-sync`, diária via `pg_cron` + `pg_net`   |
 | Deploy da função       | GitHub Actions, job `deploy-edge-functions` do `main.yml`               |
 
-**Ninguém acessa o banco de produção da própria máquina.** Dev local roda inteiro no stack Supabase em Docker (`pnpm db:start`); a URL do banco de prod existe só no secret do GitHub e nas envs da Vercel.
+**Ninguém acessa o banco de produção da própria máquina.** Dev local roda inteiro no stack Supabase em Docker (`pnpm db:start`). O app não tem credencial de banco: usa só a URL e a chave publicável (Data API sob RLS, como o usuário da sessão), e o CI migra com um access token com escopo, sem senha ([ADR 0001](adr/0001-native-data-api.md)). A única senha de papel que resta é a do `fluxi_sync`, nos secrets da Edge Function.
 
 ## Fluxo de uma mudança
 
-1. PR → `pull-request.yml`: roda `checks.yml` (format, lint, typecheck, higiene de migrations, unit, suíte Postgres + build contra o stack local, E2E) e o dependency review. O ruleset da `main` exige o check `CI passed` com a branch atualizada.
-2. Merge na `main` → `main.yml`: o job `provenance` confirma pela API que a árvore do commit é idêntica à do head de um PR com `CI passed` verde. Confirmado, não re-roda nada; não confirmado (push direto via bypass, PR desatualizado), roda o pipeline completo antes. Então `migrate-production` (`pnpm db:migrate`) aplica as migrations pendentes em prod (no-op quando não há). Commit não provado → `migrate-production` **falha** em vez de ser pulado (um job pulado deixaria o deploy seguir).
+1. PR → `pull-request.yml`: roda `checks.yml` (format, lint, typecheck, unit; contra o stack local: migrations do zero, higiene de migrations e tipos gerados, pgTAP das policies e RPCs, suíte do Data API, suíte Postgres do sync, build e E2E) e o dependency review. O ruleset da `main` exige o check `CI passed` com a branch atualizada.
+2. Merge na `main` → `main.yml`: o job `provenance` confirma pela API que a árvore do commit é idêntica à do head de um PR com `CI passed` verde. Confirmado, não re-roda nada; não confirmado (push direto via bypass, PR desatualizado), roda o pipeline completo antes. Então `migrate-production` (`supabase-migrate.yml` do toolkit: `supabase db push --remote`) aplica as migrations pendentes em prod (no-op quando não há). Commit não provado → `migrate-production` **falha** em vez de ser pulado (um job pulado deixaria o deploy seguir).
 3. `deploy-production` (só depois do `migrate-production`): `vercel build` no runner do GitHub e `vercel deploy --prebuilt --prod`, que sobe o artefato pronto e move o domínio (workflow `vercel-deploy.yml` do toolkit). A integração Git da Vercel está desligada (`vercel.json` → `git.deploymentEnabled: false`), então esse é o único caminho pra produção: o código novo nunca entra no ar antes do schema que ele usa.
 4. **Preview** é sob demanda: `preview.yml` só deploya PR com a label `preview` (cada push depois disso redeploya; tirar a label para). Dependabot e forks nunca. A URL vem num comentário do PR. O motivo é o limite diário de deployments do plano Hobby, que os previews automáticos estouravam.
 
 ## Regras de migration
 
-- **Gerar, nunca escrever à mão o diff de schema**: `pnpm db:generate`. SQL fora do Drizzle (trigger em `auth.users`) via `drizzle-kit generate --custom`.
+- **SQL versionado em `supabase/migrations/`**: `pnpm exec supabase migration new <nome>`, ou altere o banco local e gere o diff com `pnpm exec supabase db diff -f <nome>`. Depois `pnpm db:types` e commite `src/db/database.types.ts` (o CI barra tipo desatualizado).
+- **Toda tabela nova**: RLS ligado (`FORCE`), policy em `auth.uid()`, grants explícitos por coluna para `authenticated` (nada é exposto automaticamente: `auto_expose_new_tables = false` e `ALTER DEFAULT PRIVILEGES`) e casos novos em `supabase/tests/database/`. Escrita de várias linhas atômica = função SQL (`SECURITY INVOKER`, `search_path` vazio, `EXECUTE` só pro `authenticated`) chamada por `rpc()`, provada no pgTAP.
 - **Imutáveis depois do merge.** Errou? Nova migration corrigindo (fix forward). O CI bloqueia edição/rename/remoção.
 - **Expand → contract.** Durante o deploy, a versão anterior do app roda contra o schema novo. Toda migration precisa ser compatível com o código que está no ar:
   - adicionar coluna: nullable ou com default;
   - renomear/remover coluna ou tabela: (1) PR que adiciona o novo e para de usar o antigo, (2) PR seguinte remove o antigo;
   - `NOT NULL` em coluna existente: backfill numa migration, constraint em outra.
-- **Nunca `drizzle-kit push`** em prod.
+- **Nunca `supabase db push` da própria máquina** em prod.
 
 ## Rollback
 
 - **App**: Vercel → Deployments → deploy anterior → _Instant Rollback_. Seguro por causa do expand → contract.
 - **Schema**: não há down migration. Corrige com migration nova via PR. Em incidente com perda de dado: Supabase → Database → Backups (point-in-time depende do plano).
-- **Migration falhou no CI**: o Drizzle aplica todas as pendentes numa única transação, então nada fica pela metade (consequência: nada de `CREATE INDEX CONCURRENTLY`, que não roda em transação). O `deploy-production` não roda, o app anterior segue no ar. Corrigir com PR e mergear.
+- **Migration falhou no CI**: o `db push` aplica cada migration pendente na sua própria transação e registra em `supabase_migrations.schema_migrations`; as anteriores à que falhou ficam aplicadas, a que falhou não deixa nada pela metade. O `deploy-production` não roda, o app anterior segue no ar. Corrigir com PR e mergear.
 
 ## Configuração (uma vez)
 
@@ -45,23 +46,11 @@ Runbook do ambiente de produção do fluxi: o que roda onde, como mudança chega
 
 - Ruleset `protect-main`: toda mudança via PR, com o check `CI passed` obrigatório e a branch atualizada (é o que permite ao `provenance` não re-rodar os checks na `main`).
 - Environment `production`, restrito à branch `main`.
-- Secret do environment `POSTGRES_URL_NON_POOLING`: connection string do **session pooler** (porta 5432) do Supabase — `postgresql://postgres.<ref>:<senha>@aws-<n>-sa-east-1.pooler.supabase.com:5432/postgres`. O host direto `db.<ref>.supabase.co` é só IPv6 e os runners do GitHub não alcançam; o pooler de transação (6543) não suporta o advisory lock do migrator.
+- Variável `SUPABASE_PROJECT_REF` (o ref do projeto) e secret do environment `SUPABASE_ACCESS_TOKEN`: token do Supabase com escopo só neste projeto, usado pelo `migrate-production` e pelo `deploy-edge-functions`: **Database** (leitura e escrita); **Project settings**, **Database config** e **Connection pooling** (só leitura; sem esta o CLI não acha a rota IPv4 e o migrate falha); **Edge Functions** (leitura e escrita, pro deploy da função). Validade de até um ano. Sem senha de banco: o CLI cria uma role de login temporária a cada run.
 
 ### Vercel
 
-- Envs de Production (a integração Supabase ↔ Vercel injeta as três primeiras): `POSTGRES_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; mais `FLUXI_DATABASE_URL` (abaixo).
-- `FLUXI_DATABASE_URL` (Production e Preview): o app em runtime conecta por ela como `fluxi_app` (migration `0034`: não é dona, sem `BYPASSRLS`, só DML nas tabelas do app e `EXECUTE` nas três funções definer que chama). O `POSTGRES_URL` (dono) não é lido pelo app. Configuração, uma vez, antes do merge da `0034`:
-
-  ```bash
-  PW=$(openssl rand -hex 32)
-  printf %s "$PW" | pnpm -s scram:verifier   # copie a linha SCRAM-SHA-256$...
-  printf %s "postgresql://fluxi_app.<ref>:$PW@aws-<n>-sa-east-1.pooler.supabase.com:6543/postgres" \
-    | vercel env add FLUXI_DATABASE_URL production --sensitive
-  unset PW
-  ```
-
-  No SQL Editor: `create role fluxi_app login password 'SCRAM-SHA-256$...' noinherit nobypassrls;` (a `0034` é idempotente e só aplica os grants). Repita o `vercel env add` para `preview`.
-
+- Envs que o app lê: `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (injetadas pela integração Supabase ↔ Vercel). As connection strings que a integração também injeta (`POSTGRES_*`) não são lidas pelo app; `FLUXI_DATABASE_URL` (papel `fluxi_app`) deixa de ser lida e sai junto com o papel no PR de contract.
 - **Nunca** `ENABLE_TEST_AUTH` em Production/Preview.
 - Deploy pelo GitHub Actions: environments `production` (só `main`) e `preview`, cada um com o secret `VERCEL_TOKEN` (token da conta com escopo no time; rotação em todos os apps de uma vez com `scripts/set-vercel-token.sh` do toolkit); variáveis do repo `VERCEL_ORG_ID` e `VERCEL_PROJECT_ID`.
 - Deploy manual de emergência (mesmo fluxo do CI, de uma máquina logada): `vercel pull --environment=production && vercel build --prod && vercel deploy --prebuilt --prod`. Ou rode o workflow `Main` manualmente.
@@ -89,7 +78,7 @@ A sincronização roda **dentro do Supabase**, na Edge Function `pluggy-sync` (`
 Tudo pelo Dashboard ou pelo CLI com o login do operador; nada de conexão ao banco de prod da máquina. Nenhum valor abaixo entra no git, em issue ou em chat.
 
 1. **Pluggy**: no dashboard da Pluggy, **regenere o client secret** da aplicação de produção (o antigo deixa de valer; não guarde cópia). Anote client id, secret novo e os item ids (separados por vírgula). A aplicação DEMO (`~/.config/fluxi/pluggy.env`) é só do ambiente local.
-2. **PAT do CI**: em Account → Access Tokens, crie um token **com escopo** (scoped) restrito ao projeto fluxi, com `edge_functions_write`, `edge_functions_read` e `projects_read` (no formulário atual: **Edge Functions = Read-write** e **Project Settings = Read**; nada além) e validade de no máximo 1 ano (o atual, `fluxi-ci-deploy`, expira em 25/11/2027: gere outro antes e troque o secret). GitHub → environment `production`: secret `SUPABASE_ACCESS_TOKEN` = o token; variable `SUPABASE_PROJECT_REF` = o ref do projeto.
+2. **PAT do CI**: em Account → Access Tokens, crie um token **com escopo** (scoped) restrito ao projeto fluxi (no formulário atual: **Edge Functions = Read-write**, **Database = Read-write**, **Project Settings = Read**, **Database config = Read** e **Connection pooling = Read**; nada além; os de banco são do `migrate-production`) e validade de no máximo 1 ano (o atual, `fluxi-ci-deploy`, expira em 25/11/2027: gere outro antes e troque o secret). GitHub → environment `production`: secret `SUPABASE_ACCESS_TOKEN` = o token; variable `SUPABASE_PROJECT_REF` = o ref do projeto.
 3. **Secrets da função** (shell do operador, `pnpm exec supabase login` antes):
 
    ```bash
@@ -133,7 +122,7 @@ Tudo pelo Dashboard ou pelo CLI com o login do operador; nada de conexão ao ban
 
 ## Integração do feed bancário ao ledger
 
-O sync (`pluggy-sync`) chama `private.materialize_bank_feed(user, space, today)` depois de gravar o feed de cada espaço, e o app chama a mesma função ao mapear uma conta em Configurações → Conexões: cada transação de uma conta do feed **mapeada** (`bank_feed_accounts.account_id`) vira um lançamento avulso pago, ligado pela `bank_entry_links` (transferências entre contas mapeadas viram uma transferência só), e o saldo inicial das contas mapeadas é ancorado no saldo do banco. Nas contas conectadas, o planejado até hoje deixa de contar (o passado é o do banco). Nenhum dado existente é apagado. A função roda como `SECURITY DEFINER` num schema não exposto (`private`); executam só o dono (`postgres`, o papel do app) e o `fluxi_sync`.
+O sync (`pluggy-sync`) chama `private.materialize_bank_feed(user, space, today)` depois de gravar o feed de cada espaço, e o app chama a mesma função ao mapear uma conta em Configurações → Conexões: cada transação de uma conta do feed **mapeada** (`bank_feed_accounts.account_id`) vira um lançamento avulso pago, ligado pela `bank_entry_links` (transferências entre contas mapeadas viram uma transferência só), e o saldo inicial das contas mapeadas é ancorado no saldo do banco. Nas contas conectadas, o planejado até hoje deixa de contar (o passado é o do banco). Nenhum dado existente é apagado. A função roda como `SECURITY DEFINER` num schema não exposto (`private`); executam só o dono (`postgres`) e o `fluxi_sync`; o app chega nela por `private.materialize_own_space` (definer que só aceita espaço do usuário do JWT), chamada dentro das RPCs `map_feed_account`/`assign_feed_item`.
 
 O código não usa mais `count_from_month`: o saldo de cada conta começa no `opening_balance_cents` e soma todos os lançamentos. A coluna `user_settings.count_from_month` foi removida na migration `0031` (contract), depois de o código sem ela estar no ar.
 
@@ -145,3 +134,28 @@ Ordem em produção:
 4. **Sync**: o diário faz o resto; pra rodar na hora, dispare o job (`do $$ begin execute (select command from cron.job where jobname = 'pluggy-sync-daily'); end $$;`) e confira `ledger` no resumo.
 
 Regras: o banco é dono de valor, data, conta, tipo, repetição e "Pago" (re-sincronizados; o app recusa mudar ou excluir esses lançamentos); o usuário, de descrição, categoria, grupo e tags. Transação que o banco removeu (janela de 360 dias) apaga o lançamento. Desmapear ou trocar a conta apaga o que aquela conta do feed materializou e deixa de ancorar a conta antiga (o saldo inicial dela fica como está). Cartão: uma conta de cartão da Pluggy agrega todos os cartões (físicos e virtuais) que dividem o mesmo limite, então todas as transações caem na mesma conta do feed e mapeiam pra UMA conta de crédito do Fluxi; o feed reporta a fatura como positiva (devida) e o ledger guarda dívida negativa, então a âncora é `-balance_cents`.
+
+## Migração para o Data API (dez/2026)
+
+O app saiu do Drizzle + papel `fluxi_app` para o Data API ([ADR 0001](adr/0001-native-data-api.md)), em expand → contract:
+
+1. **Antes do merge (uma vez)**: (a) o `SUPABASE_ACCESS_TOKEN` com os escopos de banco acima; (b) alinhar o histórico do CLI com as 36 migrations que o Drizzle já aplicou, senão o `db push` tentaria recriá-las:
+
+   ```bash
+   pnpm exec supabase login
+   pnpm exec supabase link --project-ref <ref>
+   pnpm exec supabase migration repair --status applied \
+     20261124142738 20261124142739 20261124143525 20261124143549 20261124153901 \
+     20261124155558 20261124185009 20261124220050 20261125005246 20261125164528 \
+     20261125191323 20261125220447 20261125224440 20261125232359 20261126002840 \
+     20261126002841 20261126011508 20261126011617 20261126011618 20261126033056 \
+     20261126033850 20261126033952 20261126130131 20261126142347 20261126142409 \
+     20261126155406 20261126161534 20261126164904 20261126170007 20261126184303 \
+     20261126192938 20261126230915 20261127042610 20261127184511 20261128140207 \
+     20261130235147
+   ```
+
+   As versões vêm do `when` do journal do Drizzle; a `0015_sync_schedule` tinha o mesmo segundo da `0014` e ficou com `20261126002841`.
+
+2. **Merge**: `migrate-production` aplica só a `20261201120000_data_api` (expand: grants, policies em `auth.uid()`, triggers de `updated_at`, views e RPCs); o app antigo segue funcionando até o novo entrar no ar.
+3. **Depois do deploy**: PR de contract remove o `fluxi_app` (papel, policies `*_app`, `private.delete_account(uuid)`), o schema `drizzle` e os grants que ficaram só pra ele; apagar `FLUXI_DATABASE_URL` (Vercel) e `POSTGRES_URL_NON_POOLING` (GitHub).

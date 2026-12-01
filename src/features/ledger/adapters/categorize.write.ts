@@ -1,7 +1,6 @@
 import 'server-only'
 
-import { budgetGroups, categories, entries } from '@/db/schema'
-import { categorizationRules } from '@/db/schema-bank-feed'
+import { chunks, rows, selectAll } from '@/db'
 import {
   matchesKey,
   ruleRange,
@@ -9,10 +8,9 @@ import {
   type CategorizationRule,
   type SimilarResult,
 } from '@/features/ledger/core/similar'
-import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
-import { bankMerchant, isFromBank } from './ledger.repo'
-import { inScope, owned, type Scope } from './scope-filter'
-import { db, fail, guarded, ok, ScopeError, type Tx, type WriteResult } from './write-base'
+import { loadEntryRows } from './ledger.repo'
+import type { Scope } from './scope-filter'
+import { db, fail, guarded, ok, type WriteResult } from './write-base'
 
 /**
  * "Categorize once, replicate": the user-owned fields (category, budget group) of
@@ -39,48 +37,35 @@ export async function findSimilarBankEntries(
   scope: Scope,
   entryId: string,
 ): Promise<SimilarResult | null> {
-  const [found] = await db()
-    .select({ entry: entries, merchantName: bankMerchant })
-    .from(entries)
-    .where(and(eq(entries.id, entryId), inScope(entries, scope)))
-  if (found === undefined) return null
-  const { entry: source, merchantName } = found
-  const key = similarityKey({ description: source.description, merchantName })
+  const client = await db(scope)
+  const [source] = await loadEntryRows(client, scope, (q) => q.eq('id', entryId))
+  if (source === undefined) return null
+  const key = similarityKey({ description: source.description, merchantName: source.merchant_name })
   const reference = {
     id: source.id,
-    amountCents: source.amountCents,
+    amountCents: source.amount_cents,
     description: source.description,
-    merchantName,
+    merchantName: source.merchant_name,
     by: key.by,
   }
   if (key.key === '') return { reference, candidates: [] }
-  const rows = await db()
-    .select({ entry: entries, merchantName: bankMerchant })
-    .from(entries)
-    .where(
-      and(
-        inScope(entries, scope),
-        ne(entries.id, entryId),
-        ne(entries.kind, 'transfer'),
-        eq(entries.recurrence, 'none'),
-        sql`${isFromBank}`,
-      ),
-    )
-    .orderBy(desc(entries.startMonth), desc(entries.day))
-  const candidates = rows
-    .filter((r) =>
-      matchesKey(key, { description: r.entry.description, merchantName: r.merchantName }),
-    )
+  const found = await loadEntryRows(client, scope, (q) =>
+    q.neq('id', entryId).neq('kind', 'transfer').eq('recurrence', 'none'),
+  )
+  const candidates = found
+    .filter((r) => r.from_bank)
+    .sort((a, b) => b.start_month.localeCompare(a.start_month) || b.day - a.day)
+    .filter((r) => matchesKey(key, { description: r.description, merchantName: r.merchant_name }))
     .slice(0, MAX_CANDIDATES)
-    .map(({ entry: r, merchantName: merchant }) => ({
+    .map((r) => ({
       id: r.id,
       description: r.description,
-      merchantName: merchant,
-      date: dateOf(r.startMonth, r.day),
-      accountId: r.accountId,
-      amountCents: r.amountCents,
-      categoryId: r.categoryId,
-      budgetGroup: r.budgetGroup,
+      merchantName: r.merchant_name,
+      date: dateOf(r.start_month, r.day),
+      accountId: r.account_id,
+      amountCents: r.amount_cents,
+      categoryId: r.category_id,
+      budgetGroup: r.budget_group,
     }))
   return { reference, candidates }
 }
@@ -93,152 +78,132 @@ export type CategorizeInput = {
   ruleFromEntryId?: string
 }
 
-/** The category and budget group exist in the scope and are not archived. */
-async function assertTargets(tx: Tx, scope: Scope, input: CategorizeInput): Promise<void> {
-  if (input.categoryId) {
-    const [category] = await tx
-      .select({ id: categories.id })
-      .from(categories)
-      .where(
-        and(
-          eq(categories.id, input.categoryId),
-          inScope(categories, scope),
-          isNull(categories.archivedAt),
-        ),
-      )
-    if (category === undefined) throw new ScopeError('invalid_reference')
-  }
-  if (input.budgetGroup) {
-    const [budgetGroup] = await tx
-      .select({ key: budgetGroups.key })
-      .from(budgetGroups)
-      .where(
-        and(
-          eq(budgetGroups.key, input.budgetGroup),
-          inScope(budgetGroups, scope),
-          isNull(budgetGroups.archivedAt),
-        ),
-      )
-    if (budgetGroup === undefined) throw new ScopeError('invalid_reference')
-  }
-}
-
-async function recordRule(
-  tx: Tx,
-  scope: Scope,
-  input: CategorizeInput & { ruleFromEntryId: string },
-  amounts: readonly number[],
-): Promise<void> {
-  const [source] = await tx
-    .select({
-      description: entries.description,
-      amountCents: entries.amountCents,
-      merchantName: bankMerchant,
-    })
-    .from(entries)
-    .where(and(eq(entries.id, input.ruleFromEntryId), inScope(entries, scope)))
-  if (source === undefined) throw new ScopeError('not_found')
-  const { by, key } = similarityKey(source)
-  const value = key.slice(0, 200)
-  const categoryId = input.categoryId ?? null
-  const budgetGroup = input.budgetGroup ?? null
-  if (value === '' || (categoryId === null && budgetGroup === null)) return
-  await tx.insert(categorizationRules).values({
-    ...owned(scope),
-    ...(by === 'merchant' ? { merchantKey: value } : { pattern: value }),
-    ...ruleRange([source.amountCents, ...amounts]),
-    categoryId,
-    budgetGroup,
-  })
-}
-
 /**
  * Sets category and/or budget group on the scope's `entryIds` (transfers never get
  * either, incomes never a budget group). With `ruleFromEntryId`, also records a rule:
  * that entry's `similarityKey` (merchant, else description), the range of the absolute amounts of
- * it and of the entries, its category and budget group as given.
+ * it and of the entries, its category and budget group as given. One
+ * transaction (`categorize_entries`), which also refuses an archived or
+ * foreign category/budget group (`invalid_reference`) and an entry that is
+ * not the space's (`not_found`).
  */
 export function categorizeEntries(scope: Scope, input: CategorizeInput): Promise<WriteResult> {
-  return guarded(() =>
-    db().transaction(async (tx) => {
-      await assertTargets(tx, scope, input)
-      const ids = [...new Set(input.entryIds)]
-      const found = await tx
-        .select({ id: entries.id, kind: entries.kind, amountCents: entries.amountCents })
-        .from(entries)
-        .where(and(inArray(entries.id, ids), inScope(entries, scope)))
-      if (found.length !== ids.length) throw new ScopeError('not_found')
+  return guarded(async () => {
+    const client = await db(scope)
+    const ids = [...new Set(input.entryIds)]
+    const rule = await ruleFor(scope, input, ids)
+    if (rule === 'not_found') return fail('not_found')
+    const { error } = await client.rpc('categorize_entries', {
+      p_space_id: scope.spaceId,
+      p_entry_ids: ids,
+      p_set_category: input.categoryId !== undefined,
+      p_set_budget_group: input.budgetGroup !== undefined,
+      ...(input.categoryId ? { p_category_id: input.categoryId } : {}),
+      ...(input.budgetGroup ? { p_budget_group: input.budgetGroup } : {}),
+      ...(rule === null ? {} : { p_rule: rule }),
+    })
+    if (error) throw error
+    return ok
+  })
+}
 
-      const notTransfer = found.filter((e) => e.kind !== 'transfer').map((e) => e.id)
-      const expenses = found.filter((e) => e.kind === 'expense').map((e) => e.id)
-      if (input.categoryId !== undefined && notTransfer.length > 0) {
-        await tx
-          .update(entries)
-          .set({ categoryId: input.categoryId, updatedAt: sql`now()` })
-          .where(and(inArray(entries.id, notTransfer), inScope(entries, scope)))
-      }
-      if (input.budgetGroup !== undefined && expenses.length > 0) {
-        await tx
-          .update(entries)
-          .set({ budgetGroup: input.budgetGroup, updatedAt: sql`now()` })
-          .where(and(inArray(entries.id, expenses), inScope(entries, scope)))
-      }
-      const { ruleFromEntryId } = input
-      if (ruleFromEntryId !== undefined) {
-        await recordRule(
-          tx,
-          scope,
-          { ...input, ruleFromEntryId },
-          found.map((e) => e.amountCents),
-        )
-      }
-      return ok
-    }),
-  )
+type RuleRow = {
+  merchant_key: string | null
+  pattern: string | null
+  min_cents: number
+  max_cents: number
+}
+
+/**
+ * The rule `input.ruleFromEntryId` records, computed from that entry and the
+ * amounts of `ids`; null when there is none to record (no source, an empty
+ * key, or neither category nor budget group set).
+ */
+async function ruleFor(
+  scope: Scope,
+  input: CategorizeInput,
+  ids: readonly string[],
+): Promise<RuleRow | null | 'not_found'> {
+  if (input.ruleFromEntryId === undefined) return null
+  const client = await db(scope)
+  const sourceId = input.ruleFromEntryId
+  const [source] = await loadEntryRows(client, scope, (q) => q.eq('id', sourceId))
+  if (source === undefined) return 'not_found'
+  const { by, key } = similarityKey({
+    description: source.description,
+    merchantName: source.merchant_name,
+  })
+  const value = key.slice(0, 200)
+  if (value === '' || ((input.categoryId ?? null) === null && (input.budgetGroup ?? null) === null))
+    return null
+  const amounts: number[] = []
+  for (const part of chunks(ids)) {
+    const found = rows(
+      await client
+        .from('entries')
+        .select('amount_cents')
+        .eq('space_id', scope.spaceId)
+        .in('id', part),
+    )
+    amounts.push(...found.map((e) => e.amount_cents))
+  }
+  const range = ruleRange([source.amount_cents, ...amounts])
+  return {
+    merchant_key: by === 'merchant' ? value : null,
+    pattern: by === 'merchant' ? null : value,
+    min_cents: range.minCents,
+    max_cents: range.maxCents,
+  }
 }
 
 /** The space's rules, newest first, with the names of their category and budget group. */
 export async function listRules(scope: Scope): Promise<CategorizationRule[]> {
-  const rows = await db()
-    .select({
-      rule: categorizationRules,
-      categoryName: categories.name,
-      budgetGroupName: budgetGroups.name,
-    })
-    .from(categorizationRules)
-    .leftJoin(
-      categories,
-      and(
-        eq(categories.id, categorizationRules.categoryId),
-        eq(categories.spaceId, categorizationRules.spaceId),
-      ),
-    )
-    .leftJoin(
-      budgetGroups,
-      and(
-        eq(budgetGroups.key, categorizationRules.budgetGroup),
-        eq(budgetGroups.spaceId, categorizationRules.spaceId),
-      ),
-    )
-    .where(inScope(categorizationRules, scope))
-    .orderBy(desc(categorizationRules.createdAt))
-  return rows.map(({ rule, categoryName, budgetGroupName }) => ({
+  const client = await db(scope)
+  const [rules, categories, budgetGroups] = await Promise.all([
+    selectAll((from, to) =>
+      client
+        .from('categorization_rules')
+        .select('*')
+        .eq('space_id', scope.spaceId)
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(from, to),
+    ),
+    selectAll((from, to) =>
+      client
+        .from('categories')
+        .select('id, name')
+        .eq('space_id', scope.spaceId)
+        .order('id')
+        .range(from, to),
+    ),
+    client.from('budget_groups').select('key, name').eq('space_id', scope.spaceId),
+  ])
+  const categoryName = new Map(categories.map((c) => [c.id, c.name]))
+  const budgetGroupName = new Map(rows(budgetGroups).map((g) => [g.key, g.name]))
+  return rules.map((rule) => ({
     id: rule.id,
     pattern: rule.pattern,
-    merchantKey: rule.merchantKey,
-    minCents: rule.minCents,
-    maxCents: rule.maxCents,
-    categoryId: rule.categoryId,
-    categoryName,
-    budgetGroup: rule.budgetGroup,
-    budgetGroupName,
+    merchantKey: rule.merchant_key,
+    minCents: rule.min_cents,
+    maxCents: rule.max_cents,
+    categoryId: rule.category_id,
+    categoryName: rule.category_id === null ? null : (categoryName.get(rule.category_id) ?? null),
+    budgetGroup: rule.budget_group,
+    budgetGroupName:
+      rule.budget_group === null ? null : (budgetGroupName.get(rule.budget_group) ?? null),
   }))
 }
 
 export async function deleteRule(scope: Scope, id: string): Promise<WriteResult> {
-  const removed = await db()
-    .delete(categorizationRules)
-    .where(and(eq(categorizationRules.id, id), inScope(categorizationRules, scope)))
-    .returning({ id: categorizationRules.id })
+  const client = await db(scope)
+  const removed = rows(
+    await client
+      .from('categorization_rules')
+      .delete()
+      .eq('space_id', scope.spaceId)
+      .eq('id', id)
+      .select('id'),
+  )
   return removed.length === 0 ? fail('not_found') : ok
 }

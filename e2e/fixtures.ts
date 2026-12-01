@@ -1,11 +1,10 @@
 import path from 'node:path'
 
-import { fluxiDb, personalScope } from '@/db'
 import type { Scope } from '@/features/spaces/core/space'
 import { test as base, expect } from '@playwright/test'
 
 import { BASE_URL, USER_DISPLAY_NAME } from './constants'
-import { recreateE2eUser } from './seed'
+import { personalScope, recreateE2eUser } from './seed'
 
 const USER_PASSWORD = 'e2e-user-password'
 
@@ -67,7 +66,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   },
 
   user: async ({ userId }, use, testInfo) => {
-    const scope = await personalScope(fluxiDb.db(), userId)
+    const scope = await personalScope(userId)
     await use({ id: userId, email: userEmail(testInfo.workerIndex), scope })
   },
 })

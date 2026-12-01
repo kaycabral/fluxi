@@ -1,14 +1,13 @@
-import { fluxiDb } from '@/lib/db'
-import { sql } from 'drizzle-orm'
+import { rows } from '@/db'
+import { viewerDb } from '@/lib/db'
 
 /**
- * Permanently deletes the auth user `userId` and, by cascade, every row of it
- * (`private.delete_account`, migration 0035). `userId` must come from the
- * verified session, never from input. True when the user existed.
+ * Permanently deletes the session user `userId` and, by cascade, every row of
+ * it (`delete_own_account()`, which takes the identity from the verified JWT,
+ * never from an argument). `userId` must be the session user (`viewerDb`
+ * refuses anyone else). True when the user existed.
  */
 export async function deleteAccount(userId: string): Promise<boolean> {
-  const { rows } = await fluxiDb
-    .db()
-    .execute<{ deleted: boolean }>(sql`select private.delete_account(${userId}::uuid) as deleted`)
-  return rows[0]?.deleted === true
+  const client = await viewerDb(userId)
+  return rows(await client.rpc('delete_own_account')) === true
 }

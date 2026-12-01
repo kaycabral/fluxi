@@ -1,11 +1,11 @@
-import { fluxiDb } from '@/db'
-import { accounts, banks, entries } from '@/db/schema'
+import { rows, type Database } from '@/db'
 import { isoDayOf, monthLabel, monthOf } from '@/features/ledger/core/format'
 import { addMonths, diffMonths, monthToDate } from '@/features/ledger/core/month'
 import type { Scope } from '@/features/spaces/core/space'
 import { formatAmountFromCents, parseBRLInput } from '@cbrl/br/money'
 import { expect, test } from '@e2e/fixtures'
 import { expectHydrated } from '@e2e/hydration'
+import { adminClient } from '@e2e/seed'
 import type { Page } from '@playwright/test'
 
 const THIS_MONTH = monthOf(new Date())
@@ -27,32 +27,65 @@ function expensesCell(page: Page, month: string) {
   return row.locator('td').nth(1 + diffMonths(FIRST_COLUMN, month))
 }
 
+type EntryInsert = Database['public']['Tables']['entries']['Insert']
+
+/** Inserts an entry of `scope` with the secret key (a fixture, not the app's write path). */
+async function insertEntry(
+  scope: Scope,
+  entry: Omit<EntryInsert, 'user_id' | 'space_id'>,
+): Promise<void> {
+  rows(
+    await adminClient()
+      .from('entries')
+      .insert({ ...entry, user_id: scope.userId, space_id: scope.spaceId })
+      .select('id'),
+  )
+}
+
+/** A bank of `scope` named `name` with one account; returns the account id. */
+async function insertAccount(
+  scope: Scope,
+  bankName: string,
+  account: { name: string; type: 'checking' | 'benefit'; openingBalanceCents: number },
+): Promise<string> {
+  const db = adminClient()
+  const owner = { user_id: scope.userId, space_id: scope.spaceId }
+  const [bank] = rows(
+    await db
+      .from('banks')
+      .insert({ ...owner, name: bankName })
+      .select('id'),
+  )
+  if (bank === undefined) throw new Error('bank not created')
+  const [created] = rows(
+    await db
+      .from('accounts')
+      .insert({
+        ...owner,
+        bank_id: bank.id,
+        name: account.name,
+        type: account.type,
+        opening_balance_cents: account.openingBalanceCents,
+      })
+      .select('id'),
+  )
+  if (created === undefined) throw new Error('created not created')
+  return created.id
+}
+
 /** A benefit account (R$ 300 opening) at its own bank with a monthly R$ 800 credit. */
 async function seedBenefit(scope: Scope) {
-  const db = fluxiDb.db()
-  const [bank] = await db
-    .insert(banks)
-    .values({ ...scope, name: 'Vale E2E' })
-    .returning()
-  if (bank === undefined) throw new Error('bank not created')
-  const [benefit] = await db
-    .insert(accounts)
-    .values({
-      ...scope,
-      bankId: bank.id,
-      name: 'VA E2E',
-      type: 'benefit',
-      openingBalanceCents: 30000,
-    })
-    .returning()
-  if (benefit === undefined) throw new Error('account not created')
-  await db.insert(entries).values({
-    ...scope,
+  const benefit = await insertAccount(scope, 'Vale E2E', {
+    name: 'VA E2E',
+    type: 'benefit',
+    openingBalanceCents: 30000,
+  })
+  await insertEntry(scope, {
     kind: 'income',
     description: 'Crédito VA E2E',
-    amountCents: 80000,
-    accountId: benefit.id,
-    startMonth: monthToDate(THIS_MONTH),
+    amount_cents: 80000,
+    account_id: benefit,
+    start_month: monthToDate(THIS_MONTH),
     day: 1,
     recurrence: 'monthly',
   })
@@ -64,24 +97,11 @@ test.describe('ledger critical flow', () => {
   let accountId = ''
 
   test.beforeEach(async ({ user }) => {
-    const db = fluxiDb.db()
-    const [bank] = await db
-      .insert(banks)
-      .values({ ...user.scope, name: 'Banco E2E' })
-      .returning()
-    if (bank === undefined) throw new Error('bank not created')
-    const [account] = await db
-      .insert(accounts)
-      .values({
-        ...user.scope,
-        bankId: bank.id,
-        name: 'Conta E2E',
-        type: 'checking',
-        openingBalanceCents: 500000,
-      })
-      .returning()
-    if (account === undefined) throw new Error('account not created')
-    accountId = account.id
+    accountId = await insertAccount(user.scope, 'Banco E2E', {
+      name: 'Conta E2E',
+      type: 'checking',
+      openingBalanceCents: 500000,
+    })
   })
 
   test('benefit accounts count like any other account', async ({ page, user }) => {
@@ -196,20 +216,16 @@ test.describe('ledger critical flow', () => {
     user,
   }) => {
     // A one-off bill due today: unpaid, in "Próximos 7 dias".
-    await fluxiDb
-      .db()
-      .insert(entries)
-      .values({
-        ...user.scope,
-        kind: 'expense',
-        description: 'Conta de luz E2E',
-        amountCents: -23000,
-        accountId,
-        budgetGroup: 'essential',
-        startMonth: monthToDate(THIS_MONTH),
-        day: TODAY_DAY,
-        recurrence: 'none',
-      })
+    await insertEntry(user.scope, {
+      kind: 'expense',
+      description: 'Conta de luz E2E',
+      amount_cents: -23000,
+      account_id: accountId,
+      budget_group: 'essential',
+      start_month: monthToDate(THIS_MONTH),
+      day: TODAY_DAY,
+      recurrence: 'none',
+    })
 
     await page.goto('/a-pagar')
     await expect(page.getByRole('heading', { level: 1, name: 'A pagar' })).toBeVisible()
@@ -244,19 +260,15 @@ test.describe('ledger critical flow', () => {
     page,
     user,
   }) => {
-    await fluxiDb
-      .db()
-      .insert(entries)
-      .values({
-        ...user.scope,
-        kind: 'expense',
-        description: 'Popup E2E',
-        amountCents: -1990,
-        accountId,
-        startMonth: monthToDate(THIS_MONTH),
-        day: TODAY_DAY,
-        recurrence: 'none',
-      })
+    await insertEntry(user.scope, {
+      kind: 'expense',
+      description: 'Popup E2E',
+      amount_cents: -1990,
+      account_id: accountId,
+      start_month: monthToDate(THIS_MONTH),
+      day: TODAY_DAY,
+      recurrence: 'none',
+    })
     const details = page.getByLabel('Detalhes de Popup E2E')
     const quickAdd = page.getByRole('form', { name: 'Criar transação' })
 
@@ -288,20 +300,16 @@ test.describe('ledger critical flow', () => {
   })
 
   test('undo a delete from its toast, and a payment with Z', async ({ page, user }) => {
-    await fluxiDb
-      .db()
-      .insert(entries)
-      .values({
-        ...user.scope,
-        kind: 'expense',
-        description: 'Desfazer E2E',
-        amountCents: -4500,
-        accountId,
-        budgetGroup: 'essential',
-        startMonth: monthToDate(THIS_MONTH),
-        day: TODAY_DAY,
-        recurrence: 'none',
-      })
+    await insertEntry(user.scope, {
+      kind: 'expense',
+      description: 'Desfazer E2E',
+      amount_cents: -4500,
+      account_id: accountId,
+      budget_group: 'essential',
+      start_month: monthToDate(THIS_MONTH),
+      day: TODAY_DAY,
+      recurrence: 'none',
+    })
     await page.goto('/calendario?modo=dia')
     const chip = page.getByRole('button', { name: /Desfazer E2E/ })
     const details = page.getByLabel('Detalhes de Desfazer E2E')

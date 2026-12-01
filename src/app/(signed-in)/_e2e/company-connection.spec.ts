@@ -1,9 +1,7 @@
-import { fluxiDb } from '@/db'
-import { spaces } from '@/db/schema'
-import { bankFeedItems } from '@/db/schema-bank-feed'
+import { rows } from '@/db'
 import { expect, test } from '@e2e/fixtures'
+import { adminClient } from '@e2e/seed'
 import type { Page } from '@playwright/test'
-import { and, eq, ne } from 'drizzle-orm'
 
 /**
  * A new user's company connection the sync could not route (unknown CNPJ)
@@ -26,27 +24,36 @@ test.describe('company connection', () => {
   test.use({ authAsUser: true })
 
   test.afterEach(async ({ user }) => {
-    const db = fluxiDb.db()
-    await db.delete(bankFeedItems).where(eq(bankFeedItems.userId, user.id))
+    const db = adminClient()
+    rows(await db.from('bank_feed_items').delete().eq('user_id', user.id).select('item_id'))
     // Spaces are never deleted, only archived.
-    await db
-      .update(spaces)
-      .set({ archivedAt: new Date() })
-      .where(and(eq(spaces.userId, user.id), ne(spaces.kind, 'personal')))
+    rows(
+      await db
+        .from('spaces')
+        .update({ archived_at: new Date().toISOString() })
+        .eq('user_id', user.id)
+        .neq('kind', 'personal')
+        .select('id'),
+    )
   })
 
   test('creates the suggested space in one click and routes the connection to it', async ({
     page,
     user,
   }) => {
-    const db = fluxiDb.db()
-    await db.insert(bankFeedItems).values({
-      userId: user.id,
-      itemId: ITEM,
-      spaceId: null,
-      label: INSTITUTION,
-      suggestedSpaceName: SUGGESTED,
-    })
+    const db = adminClient()
+    rows(
+      await db
+        .from('bank_feed_items')
+        .insert({
+          user_id: user.id,
+          item_id: ITEM,
+          space_id: null,
+          label: INSTITUTION,
+          suggested_space_name: SUGGESTED,
+        })
+        .select('item_id'),
+    )
 
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/painel#configuracoes/conexoes')
@@ -62,16 +69,15 @@ test.describe('company connection', () => {
     ).toContainText(SUGGESTED)
     await expect(settings.getByRole('button', { name: /Criar espaço/ })).toHaveCount(0)
 
-    const [item] = await db.select().from(bankFeedItems).where(eq(bankFeedItems.userId, user.id))
-    const [space] = await db
-      .select()
-      .from(spaces)
-      .where(and(eq(spaces.userId, user.id), eq(spaces.name, SUGGESTED)))
-    expect(space).toMatchObject({ kind: 'business', icon: 'building-2', archivedAt: null })
+    const [item] = rows(await db.from('bank_feed_items').select('*').eq('user_id', user.id))
+    const [space] = rows(
+      await db.from('spaces').select('*').eq('user_id', user.id).eq('name', SUGGESTED),
+    )
+    expect(space).toMatchObject({ kind: 'business', icon: 'building-2', archived_at: null })
     expect(item).toMatchObject({
-      spaceId: space?.id,
-      spaceSource: 'manual',
-      suggestedSpaceName: null,
+      space_id: space?.id,
+      space_source: 'manual',
+      suggested_space_name: null,
     })
   })
 })

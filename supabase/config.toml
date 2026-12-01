@@ -1,9 +1,9 @@
 #:schema https://supabase.com/schemas/config/v1.json
 # For detailed configuration reference documentation, visit:
 # https://supabase.com/docs/guides/local-development/cli/config
-# Local stack for fluxi (`pnpm db:start`). Schema migrations are
-# owned by Drizzle (`drizzle/`) and applied after start, so the
-# CLI migrations/seed are off. Production config (Google provider, redirect URLs)
+# Local stack for fluxi (`pnpm db:start`), which applies `supabase/migrations/`
+# on start. Nothing is auto-exposed to the Data API: every grant is explicit in
+# the migrations, as in production. Production config (Google provider, redirect URLs)
 # lives in the Supabase dashboard; nothing here is pushed to it.
 project_id = "fluxi"
 
@@ -13,7 +13,7 @@ enabled = true
 port = 54421
 # Schemas to expose in your API. Tables, views and stored procedures in this schema will get API
 # endpoints. `public` and `graphql_public` schemas are included by default.
-schemas = ["public", "graphql_public"]
+schemas = ["public"]
 # Extra schemas to add to the search_path of every request.
 extra_search_path = ["public", "extensions"]
 # The maximum number of rows returned from a view, table, or stored procedure. Limits payload size
@@ -26,7 +26,7 @@ max_rows = 1000
 # `postgres` are reachable through the Data API roles (`anon`, `authenticated`, `service_role`)
 # without explicit GRANTs, matching the cloud default. Set to `false` to require explicit GRANTs
 # instead. Left unset, a fresh project falls back to `true`.
-# auto_expose_new_tables = true
+auto_expose_new_tables = false
 
 [api.tls]
 # Enable HTTPS endpoints locally using a self-signed certificate.
@@ -65,7 +65,7 @@ max_client_conn = 100
 
 [db.migrations]
 # If disabled, migrations will be skipped during a db push or reset.
-enabled = false
+enabled = true
 # Specifies an ordered list of schema files, directories, or glob patterns that describe your database.
 # Supports paths relative to supabase directory: "./schemas/*.sql", "./database".
 schema_paths = []

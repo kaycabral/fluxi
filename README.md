@@ -4,10 +4,10 @@ Planejador de fluxo de caixa pessoal: cada pessoa entra com a conta Google e pla
 
 Um app Next.js na raiz do repo (sem workspaces), com Postgres e Auth no Supabase:
 
-| Caminho              | Papel                                                          |
-| -------------------- | -------------------------------------------------------------- |
-| `src/`               | Next.js — landing com login (`/`) e área logada (`/painel`)    |
-| `src/db`, `drizzle/` | Schema, migrations (Drizzle) e queries do Postgres no Supabase |
+| Caminho                          | Papel                                                           |
+| -------------------------------- | --------------------------------------------------------------- |
+| `src/`                           | Next.js — landing com login (`/`) e área logada (`/painel`)     |
+| `src/db`, `supabase/migrations/` | Client tipado do Data API, queries e migrations SQL do Supabase |
 
 Design system e ferramental compartilhado vêm dos pacotes publicados do toolkit [`@cbrl/*`](https://github.com/kaycabral/toolkit) no npm.
 

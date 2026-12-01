@@ -1,17 +1,11 @@
-import { fluxiDb } from '@/db'
-import { accounts, banks, categories, entries } from '@/db/schema'
-import {
-  bankEntryLinks,
-  bankFeedAccounts,
-  bankFeedItems,
-  bankTransactions,
-  categorizationRules,
-} from '@/db/schema-bank-feed'
+import { rows } from '@/db'
 import { isoDayOf } from '@/features/ledger/core/format'
 import { addDays } from '@/features/ledger/core/payments'
+import { cleanBankFeed } from '@e2e/bank-feed'
 import { expect, test } from '@e2e/fixtures'
+import { adminClient } from '@e2e/seed'
+import { materializeBankFeed } from '@e2e/sql'
 import type { Page } from '@playwright/test'
-import { and, eq, inArray, like, sql } from 'drizzle-orm'
 
 /**
  * Categorize once, replicate: a synthetic bank feed with a few "ATM VENEZA"
@@ -41,113 +35,109 @@ test.describe('categorize once, replicate', () => {
   test.use({ authAsUser: true })
 
   test.afterEach(async ({ user }) => {
-    const db = fluxiDb.db()
-    const linked = await db
-      .select({ entryId: bankEntryLinks.entryId })
-      .from(bankEntryLinks)
-      .where(eq(bankEntryLinks.userId, user.id))
-    await db.delete(bankEntryLinks).where(eq(bankEntryLinks.userId, user.id))
-    const ids = linked.flatMap((l) => (l.entryId === null ? [] : [l.entryId]))
-    if (ids.length > 0) await db.delete(entries).where(inArray(entries.id, ids))
-    await db.delete(categorizationRules).where(eq(categorizationRules.userId, user.id))
-    await db.delete(bankFeedAccounts).where(eq(bankFeedAccounts.userId, user.id))
-    await db.delete(bankFeedItems).where(eq(bankFeedItems.userId, user.id))
-    const own = await db
-      .select({ id: banks.id })
-      .from(banks)
-      .where(and(eq(banks.userId, user.id), eq(banks.name, BANK)))
-    const bankIds = own.map((b) => b.id)
-    if (bankIds.length > 0) {
-      await db.delete(accounts).where(inArray(accounts.bankId, bankIds))
-      await db.delete(banks).where(inArray(banks.id, bankIds))
-    }
+    await cleanBankFeed(user.id, [BANK])
   })
 
   test('applies to similar entries, learns a rule and sets the budget group of a selection', async ({
     page,
     user,
   }) => {
-    const db = fluxiDb.db()
+    const db = adminClient()
+    const owner = { user_id: user.id, space_id: user.scope.spaceId }
     const today = isoDayOf(new Date())
     const bank = created(
-      await db
-        .insert(banks)
-        .values({ ...user.scope, name: BANK })
-        .returning(),
+      rows(
+        await db
+          .from('banks')
+          .insert({ ...owner, name: BANK })
+          .select('id'),
+      ),
       'bank',
     )
     const account = created(
-      await db
-        .insert(accounts)
-        .values({
-          ...user.scope,
-          bankId: bank.id,
-          name: 'Conta',
-          type: 'checking',
-          openingBalanceCents: 0,
-        })
-        .returning(),
+      rows(
+        await db
+          .from('accounts')
+          .insert({
+            ...owner,
+            bank_id: bank.id,
+            name: 'Conta',
+            type: 'checking',
+            opening_balance_cents: 0,
+          })
+          .select('id'),
+      ),
       'account',
     )
-    await db.insert(bankFeedItems).values({
-      userId: user.id,
-      itemId: ITEM,
-      spaceId: user.scope.spaceId,
-      spaceSource: 'manual',
-      label: BANK,
-    })
-    const feed = created(
+    rows(
       await db
-        .insert(bankFeedAccounts)
-        .values({
-          ...user.scope,
-          source: 'pluggy',
-          externalId: 'e2e-cat-acc',
-          itemId: ITEM,
-          institution: BANK,
-          name: `${BANK} Conta`,
-          type: 'BANK',
-          subtype: 'CHECKING_ACCOUNT',
-          balanceCents: 100000,
-          numberHint: '1234',
-          accountId: account.id,
-          mappingSource: 'manual',
-          syncedAt: new Date(),
+        .from('bank_feed_items')
+        .insert({
+          user_id: user.id,
+          item_id: ITEM,
+          space_id: user.scope.spaceId,
+          space_source: 'manual',
+          label: BANK,
         })
-        .returning(),
+        .select('item_id'),
+    )
+    const feed = created(
+      rows(
+        await db
+          .from('bank_feed_accounts')
+          .insert({
+            ...owner,
+            source: 'pluggy',
+            external_id: 'e2e-cat-acc',
+            item_id: ITEM,
+            institution: BANK,
+            name: `${BANK} Conta`,
+            type: 'BANK',
+            subtype: 'CHECKING_ACCOUNT',
+            balance_cents: 100000,
+            number_hint: '1234',
+            account_id: account.id,
+            mapping_source: 'manual',
+            synced_at: new Date().toISOString(),
+          })
+          .select('id'),
+      ),
       'feed',
     )
     const transaction = (externalId: string, amountCents: number, daysAgo: number) => ({
-      ...user.scope,
-      feedAccountId: feed.id,
-      externalId,
-      amountCents,
+      ...owner,
+      feed_account_id: feed.id,
+      external_id: externalId,
+      amount_cents: amountCents,
       description: `ATM VENEZA ${externalId}`,
       date: addDays(today, -daysAgo),
       status: 'POSTED',
       category: 'Shopping',
-      operationType: 'CARTAO',
-      syncedAt: new Date(),
+      operation_type: 'CARTAO',
+      synced_at: new Date().toISOString(),
     })
-    await db
-      .insert(bankTransactions)
-      .values([
-        transaction('0001', -1000, 1),
-        transaction('0002', -1200, 2),
-        transaction('0003', -900, 3),
-        transaction('0004', -35000, 4),
-      ])
-    const materialize = () =>
-      db.execute(
-        sql`select private.materialize_bank_feed(${user.id}::uuid, ${user.scope.spaceId}::uuid, ${today}::date)`,
-      )
+    rows(
+      await db
+        .from('bank_transactions')
+        .insert([
+          transaction('0001', -1000, 1),
+          transaction('0002', -1200, 2),
+          transaction('0003', -900, 3),
+          transaction('0004', -35000, 4),
+        ])
+        .select('id'),
+    )
+    const materialize = () => materializeBankFeed(user.id, user.scope.spaceId, today)
     await materialize()
-    const atm = () =>
-      db
-        .select()
-        .from(entries)
-        .where(and(eq(entries.userId, user.id), like(entries.description, 'ATM VENEZA %')))
-        .orderBy(entries.description)
+    const atm = async () =>
+      rows(
+        await db
+          .from('entries')
+          .select('*')
+          .eq('user_id', user.id)
+          .like('description', 'ATM VENEZA %')
+          .order('description'),
+      )
 
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/painel#configuracoes/conexoes')
@@ -176,26 +166,32 @@ test.describe('categorize once, replicate', () => {
     await similar.getByRole('button', { name: 'Aplicar a 2' }).click()
     await expect(similar).toBeHidden()
 
-    const [padaria] = await db
-      .select({ id: categories.id })
-      .from(categories)
-      .where(and(eq(categories.spaceId, user.scope.spaceId), eq(categories.name, 'Padaria')))
+    const [padaria] = rows(
+      await db
+        .from('categories')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('space_id', user.scope.spaceId)
+        .eq('name', 'Padaria'),
+    )
     const byDescription = async () =>
-      Object.fromEntries((await atm()).map((e) => [e.description, e.categoryId]))
+      Object.fromEntries((await atm()).map((e) => [e.description, e.category_id]))
     await expect.poll(byDescription).toEqual({
       'ATM VENEZA 0001': padaria?.id,
       'ATM VENEZA 0002': padaria?.id,
       'ATM VENEZA 0003': padaria?.id,
       'ATM VENEZA 0004': null,
     })
-    const rules = await db
-      .select()
-      .from(categorizationRules)
-      .where(eq(categorizationRules.userId, user.id))
-    expect(rules).toMatchObject([{ pattern: 'atm veneza', minCents: 900, maxCents: 1200 }])
+    const rules = rows(await db.from('categorization_rules').select('*').eq('user_id', user.id))
+    expect(rules).toMatchObject([{ pattern: 'atm veneza', min_cents: 900, max_cents: 1200 }])
 
     // A new similar transaction arrives: the next materialization categorizes it.
-    await db.insert(bankTransactions).values(transaction('0005', -1100, 0))
+    rows(
+      await db
+        .from('bank_transactions')
+        .insert(transaction('0005', -1100, 0))
+        .select('id'),
+    )
     await materialize()
     expect((await byDescription())['ATM VENEZA 0005']).toBe(padaria?.id)
 
@@ -221,10 +217,10 @@ test.describe('categorize once, replicate', () => {
     await snap(page, 'ui5-multiselect')
     await expect
       .poll(async () =>
-        Object.fromEntries((await atm()).map((e) => [e.description, e.budgetGroup])),
+        Object.fromEntries((await atm()).map((e) => [e.description, e.budget_group])),
       )
       .toMatchObject({ 'ATM VENEZA 0004': 'comfort', 'ATM VENEZA 0005': 'comfort' })
     const [big] = (await atm()).filter((e) => e.description === 'ATM VENEZA 0004')
-    expect(big).toMatchObject({ amountCents: -35000, categoryId: null })
+    expect(big).toMatchObject({ amount_cents: -35000, category_id: null })
   })
 })

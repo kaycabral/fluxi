@@ -1,21 +1,21 @@
-import { fluxiDb, personalScope, seedUser, truncateFluxiTables } from '@/db'
-import { ownerDb } from '@/db/owner'
-import { accounts, banks, spaces } from '@/db/schema'
-import { bankFeedAccounts, bankTransactions } from '@/db/schema-bank-feed'
+import { personalScope, seedUser, truncateFluxiTables } from '@/db/seed'
+import { owner } from '@/db/test-database'
 import type { FeedAccountRow, FeedTransactionRow } from '@/features/bank-feed/core/pluggy'
 import type { Scope } from '@/features/spaces/core/space'
 import { requireEnv } from '@cbrl/env'
-import { eq } from 'drizzle-orm'
 import postgres from 'postgres'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { syncFeedAccount } from './feed.write'
+
+type Txn = { externalId: string; status: string; amountCents: number; spaceId: string }
+type Feed = { userId: string; spaceId: string; balanceCents: number; accountId: string | null }
 
 const ANA = '11111111-1111-4111-8111-111111111111'
 const BIA = '22222222-2222-4222-8222-222222222222'
 
 let anaScope: Scope
 let biaScope: Scope
-const db = () => fluxiDb.db()
+const db = owner
 /**
  * The writer runs exactly as in the Edge Function: postgres.js, no prepared
  * statements, as the least-privileged `fluxi_sync` role (one connection, so
@@ -64,14 +64,14 @@ describe('bank feed sync (Postgres)', () => {
     await asSync`set role fluxi_sync`
   })
   beforeEach(async () => {
-    await truncateFluxiTables(ownerDb.db())
-    await seedUser(ownerDb.db(), { id: ANA, email: 'ana@example.test' })
-    await seedUser(ownerDb.db(), { id: BIA, email: 'bia@example.test' })
+    await truncateFluxiTables(db())
+    await seedUser(db(), { id: ANA, email: 'ana@example.test' })
+    await seedUser(db(), { id: BIA, email: 'bia@example.test' })
     anaScope = await personalScope(db(), ANA)
     biaScope = await personalScope(db(), BIA)
   })
   afterAll(async () => {
-    await truncateFluxiTables(ownerDb.db())
+    await truncateFluxiTables(db())
     await asSync.end()
   })
 
@@ -112,19 +112,14 @@ describe('bank feed sync (Postgres)', () => {
     ])
     expect(second).toEqual({ upserted: 1, removed: 1 })
 
-    const anaRows = await db()
-      .select()
-      .from(bankTransactions)
-      .where(eq(bankTransactions.userId, ANA))
+    const anaRows = await db()<Txn[]>`select * from bank_transactions where user_id = ${ANA}`
     expect(anaRows.map((r) => [r.externalId, r.status, r.amountCents])).toEqual([
       ['a', 'PENDING', -600],
     ])
-    const feeds = await db().select().from(bankFeedAccounts)
+    const feeds = await db()<Feed[]>`select * from bank_feed_accounts`
     expect(feeds).toHaveLength(2)
     expect(feeds.find((f) => f.userId === ANA)?.balanceCents).toBe(7)
-    expect(
-      await db().select().from(bankTransactions).where(eq(bankTransactions.userId, BIA)),
-    ).toHaveLength(1)
+    expect(await db()`select 1 from bank_transactions where user_id = ${BIA}`).toHaveLength(1)
 
     expect(await sync(anaScope, account, [])).toEqual({
       upserted: 0,
@@ -133,14 +128,12 @@ describe('bank feed sync (Postgres)', () => {
   })
 
   it('keeps spaces apart and refuses a space of another user', async () => {
-    const business = await db()
-      .insert(spaces)
-      .values({ userId: ANA, name: 'Empresa', kind: 'business' })
-      .returning()
-    const work = { userId: ANA, spaceId: business[0]!.id }
+    const [business] = await db()<{ id: string }[]>`
+      insert into spaces (user_id, name, kind) values (${ANA}, 'Empresa', 'business') returning id`
+    const work = { userId: ANA, spaceId: business!.id }
     await sync(anaScope, account, [tx('a')])
     await sync(work, account, [tx('a'), tx('b')])
-    const rows = await db().select().from(bankTransactions).where(eq(bankTransactions.userId, ANA))
+    const rows = await db()<Txn[]>`select * from bank_transactions where user_id = ${ANA}`
     expect(rows.filter((r) => r.spaceId === anaScope.spaceId)).toHaveLength(1)
     expect(rows.filter((r) => r.spaceId === work.spaceId)).toHaveLength(2)
     const foreign = { userId: BIA, spaceId: anaScope.spaceId }
@@ -154,40 +147,27 @@ describe('bank feed sync (Postgres)', () => {
   it('never removes history older than the covered window', async () => {
     await sync(anaScope, account, [tx('old', { date: '2025-06-01' }), tx('new')])
     expect(await sync(anaScope, account, [])).toEqual({ upserted: 0, removed: 1 })
-    const rows = await db().select().from(bankTransactions).where(eq(bankTransactions.userId, ANA))
+    const rows = await db()<Txn[]>`select * from bank_transactions where user_id = ${ANA}`
     expect(rows.map((r) => r.externalId)).toEqual(['old'])
   })
 
   it('keeps the mapping across syncs and only unmaps when the fluxi account goes', async () => {
     await sync(anaScope, account, [tx('a')])
-    const [bank] = await db()
-      .insert(banks)
-      .values({ ...anaScope, name: 'B' })
-      .returning()
-    const [mapped] = await db()
-      .insert(accounts)
-      .values({ ...anaScope, bankId: bank!.id, name: 'C', type: 'checking' })
-      .returning()
-    await db()
-      .update(bankFeedAccounts)
-      .set({ accountId: mapped!.id })
-      .where(eq(bankFeedAccounts.userId, ANA))
+    const [bank] = await db()<{ id: string }[]>`
+      insert into banks (user_id, space_id, name) values (${ANA}, ${anaScope.spaceId}, 'B')
+      returning id`
+    const [mapped] = await db()<{ id: string }[]>`
+      insert into accounts (user_id, space_id, bank_id, name, type)
+      values (${ANA}, ${anaScope.spaceId}, ${bank!.id}, 'C', 'checking') returning id`
+    await db()`update bank_feed_accounts set account_id = ${mapped!.id} where user_id = ${ANA}`
 
     await sync(anaScope, account, [tx('a')])
-    const [kept] = await db()
-      .select()
-      .from(bankFeedAccounts)
-      .where(eq(bankFeedAccounts.userId, ANA))
+    const [kept] = await db()<Feed[]>`select * from bank_feed_accounts where user_id = ${ANA}`
     expect(kept?.accountId).toBe(mapped!.id)
 
-    await db().delete(accounts).where(eq(accounts.id, mapped!.id))
-    const [unmapped] = await db()
-      .select()
-      .from(bankFeedAccounts)
-      .where(eq(bankFeedAccounts.userId, ANA))
+    await db()`delete from accounts where id = ${mapped!.id}`
+    const [unmapped] = await db()<Feed[]>`select * from bank_feed_accounts where user_id = ${ANA}`
     expect(unmapped).toMatchObject({ accountId: null, ...anaScope })
-    expect(
-      await db().select().from(bankTransactions).where(eq(bankTransactions.userId, ANA)),
-    ).toHaveLength(1)
+    expect(await db()`select 1 from bank_transactions where user_id = ${ANA}`).toHaveLength(1)
   })
 })

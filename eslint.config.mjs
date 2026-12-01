@@ -5,7 +5,7 @@ export default [
   {
     // Edge Function entrypoints are Deno (outside tsconfig): checked with
     // `deno check`/`deno lint`. Their logic lives in src/ and is linted here.
-    ignores: ['.husky/**', 'supabase/functions/**'],
+    ignores: ['.husky/**', 'supabase/functions/**', 'src/db/database.types.ts'],
   },
   // Server code logs through `@cbrl/log` (structured, PII-redacted, correlation
   // id); `@cbrl/log` is Node-only, so client code surfaces failures in the UI

@@ -1,17 +1,12 @@
-import { fluxiDb } from '@/db'
-import { accounts, banks, entries } from '@/db/schema'
-import {
-  bankEntryLinks,
-  bankFeedAccounts,
-  bankFeedItems,
-  bankTransactions,
-} from '@/db/schema-bank-feed'
+import { rows } from '@/db'
 import { isoDayOf } from '@/features/ledger/core/format'
 import { monthToDate } from '@/features/ledger/core/month'
 import { addDays } from '@/features/ledger/core/payments'
+import { cleanBankFeed } from '@e2e/bank-feed'
 import { expect, test } from '@e2e/fixtures'
+import { adminClient } from '@e2e/seed'
+import { materializeBankFeed } from '@e2e/sql'
 import type { Page } from '@playwright/test'
-import { and, eq, inArray, sql } from 'drizzle-orm'
 
 /**
  * A brand-new user with a synced bank connection (synthetic feed written as
@@ -43,83 +38,71 @@ test.describe('bank feed in the ledger', () => {
   test.use({ authAsUser: true })
 
   test.afterEach(async ({ user }) => {
-    const db = fluxiDb.db()
-    const linked = await db
-      .select({ entryId: bankEntryLinks.entryId })
-      .from(bankEntryLinks)
-      .where(eq(bankEntryLinks.userId, user.id))
-    await db.delete(bankEntryLinks).where(eq(bankEntryLinks.userId, user.id))
-    const ids = linked.flatMap((l) => (l.entryId === null ? [] : [l.entryId]))
-    if (ids.length > 0) await db.delete(entries).where(inArray(entries.id, ids))
-    await db.delete(bankFeedAccounts).where(eq(bankFeedAccounts.userId, user.id))
-    await db.delete(bankFeedItems).where(eq(bankFeedItems.userId, user.id))
-    const created = await db
-      .select({ id: banks.id })
-      .from(banks)
-      .where(and(eq(banks.userId, user.id), inArray(banks.name, [BANK, 'Arquivo E2E'])))
-    const bankIds = created.map((b) => b.id)
-    if (bankIds.length > 0) {
-      const owned = await db
-        .select({ id: accounts.id })
-        .from(accounts)
-        .where(inArray(accounts.bankId, bankIds))
-      const accountIds = owned.map((a) => a.id)
-      if (accountIds.length > 0)
-        await db.delete(entries).where(inArray(entries.accountId, accountIds))
-      await db.delete(accounts).where(inArray(accounts.bankId, bankIds))
-      await db.delete(banks).where(inArray(banks.id, bankIds))
-    }
+    await cleanBankFeed(user.id, [BANK, 'Arquivo E2E'])
   })
 
   test('auto-links a connection given a space, marks bank entries and respects "Não vincular"', async ({
     page,
     user,
   }) => {
-    const db = fluxiDb.db()
+    const db = adminClient()
+    const owner = { user_id: user.id, space_id: user.scope.spaceId }
     const today = isoDayOf(new Date())
-    await db.insert(bankFeedItems).values({
-      userId: user.id,
-      itemId: ITEM,
-      spaceId: null,
-      label: 'MeuPluggy',
-      // As the sync records it: updated a minute ago.
-      itemStatus: 'UPDATED',
-      executionStatus: 'SUCCESS',
-      institutionHealth: 'ONLINE',
-      lastUpdatedAt: new Date(Date.now() - 60_000),
-      checkedAt: new Date(),
-    })
-    const feeds = await db
-      .insert(bankFeedAccounts)
-      .values(
-        [
-          { externalId: 'e2e-acc', name: `${BANK} Conta`, balanceCents: 100000 },
-          { externalId: 'e2e-empty', name: `${BANK} Reserva`, balanceCents: 0 },
-        ].map((f) => ({
-          ...f,
-          ...user.scope,
-          source: 'pluggy',
-          itemId: ITEM,
-          institution: 'MeuPluggy',
-          type: 'BANK',
-          subtype: 'CHECKING_ACCOUNT',
-          syncedAt: new Date(),
-        })),
-      )
-      .returning()
+    rows(
+      await db
+        .from('bank_feed_items')
+        .insert({
+          user_id: user.id,
+          item_id: ITEM,
+          space_id: null,
+          label: 'MeuPluggy',
+          // As the sync records it: updated a minute ago.
+          item_status: 'UPDATED',
+          execution_status: 'SUCCESS',
+          institution_health: 'ONLINE',
+          last_updated_at: new Date(Date.now() - 60_000).toISOString(),
+          checked_at: new Date().toISOString(),
+        })
+        .select('item_id'),
+    )
+    const feeds = rows(
+      await db
+        .from('bank_feed_accounts')
+        .insert(
+          [
+            { external_id: 'e2e-acc', name: `${BANK} Conta`, balance_cents: 100000 },
+            { external_id: 'e2e-empty', name: `${BANK} Reserva`, balance_cents: 0 },
+          ].map((f) => ({
+            ...f,
+            ...owner,
+            source: 'pluggy',
+            item_id: ITEM,
+            institution: 'MeuPluggy',
+            type: 'BANK',
+            subtype: 'CHECKING_ACCOUNT',
+            synced_at: new Date().toISOString(),
+          })),
+        )
+        .select('id'),
+    )
     const feed = created(feeds, 'feed')
-    await db.insert(bankTransactions).values(
-      [
-        { externalId: 't1', amountCents: -4500, description: 'Padaria Feed E2E' },
-        { externalId: 't2', amountCents: 20000, description: 'Pix recebido Feed E2E' },
-      ].map((t) => ({
-        ...t,
-        ...user.scope,
-        feedAccountId: feed.id,
-        date: addDays(today, -2),
-        status: 'POSTED',
-        syncedAt: new Date(),
-      })),
+    rows(
+      await db
+        .from('bank_transactions')
+        .insert(
+          [
+            { external_id: 't1', amount_cents: -4500, description: 'Padaria Feed E2E' },
+            { external_id: 't2', amount_cents: 20000, description: 'Pix recebido Feed E2E' },
+          ].map((t) => ({
+            ...t,
+            ...owner,
+            feed_account_id: feed.id,
+            date: addDays(today, -2),
+            status: 'POSTED',
+            synced_at: new Date().toISOString(),
+          })),
+        )
+        .select('id'),
     )
 
     await page.setViewportSize({ width: 1280, height: 800 })
@@ -180,12 +163,15 @@ test.describe('bank feed in the ledger', () => {
     await sheet.getByRole('button', { name: 'Salvar', exact: true }).click()
     await expect(sheet).toBeHidden()
 
-    const [saved] = await db
-      .select({ categoryId: entries.categoryId, amountCents: entries.amountCents })
-      .from(entries)
-      .where(and(eq(entries.userId, user.id), eq(entries.description, 'Padaria Feed E2E')))
-    expect(saved?.categoryId).not.toBeNull()
-    expect(saved?.amountCents).toBe(-4500)
+    const [saved] = rows(
+      await db
+        .from('entries')
+        .select('category_id, amount_cents')
+        .eq('user_id', user.id)
+        .eq('description', 'Padaria Feed E2E'),
+    )
+    expect(saved?.category_id).not.toBeNull()
+    expect(saved?.amount_cents).toBe(-4500)
 
     // "Não vincular" by hand: the bank entries go, and the next sync keeps it so.
     await page.goto('about:blank')
@@ -197,14 +183,15 @@ test.describe('bank feed in the ledger', () => {
     await page.getByRole('option', { name: 'Não vincular' }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Desvincular' }).click()
     await expect(again.getByText('Não vinculada: não aparece no Fluxi')).toBeVisible()
-    await db.execute(
-      sql`select private.materialize_bank_feed(${user.id}::uuid, ${user.scope.spaceId}::uuid, ${today}::date)`,
+    await materializeBankFeed(user.id, user.scope.spaceId, today)
+    const [kept] = rows(
+      await db
+        .from('bank_feed_accounts')
+        .select('account_id, mapping_source')
+        .eq('user_id', user.id)
+        .eq('id', feed.id),
     )
-    const [kept] = await db
-      .select({ accountId: bankFeedAccounts.accountId, source: bankFeedAccounts.mappingSource })
-      .from(bankFeedAccounts)
-      .where(eq(bankFeedAccounts.id, feed.id))
-    expect(kept).toEqual({ accountId: null, source: 'manual' })
+    expect(kept).toEqual({ account_id: null, mapping_source: 'manual' })
     await page.goto('/transacoes')
     await expect(page.getByRole('main').first()).toBeVisible()
     await expect(page.getByText('Padaria Feed E2E')).toHaveCount(0)
@@ -214,38 +201,48 @@ test.describe('bank feed in the ledger', () => {
     page,
     user,
   }) => {
-    const db = fluxiDb.db()
+    const db = adminClient()
+    const owner = { user_id: user.id, space_id: user.scope.spaceId }
     const today = isoDayOf(new Date())
     const bank = created(
-      await db
-        .insert(banks)
-        .values({ ...user.scope, name: 'Arquivo E2E' })
-        .returning(),
+      rows(
+        await db
+          .from('banks')
+          .insert({ ...owner, name: 'Arquivo E2E' })
+          .select('id'),
+      ),
       'bank',
     )
     const account = created(
-      await db
-        .insert(accounts)
-        .values({
-          ...user.scope,
-          bankId: bank.id,
-          name: 'Velha E2E',
-          type: 'checking',
-          openingBalanceCents: 50000,
-        })
-        .returning(),
+      rows(
+        await db
+          .from('accounts')
+          .insert({
+            ...owner,
+            bank_id: bank.id,
+            name: 'Velha E2E',
+            type: 'checking',
+            opening_balance_cents: 50000,
+          })
+          .select('id'),
+      ),
       'account',
     )
-    await db.insert(entries).values({
-      ...user.scope,
-      kind: 'expense',
-      description: 'Gasto Arquivo E2E',
-      amountCents: -12345,
-      accountId: account.id,
-      startMonth: monthToDate(today.slice(0, 7)),
-      day: 1,
-      recurrence: 'none',
-    })
+    rows(
+      await db
+        .from('entries')
+        .insert({
+          ...owner,
+          kind: 'expense',
+          description: 'Gasto Arquivo E2E',
+          amount_cents: -12345,
+          account_id: account.id,
+          start_month: monthToDate(today.slice(0, 7)),
+          day: 1,
+          recurrence: 'none',
+        })
+        .select('id'),
+    )
     const todayBalance = page.locator('[data-slot="card"]', { hasText: 'Saldo hoje' })
     const counted = async () => {
       await page.goto('/transacoes')
@@ -269,11 +266,14 @@ test.describe('bank feed in the ledger', () => {
     await expect(settings.getByRole('button', { name: /^Mostrar \(/ })).toBeVisible()
     await expect
       .poll(async () => {
-        const [row] = await db
-          .select({ archivedAt: accounts.archivedAt })
-          .from(accounts)
-          .where(eq(accounts.id, account.id))
-        return row?.archivedAt !== null
+        const [row] = rows(
+          await db
+            .from('accounts')
+            .select('archived_at')
+            .eq('user_id', user.id)
+            .eq('id', account.id),
+        )
+        return row?.archived_at !== null
       })
       .toBe(true)
 

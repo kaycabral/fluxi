@@ -1,9 +1,8 @@
-import { fluxiDb } from '@/db'
-import { accounts, banks } from '@/db/schema'
+import { rows } from '@/db'
 import { monthLabel, monthOf } from '@/features/ledger/core/format'
 import { addMonths } from '@/features/ledger/core/month'
 import { expect, test } from '@e2e/fixtures'
-import { eq } from 'drizzle-orm'
+import { adminClient } from '@e2e/seed'
 
 const THIS_MONTH = monthOf(new Date())
 
@@ -11,27 +10,35 @@ test.describe('dashboard and budget', () => {
   test.use({ authAsUser: true })
 
   test.beforeEach(async ({ user }) => {
-    const db = fluxiDb.db()
-    const [bank] = await db
-      .insert(banks)
-      .values({ ...user.scope, name: 'Banco E2E' })
-      .returning()
+    const db = adminClient()
+    const owner = { user_id: user.id, space_id: user.scope.spaceId }
+    const [bank] = rows(
+      await db
+        .from('banks')
+        .insert({ ...owner, name: 'Banco E2E' })
+        .select('id'),
+    )
     if (bank === undefined) throw new Error('bank not created')
-    await db.insert(accounts).values({
-      ...user.scope,
-      bankId: bank.id,
-      name: 'Conta E2E',
-      type: 'checking',
-      openingBalanceCents: 500000,
-    })
+    rows(
+      await db
+        .from('accounts')
+        .insert({
+          ...owner,
+          bank_id: bank.id,
+          name: 'Conta E2E',
+          type: 'checking',
+          opening_balance_cents: 500000,
+        })
+        .select('id'),
+    )
   })
 
   // The E2E user lives for the whole worker: leave no accounts behind for the
   // specs that run after this one (their balances would be off).
   test.afterEach(async ({ user }) => {
-    const db = fluxiDb.db()
-    await db.delete(accounts).where(eq(accounts.userId, user.id))
-    await db.delete(banks).where(eq(banks.userId, user.id))
+    const db = adminClient()
+    rows(await db.from('accounts').delete().eq('user_id', user.id).select('id'))
+    rows(await db.from('banks').delete().eq('user_id', user.id).select('id'))
   })
 
   test('the bills tabs never hide the active tab on a phone', async ({ page }) => {

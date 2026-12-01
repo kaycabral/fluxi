@@ -1,18 +1,6 @@
 import 'server-only'
 
-import {
-  accounts,
-  banks,
-  budgetGroups,
-  budgetGroupTargets,
-  budgetVersions,
-  categories,
-  entries,
-  entryOverrides,
-  entryParts,
-  occurrencePayments,
-} from '@/db/schema'
-import { bankFeedAccounts, bankFeedItems } from '@/db/schema-bank-feed'
+import { chunks, rows, selectAll, type FluxiClient, type Tables } from '@/db'
 import { connectionStatusOf, type ConnectionStatus } from '@/features/bank-feed/core/health'
 import { connectionInstitution } from '@/features/bank-feed/core/institution'
 import { addMonths, monthFromDate, monthToDate, type Month } from '@/features/ledger/core/month'
@@ -28,13 +16,14 @@ import type {
   EntryPart,
 } from '@/features/ledger/core/types'
 import { isBudgetGroupColor } from '@/features/ledger/core/types'
-import { fluxiDb } from '@/lib/db'
-import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm'
-import { inScope, type Scope } from './scope-filter'
+import { viewerDb } from '@/lib/db'
+import type { Scope } from './scope-filter'
 
 /**
- * Read side of the ledger. Every query is scoped by `scope` (the session user and
- * the active space, resolved by the caller): there is no unscoped read in this module.
+ * Read side of the ledger, through the Data API as the session user (RLS keeps
+ * every row to them). Every query also filters by `scope.spaceId`: there is no
+ * read across spaces in this module. Lists are read page by page
+ * (`selectAll`), never cut at the Data API's `max_rows`.
  */
 
 export type MonthWindow = { from: Month; to: Month }
@@ -55,27 +44,120 @@ export type LedgerSnapshot = {
   connectedAccountIds: string[]
 }
 
-const db = () => fluxiDb.db()
+const db = (scope: Scope) => viewerDb(scope.userId)
 
-/** Whether an `entries` row was materialized from a bank transaction. */
-export const isFromBank = sql<boolean>`exists (
-  select 1 from bank_entry_links l where l.entry_id = "entries"."id"
-)`.mapWith(Boolean)
+const monthOrNull = (value: string | null) => (value === null ? null : monthFromDate(value))
+const dateOrNull = (value: string | null) => (value === null ? null : new Date(value))
+
+type EntryRow = Tables<'entries'>
+
+/** An `entries` row with what the bank adds (`entry_bank_info`). */
+export type BankEntryRow = EntryRow & { from_bank: boolean; merchant_name: string | null }
+
+function entryQuery(client: FluxiClient, scope: Scope) {
+  return client.from('entries').select('*').eq('space_id', scope.spaceId)
+}
+
+type EntryQuery = ReturnType<typeof entryQuery>
 
 /**
- * The merchant Pluggy identified for a bank entry's transaction (a transfer's
- * outgoing side first), null for manual entries or when the bank gave none.
- * Extra information only: the description stays the bank's.
+ * The scope's entries matching `filter`, oldest first, each with whether it
+ * was materialized from a bank transaction and the merchant Pluggy identified
+ * for it (extra information only: the description stays the bank's).
  */
-export const bankMerchant = sql<string | null>`(
-  select nullif(btrim(t.merchant_name), '')
-  from bank_entry_links l
-  join bank_transactions t on t.id = l.bank_transaction_id and t.space_id = l.space_id
-  where l.entry_id = "entries"."id" and nullif(btrim(t.merchant_name), '') is not null
-  order by t.amount_cents, t.id
-  limit 1
-)`
-const monthOrNull = (value: string | null) => (value === null ? null : monthFromDate(value))
+export async function loadEntryRows(
+  client: FluxiClient,
+  scope: Scope,
+  filter: (query: EntryQuery) => EntryQuery = (query) => query,
+): Promise<BankEntryRow[]> {
+  const entries = await selectAll((from, to) =>
+    filter(entryQuery(client, scope))
+      .order('start_month')
+      .order('created_at')
+      .order('id')
+      .range(from, to),
+  )
+  if (entries.length === 0) return []
+  const info = await bankInfo(client, scope, entries.length === 1 ? entries.map((e) => e.id) : null)
+  return entries.map((e) => {
+    const bank = info.get(e.id)
+    return { ...e, from_bank: bank !== undefined, merchant_name: bank ?? null }
+  })
+}
+
+/** Merchant (or null) of each bank-materialized entry of the scope; `ids` narrows it down. */
+async function bankInfo(
+  client: FluxiClient,
+  scope: Scope,
+  ids: readonly string[] | null,
+): Promise<Map<string, string | null>> {
+  const found = await selectAll((from, to) => {
+    const query = client
+      .from('entry_bank_info')
+      .select('entry_id, merchant_name')
+      .eq('space_id', scope.spaceId)
+    return (ids === null ? query : query.in('entry_id', [...ids])).order('entry_id').range(from, to)
+  })
+  const info = new Map<string, string | null>()
+  for (const row of found) if (row.entry_id !== null) info.set(row.entry_id, row.merchant_name)
+  return info
+}
+
+export function entryFromRow(r: BankEntryRow): Entry {
+  return {
+    id: r.id,
+    kind: r.kind,
+    description: r.description,
+    amountCents: r.amount_cents,
+    accountId: r.account_id,
+    toAccountId: r.to_account_id,
+    categoryId: r.category_id,
+    budgetGroup: r.budget_group,
+    tags: r.tags,
+    startMonth: monthFromDate(r.start_month),
+    day: r.day,
+    recurrence: r.recurrence,
+    repeatEvery: r.repeat_every,
+    monthBy: r.month_by,
+    installments: r.installments,
+    endMonth: monthOrNull(r.end_month),
+    fromBank: r.from_bank,
+    merchantName: r.merchant_name,
+  }
+}
+
+export function toPart(r: Tables<'entry_parts'>): EntryPart {
+  return {
+    id: r.id,
+    entryId: r.entry_id,
+    label: r.label,
+    bps: r.bps,
+    day: r.day,
+    nextMonth: r.next_month,
+    sort: r.sort,
+  }
+}
+
+export function toOverride(r: Tables<'entry_overrides'>): EntryOverride {
+  return {
+    entryId: r.entry_id,
+    month: monthFromDate(r.month),
+    amountCents: r.amount_cents,
+    day: r.day,
+    skipped: r.skipped,
+    deleted: r.deleted,
+  }
+}
+
+export function toPayment(r: Tables<'occurrence_payments'>): OccurrencePayment & { id: string } {
+  return {
+    id: r.id,
+    entryId: r.entry_id,
+    month: monthFromDate(r.month),
+    partId: r.part_id,
+    paidOn: r.paid_on,
+  }
+}
 
 /**
  * Institutions of the space's bank connections that have no feed account
@@ -85,22 +167,24 @@ const monthOrNull = (value: string | null) => (value === null ? null : monthFrom
  * Configurações → Conexões (`connectionInstitution`), never "MeuPluggy".
  */
 export async function listUnlinkedConnectedInstitutions(scope: Scope): Promise<string[]> {
-  const { rows } = await db().execute<{
-    names: string[]
-    holders: (string | null)[]
-    label: string | null
-  }>(sql`
-    select coalesce(array_agg(fa.name) filter (where fa.id is not null), '{}') as names,
-      coalesce(array_agg(fa.holder_type) filter (where fa.id is not null), '{}') as holders,
-      i.label
-    from bank_feed_items i
-    left join bank_feed_accounts fa
-      on fa.user_id = i.user_id and fa.item_id = i.item_id and fa.space_id = i.space_id
-    where i.user_id = ${scope.userId} and i.space_id = ${scope.spaceId}
-    group by i.item_id, i.label
-    having count(fa.account_id) = 0`)
-  const names = rows
-    .map((r) => connectionInstitution(r.names, r.label, r.holders))
+  const client = await db(scope)
+  const [items, feeds] = await Promise.all([
+    client.from('bank_feed_items').select('item_id, label').eq('space_id', scope.spaceId),
+    client
+      .from('bank_feed_accounts')
+      .select('item_id, name, holder_type, account_id')
+      .eq('space_id', scope.spaceId),
+  ])
+  const names = rows(items)
+    .map((item) => {
+      const own = rows(feeds).filter((f) => f.item_id === item.item_id)
+      if (own.some((f) => f.account_id !== null)) return null
+      return connectionInstitution(
+        own.map((f) => f.name),
+        item.label,
+        own.map((f) => f.holder_type),
+      )
+    })
     .filter((name): name is string => name !== null)
   return [...new Set(names)].sort((a, b) => a.localeCompare(b, 'pt-BR'))
 }
@@ -116,118 +200,142 @@ export type SpaceConnection = {
 
 /** The space's bank connections with their health and the banks they feed ("Saldo hoje"). */
 export async function listSpaceConnections(scope: Scope): Promise<SpaceConnection[]> {
-  const [items, feeds] = await Promise.all([
-    db().select().from(bankFeedItems).where(inScope(bankFeedItems, scope)),
-    db()
-      .select({
-        itemId: bankFeedAccounts.itemId,
-        name: bankFeedAccounts.name,
-        holderType: bankFeedAccounts.holderType,
-        bankId: accounts.bankId,
-      })
-      .from(bankFeedAccounts)
-      .leftJoin(
-        accounts,
-        and(
-          eq(accounts.id, bankFeedAccounts.accountId),
-          eq(accounts.spaceId, bankFeedAccounts.spaceId),
-        ),
-      )
-      .where(inScope(bankFeedAccounts, scope)),
+  const client = await db(scope)
+  const [items, feeds, accounts] = await Promise.all([
+    client.from('bank_feed_items').select('*').eq('space_id', scope.spaceId),
+    client
+      .from('bank_feed_accounts')
+      .select('item_id, name, holder_type, account_id')
+      .eq('space_id', scope.spaceId),
+    client.from('accounts').select('id, bank_id').eq('space_id', scope.spaceId),
   ])
-  return items.map((item) => {
-    const own = feeds.filter((f) => f.itemId === item.itemId)
-    const bankIds = own.map((f) => f.bankId).filter((id): id is string => id !== null)
+  const bankOf = new Map(rows(accounts).map((a) => [a.id, a.bank_id]))
+  return rows(items).map((item) => {
+    const own = rows(feeds).filter((f) => f.item_id === item.item_id)
+    const bankIds = own.flatMap((f) => {
+      const bankId = f.account_id === null ? undefined : bankOf.get(f.account_id)
+      return bankId === undefined ? [] : [bankId]
+    })
     return {
       bankIds: [...new Set(bankIds)],
       institution: connectionInstitution(
         own.map((f) => f.name),
         item.label,
-        own.map((f) => f.holderType),
+        own.map((f) => f.holder_type),
       ),
-      status: connectionStatusOf(item),
+      status: connectionStatusOf({
+        itemStatus: item.item_status,
+        executionStatus: item.execution_status,
+        errorCode: item.error_code,
+        lastUpdatedAt: dateOrNull(item.last_updated_at),
+        nextSyncAt: dateOrNull(item.next_sync_at),
+        consentExpiresAt: dateOrNull(item.consent_expires_at),
+        institutionHealth: item.institution_health,
+        checkedAt: dateOrNull(item.checked_at),
+      }),
     }
   })
 }
 
 export async function listBanks(scope: Scope): Promise<Bank[]> {
-  const rows = await db()
-    .select()
-    .from(banks)
-    .where(inScope(banks, scope))
-    .orderBy(asc(banks.sort), asc(banks.name))
-  return rows.map((r) => ({
+  const client = await db(scope)
+  const found = await selectAll((from, to) =>
+    client
+      .from('banks')
+      .select('*')
+      .eq('space_id', scope.spaceId)
+      .order('sort')
+      .order('name')
+      .order('id')
+      .range(from, to),
+  )
+  return found.map((r) => ({
     id: r.id,
     name: r.name,
     sort: r.sort,
-    archived: r.archivedAt !== null,
+    archived: r.archived_at !== null,
   }))
 }
 
 export async function listAccounts(scope: Scope): Promise<Account[]> {
-  const rows = await db()
-    .select()
-    .from(accounts)
-    .where(inScope(accounts, scope))
-    .orderBy(asc(accounts.name))
-  return rows.map((r) => ({
+  const client = await db(scope)
+  const found = await selectAll((from, to) =>
+    client
+      .from('accounts')
+      .select('*')
+      .eq('space_id', scope.spaceId)
+      .order('name')
+      .order('id')
+      .range(from, to),
+  )
+  return found.map((r) => ({
     id: r.id,
-    bankId: r.bankId,
+    bankId: r.bank_id,
     name: r.name,
     type: r.type,
-    openingBalanceCents: r.openingBalanceCents,
-    archived: r.archivedAt !== null,
+    openingBalanceCents: r.opening_balance_cents,
+    archived: r.archived_at !== null,
   }))
 }
 
 export async function listCategories(scope: Scope): Promise<Category[]> {
-  const rows = await db()
-    .select()
-    .from(categories)
-    .where(inScope(categories, scope))
-    .orderBy(asc(categories.sort), asc(categories.groupName), asc(categories.name))
-  return rows.map((r) => ({
+  const client = await db(scope)
+  const found = await selectAll((from, to) =>
+    client
+      .from('categories')
+      .select('*')
+      .eq('space_id', scope.spaceId)
+      .order('sort')
+      .order('group_name')
+      .order('name')
+      .order('id')
+      .range(from, to),
+  )
+  return found.map((r) => ({
     id: r.id,
-    groupName: r.groupName,
+    groupName: r.group_name,
     name: r.name,
-    defaultBudgetGroup: r.defaultBudgetGroup,
-    archived: r.archivedAt !== null,
+    defaultBudgetGroup: r.default_budget_group,
+    archived: r.archived_at !== null,
   }))
 }
 
 /** Every budget group of `scope`, archived ones included, in the user's order. */
 export async function listBudgetGroups(scope: Scope): Promise<BudgetGroup[]> {
-  const rows = await db()
-    .select()
-    .from(budgetGroups)
-    .where(inScope(budgetGroups, scope))
-    .orderBy(asc(budgetGroups.sort), asc(budgetGroups.createdAt))
-  return rows.map((r) => ({
+  const client = await db(scope)
+  const found = rows(
+    await client
+      .from('budget_groups')
+      .select('*')
+      .eq('space_id', scope.spaceId)
+      .order('sort')
+      .order('created_at'),
+  )
+  return found.map((r) => ({
     key: r.key,
     name: r.name,
     // The column is free text; an unknown color falls back to gray.
     color: isBudgetGroupColor(r.color) ? r.color : 'slate',
     goal: r.goal === 'minimum' ? 'minimum' : 'limit',
     sort: r.sort,
-    archived: r.archivedAt !== null,
+    archived: r.archived_at !== null,
   }))
 }
 
 /** Budget versions of `scope`, oldest first, each with its targets. */
 export async function listBudgetVersions(scope: Scope): Promise<BudgetVersion[]> {
-  const [versionRows, targetRows] = await Promise.all([
-    db()
-      .select()
-      .from(budgetVersions)
-      .where(inScope(budgetVersions, scope))
-      .orderBy(asc(budgetVersions.startsMonth)),
-    db().select().from(budgetGroupTargets).where(inScope(budgetGroupTargets, scope)),
+  const client = await db(scope)
+  const [versions, targets] = await Promise.all([
+    client.from('budget_versions').select('*').eq('space_id', scope.spaceId).order('starts_month'),
+    client.from('budget_group_targets').select('*').eq('space_id', scope.spaceId),
   ])
-  return versionRows.map((version) => ({
+  return rows(versions).map((version) => ({
     id: version.id,
-    startsMonth: monthFromDate(version.startsMonth),
+    startsMonth: monthFromDate(version.starts_month),
     targets: Object.fromEntries(
-      targetRows.filter((t) => t.versionId === version.id).map((t) => [t.budgetGroup, t.targetBps]),
+      rows(targets)
+        .filter((t) => t.version_id === version.id)
+        .map((t) => [t.budget_group, t.target_bps]),
     ),
   }))
 }
@@ -239,59 +347,43 @@ export async function listBudgetVersions(scope: Scope): Promise<BudgetVersion[]>
  */
 export async function listEntries(scope: Scope, window: MonthWindow): Promise<Entry[]> {
   const lookBack = monthToDate(addMonths(window.from, -1))
-  const rows = await db()
-    .select({ entry: entries, fromBank: isFromBank, merchantName: bankMerchant })
-    .from(entries)
-    .where(
-      and(
-        inScope(entries, scope),
-        lte(entries.startMonth, monthToDate(window.to)),
-        or(isNull(entries.endMonth), gte(entries.endMonth, lookBack)),
-        or(ne(entries.recurrence, 'none'), gte(entries.startMonth, lookBack)),
-      ),
-    )
-    .orderBy(asc(entries.startMonth), asc(entries.createdAt), asc(entries.id))
-  return rows.map(({ entry: r, fromBank, merchantName }) => ({
-    id: r.id,
-    kind: r.kind,
-    description: r.description,
-    amountCents: r.amountCents,
-    accountId: r.accountId,
-    toAccountId: r.toAccountId,
-    categoryId: r.categoryId,
-    budgetGroup: r.budgetGroup,
-    tags: r.tags,
-    startMonth: monthFromDate(r.startMonth),
-    day: r.day,
-    recurrence: r.recurrence,
-    repeatEvery: r.repeatEvery,
-    monthBy: r.monthBy,
-    installments: r.installments,
-    endMonth: monthOrNull(r.endMonth),
-    fromBank,
-    merchantName,
-  }))
+  const found = await loadEntryRows(await db(scope), scope, (query) =>
+    query
+      .lte('start_month', monthToDate(window.to))
+      .or(`end_month.is.null,end_month.gte.${lookBack}`)
+      .or(`recurrence.neq.none,start_month.gte.${lookBack}`),
+  )
+  return found.map(entryFromRow)
 }
+
+/** The months of the window's rows (plus the month before it, see {@link listEntries}). */
+const windowBounds = (window: MonthWindow) => ({
+  from: monthToDate(addMonths(window.from, -1)),
+  to: monthToDate(window.to),
+})
 
 export async function listEntryParts(
   scope: Scope,
   entryIds: readonly string[],
 ): Promise<EntryPart[]> {
   if (entryIds.length === 0) return []
-  const rows = await db()
-    .select()
-    .from(entryParts)
-    .where(and(inScope(entryParts, scope), inArray(entryParts.entryId, [...entryIds])))
-    .orderBy(asc(entryParts.entryId), asc(entryParts.sort))
-  return rows.map((r) => ({
-    id: r.id,
-    entryId: r.entryId,
-    label: r.label,
-    bps: r.bps,
-    day: r.day,
-    nextMonth: r.nextMonth,
-    sort: r.sort,
-  }))
+  const client = await db(scope)
+  const out: EntryPart[] = []
+  for (const ids of chunks(entryIds)) {
+    const found = await selectAll((from, to) =>
+      client
+        .from('entry_parts')
+        .select('*')
+        .eq('space_id', scope.spaceId)
+        .in('entry_id', ids)
+        .order('entry_id')
+        .order('sort')
+        .order('id')
+        .range(from, to),
+    )
+    out.push(...found.map(toPart))
+  }
+  return out
 }
 
 /** Overrides of `entryIds` for the window (plus the month before it, see {@link listEntries}). */
@@ -301,26 +393,25 @@ export async function listEntryOverrides(
   window: MonthWindow,
 ): Promise<EntryOverride[]> {
   if (entryIds.length === 0) return []
-  const rows = await db()
-    .select()
-    .from(entryOverrides)
-    .where(
-      and(
-        inScope(entryOverrides, scope),
-        inArray(entryOverrides.entryId, [...entryIds]),
-        gte(entryOverrides.month, monthToDate(addMonths(window.from, -1))),
-        lte(entryOverrides.month, monthToDate(window.to)),
-      ),
+  const client = await db(scope)
+  const bounds = windowBounds(window)
+  const out: EntryOverride[] = []
+  for (const ids of chunks(entryIds)) {
+    const found = await selectAll((from, to) =>
+      client
+        .from('entry_overrides')
+        .select('*')
+        .eq('space_id', scope.spaceId)
+        .in('entry_id', ids)
+        .gte('month', bounds.from)
+        .lte('month', bounds.to)
+        .order('entry_id')
+        .order('month')
+        .range(from, to),
     )
-    .orderBy(asc(entryOverrides.entryId), asc(entryOverrides.month))
-  return rows.map((r) => ({
-    entryId: r.entryId,
-    month: monthFromDate(r.month),
-    amountCents: r.amountCents,
-    day: r.day,
-    skipped: r.skipped,
-    deleted: r.deleted,
-  }))
+    out.push(...found.map(toOverride))
+  }
+  return out
 }
 
 /** Payments of `entryIds` for the window (plus the month before it, see {@link listEntries}). */
@@ -330,49 +421,62 @@ export async function listOccurrencePayments(
   window: MonthWindow,
 ): Promise<OccurrencePayment[]> {
   if (entryIds.length === 0) return []
-  const rows = await db()
-    .select()
-    .from(occurrencePayments)
-    .where(
-      and(
-        inScope(occurrencePayments, scope),
-        inArray(occurrencePayments.entryId, [...entryIds]),
-        gte(occurrencePayments.month, monthToDate(addMonths(window.from, -1))),
-        lte(occurrencePayments.month, monthToDate(window.to)),
-      ),
+  const client = await db(scope)
+  const bounds = windowBounds(window)
+  const out: OccurrencePayment[] = []
+  for (const ids of chunks(entryIds)) {
+    const found = await selectAll((from, to) =>
+      client
+        .from('occurrence_payments')
+        .select('*')
+        .eq('space_id', scope.spaceId)
+        .in('entry_id', ids)
+        .gte('month', bounds.from)
+        .lte('month', bounds.to)
+        .order('entry_id')
+        .order('month')
+        .order('id')
+        .range(from, to),
     )
-    .orderBy(asc(occurrencePayments.entryId), asc(occurrencePayments.month))
-  return rows.map((r) => ({
-    entryId: r.entryId,
-    month: monthFromDate(r.month),
-    partId: r.partId,
-    paidOn: r.paidOn,
-  }))
+    out.push(
+      ...found.map(({ entry_id, month, part_id, paid_on }) => ({
+        entryId: entry_id,
+        month: monthFromDate(month),
+        partId: part_id,
+        paidOn: paid_on,
+      })),
+    )
+  }
+  return out
 }
 
 /** Fluxi accounts of `scope` with a mapped bank feed (their past is the bank's). */
 export async function listConnectedAccountIds(scope: Scope): Promise<string[]> {
-  const rows = await db()
-    .selectDistinct({ accountId: bankFeedAccounts.accountId })
-    .from(bankFeedAccounts)
-    .where(and(inScope(bankFeedAccounts, scope), isNotNull(bankFeedAccounts.accountId)))
-  return rows.flatMap((r) => (r.accountId === null ? [] : [r.accountId])).sort()
+  const client = await db(scope)
+  const found = rows(
+    await client
+      .from('bank_feed_accounts')
+      .select('account_id')
+      .eq('space_id', scope.spaceId)
+      .not('account_id', 'is', null),
+  )
+  const ids = found.flatMap((r) => (r.account_id === null ? [] : [r.account_id]))
+  return [...new Set(ids)].sort()
 }
 
 /** Last 4 digits of the bank accounts / cards mapped onto each account of `scope`. */
 export async function listConnectedNumberHints(scope: Scope): Promise<Record<string, string[]>> {
-  const rows = await db()
-    .select({ accountId: bankFeedAccounts.accountId, hint: bankFeedAccounts.numberHint })
-    .from(bankFeedAccounts)
-    .where(
-      and(
-        inScope(bankFeedAccounts, scope),
-        isNotNull(bankFeedAccounts.accountId),
-        isNotNull(bankFeedAccounts.numberHint),
-      ),
-    )
+  const client = await db(scope)
+  const found = rows(
+    await client
+      .from('bank_feed_accounts')
+      .select('account_id, number_hint')
+      .eq('space_id', scope.spaceId)
+      .not('account_id', 'is', null)
+      .not('number_hint', 'is', null),
+  )
   const hints: Record<string, string[]> = {}
-  for (const { accountId, hint } of rows) {
+  for (const { account_id: accountId, number_hint: hint } of found) {
     if (accountId === null || hint === null) continue
     hints[accountId] = [...(hints[accountId] ?? []), hint].sort()
   }
@@ -411,9 +515,15 @@ export async function loadLedger(scope: Scope, window: MonthWindow): Promise<Led
 
 /** Distinct tags across `scope`'s entries, sorted, for the form's tags autocomplete. */
 export async function listTags(scope: Scope): Promise<string[]> {
-  const rows = await db()
-    .selectDistinct({ tag: sql<string>`unnest(${entries.tags})` })
-    .from(entries)
-    .where(inScope(entries, scope))
-  return rows.map((r) => r.tag).sort((a, b) => a.localeCompare(b, 'pt-BR'))
+  const client = await db(scope)
+  const found = await selectAll((from, to) =>
+    client
+      .from('entries')
+      .select('id, tags')
+      .eq('space_id', scope.spaceId)
+      .order('id')
+      .range(from, to),
+  )
+  const tags = new Set(found.flatMap((r) => r.tags))
+  return [...tags].sort((a, b) => a.localeCompare(b, 'pt-BR'))
 }

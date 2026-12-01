@@ -1,7 +1,6 @@
 import 'server-only'
 
-import { accounts, banks } from '@/db/schema'
-import { bankFeedAccounts, bankFeedItems } from '@/db/schema-bank-feed'
+import { rows, type FluxiClient, type Json } from '@/db'
 import {
   aliasesOf,
   feedAccountShortLabel,
@@ -13,144 +12,123 @@ import {
   createdTypeFor,
   type MapFeedAccountInput,
 } from '@/features/bank-feed/core/mapping'
-import { fluxiDb } from '@/lib/db'
-import { and, asc, eq, isNull, sql } from 'drizzle-orm'
+import { viewerDb } from '@/lib/db'
 import { randomUUID } from 'node:crypto'
-import { unmaterialize, type Tx } from './space.repo'
 
 /**
- * "Conta no Fluxi" of a bank feed account (Configurações → Conexões). In one
- * transaction: check the feed account is the user's and its connection is
- * routed to its space; resolve the target (an active account of that space of
- * a compatible type, a new one, or none); when the mapping changes, delete
- * what the feed account had materialized (entries and links); save the
- * mapping and materialize the space right away (`private.materialize_bank_feed`,
- * executed by the app's own role, the function's owner). The old account
- * stops being anchored: its opening balance stays as it was.
+ * "Conta no Fluxi" of a bank feed account (Configurações → Conexões). The
+ * names of a new account and bank are resolved here (institution rules in
+ * `core/institution.ts`); `map_feed_account` then, in one transaction, checks
+ * the feed account is the user's and its connection is routed to its space,
+ * checks or creates the target (an active account of that space of a
+ * compatible type, a new one, or none), deletes what the feed account had
+ * materialized when the mapping changes, saves the mapping and materializes
+ * the space right away. The old account stops being anchored: its opening
+ * balance stays as it was.
  */
 
 export type MapFailure = 'not_found' | 'invalid_account'
 export type MapResult = { ok: true } | { ok: false; reason: MapFailure }
 
-async function resolveTarget(
-  tx: Tx,
-  userId: string,
-  feed: {
-    spaceId: string
-    itemId: string
-    type: string
-    subtype: string
-    name: string
-  },
+type Feed = {
+  id: string
+  spaceId: string
+  itemId: string
+  type: string
+  subtype: string
+  name: string
+}
+
+/** The `p_target` of `map_feed_account` for the user's choice. */
+async function targetOf(
+  client: FluxiClient,
+  feed: Feed,
   target: MapFeedAccountInput['target'],
-): Promise<{ accountId: string | null } | 'invalid'> {
-  if (target.kind === 'none') return { accountId: null }
+): Promise<Json> {
+  if (target.kind === 'none') return { kind: 'none' }
   if (target.kind === 'account') {
-    const [account] = await tx
-      .select({ id: accounts.id, type: accounts.type })
-      .from(accounts)
-      .where(
-        and(
-          eq(accounts.id, target.accountId),
-          eq(accounts.userId, userId),
-          eq(accounts.spaceId, feed.spaceId),
-          isNull(accounts.archivedAt),
-        ),
-      )
-    if (account === undefined || !compatibleTypes(feed.type).includes(account.type)) {
-      return 'invalid'
+    return {
+      kind: 'account',
+      account_id: target.accountId,
+      allowed_types: [...compatibleTypes(feed.type)],
     }
-    return { accountId: account.id }
   }
   // "Criar conta": a bank named after the connection's institution (reused
   // when one of the space is named like it), the account after the feed's.
-  const siblings = await tx
-    .select({ name: bankFeedAccounts.name, holderType: bankFeedAccounts.holderType })
-    .from(bankFeedAccounts)
-    .where(
-      and(
-        eq(bankFeedAccounts.userId, userId),
-        eq(bankFeedAccounts.spaceId, feed.spaceId),
-        eq(bankFeedAccounts.itemId, feed.itemId),
-      ),
-    )
-    .orderBy(asc(bankFeedAccounts.type), asc(bankFeedAccounts.name), asc(bankFeedAccounts.id))
-  const institution = institutionOf(
-    siblings.map((s) => s.name),
-    siblings.map((s) => s.holderType),
+  const [siblings, spaceBanks] = await Promise.all([
+    client
+      .from('bank_feed_accounts')
+      .select('id, name, type, holder_type')
+      .eq('space_id', feed.spaceId)
+      .eq('item_id', feed.itemId),
+    client
+      .from('banks')
+      .select('id, name, sort, created_at')
+      .eq('space_id', feed.spaceId)
+      .is('archived_at', null)
+      .order('sort')
+      .order('created_at')
+      .order('id'),
+  ])
+  const ordered = rows(siblings).sort(
+    (a, b) => compareText(a.type, b.type) || compareText(a.name, b.name) || compareText(a.id, b.id),
   )
-  const bankName = institution.slice(0, 80)
+  const institution = institutionOf(
+    ordered.map((s) => s.name),
+    ordered.map((s) => s.holder_type),
+  )
   const aliases = aliasesOf(institution)
-  const spaceBanks = await tx
-    .select({ id: banks.id, name: banks.name })
-    .from(banks)
-    .where(and(eq(banks.userId, userId), eq(banks.spaceId, feed.spaceId), isNull(banks.archivedAt)))
-    .orderBy(asc(banks.sort), asc(banks.createdAt), asc(banks.id))
-  const existing = spaceBanks.find((b) => aliases.includes(normalizeName(b.name.trim())))
-  const bankId = existing?.id ?? randomUUID()
-  if (existing === undefined) {
-    const [next] = await tx
-      .select({ sort: sql<number>`coalesce(max(${banks.sort}), -1) + 1` })
-      .from(banks)
-      .where(and(eq(banks.userId, userId), eq(banks.spaceId, feed.spaceId)))
-    await tx
-      .insert(banks)
-      .values({ id: bankId, userId, spaceId: feed.spaceId, name: bankName, sort: next?.sort ?? 0 })
+  const existing = rows(spaceBanks).find((b) => aliases.includes(normalizeName(b.name.trim())))
+  return {
+    kind: 'create',
+    account_id: randomUUID(),
+    account_name: feedAccountShortLabel(institution, feed).slice(0, 80),
+    account_type: createdTypeFor(feed.type),
+    bank_id: existing?.id ?? randomUUID(),
+    bank_name: existing === undefined ? institution.slice(0, 80) : null,
   }
-  const accountId = randomUUID()
-  await tx.insert(accounts).values({
-    id: accountId,
-    userId,
-    spaceId: feed.spaceId,
-    bankId,
-    name: feedAccountShortLabel(institution, feed).slice(0, 80),
-    type: createdTypeFor(feed.type),
-    openingBalanceCents: 0,
-  })
-  return { accountId }
 }
 
-export function mapFeedAccount(
+/** Byte order, like the `C` collation the database sorted these with. */
+function compareText(a: string, b: string): number {
+  if (a === b) return 0
+  return a < b ? -1 : 1
+}
+
+export async function mapFeedAccount(
   userId: string,
   input: MapFeedAccountInput,
   today: string,
 ): Promise<MapResult> {
-  return fluxiDb.db().transaction(async (tx) => {
-    const [feed] = await tx
-      .select({
-        id: bankFeedAccounts.id,
-        spaceId: bankFeedAccounts.spaceId,
-        itemId: bankFeedAccounts.itemId,
-        type: bankFeedAccounts.type,
-        subtype: bankFeedAccounts.subtype,
-        name: bankFeedAccounts.name,
-        accountId: bankFeedAccounts.accountId,
-      })
-      .from(bankFeedAccounts)
-      .innerJoin(
-        bankFeedItems,
-        and(
-          eq(bankFeedItems.userId, bankFeedAccounts.userId),
-          eq(bankFeedItems.itemId, bankFeedAccounts.itemId),
-          eq(bankFeedItems.spaceId, bankFeedAccounts.spaceId),
-        ),
-      )
-      .where(and(eq(bankFeedAccounts.id, input.feedAccountId), eq(bankFeedAccounts.userId, userId)))
-      .for('update', { of: bankFeedAccounts })
-    if (feed === undefined) return { ok: false, reason: 'not_found' }
-    const resolved = await resolveTarget(tx, userId, feed, input.target)
-    if (resolved === 'invalid') return { ok: false, reason: 'invalid_account' }
-    const { accountId } = resolved
-    if (accountId !== feed.accountId) await unmaterialize(tx, userId, feed.id)
-    // Any choice here is the user's, kept forever: the auto-link never
-    // touches it again (not even "Não vincular").
-    await tx
-      .update(bankFeedAccounts)
-      .set({ accountId, mappingSource: 'manual', updatedAt: sql`now()` })
-      .where(and(eq(bankFeedAccounts.id, feed.id), eq(bankFeedAccounts.userId, userId)))
-    await tx.execute(
-      sql`select private.materialize_bank_feed(${userId}::uuid, ${feed.spaceId}::uuid, ${today}::date)`,
-    )
-    return { ok: true }
-  })
+  const client = await viewerDb(userId)
+  const { data: feed, error } = await client
+    .from('bank_feed_accounts')
+    .select('id, space_id, item_id, type, subtype, name')
+    .eq('id', input.feedAccountId)
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (error) throw error
+  // Routing (the connection is in the feed account's space) is checked by the RPC.
+  if (feed === null) return { ok: false, reason: 'not_found' }
+  const target = await targetOf(
+    client,
+    {
+      id: feed.id,
+      spaceId: feed.space_id,
+      itemId: feed.item_id,
+      type: feed.type,
+      subtype: feed.subtype,
+      name: feed.name,
+    },
+    input.target,
+  )
+  const outcome = rows(
+    await client.rpc('map_feed_account', {
+      p_feed_account_id: feed.id,
+      p_target: target,
+      p_today: today,
+    }),
+  )
+  if (outcome === 'ok') return { ok: true }
+  return { ok: false, reason: outcome === 'invalid_account' ? 'invalid_account' : 'not_found' }
 }

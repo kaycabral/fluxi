@@ -1,7 +1,5 @@
-import { fluxiDb, personalScope, seedUser, truncateFluxiTables } from '@/db'
-import { ownerDb } from '@/db/owner'
-import { accounts, banks, entries, spaces } from '@/db/schema'
-import { bankFeedAccounts } from '@/db/schema-bank-feed'
+import { personalScope, seedUser, truncateFluxiTables } from '@/db/seed'
+import { owner } from '@/db/test-database'
 import {
   feedAccountShortLabel,
   INSTITUTION_SAMPLES,
@@ -10,7 +8,6 @@ import {
 import type { FeedAccountRow, FeedTransactionRow } from '@/features/bank-feed/core/pluggy'
 import type { Scope } from '@/features/spaces/core/space'
 import { requireEnv } from '@cbrl/env'
-import { and, eq, sql } from 'drizzle-orm'
 import postgres from 'postgres'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { syncFeedAccount } from './feed.write'
@@ -20,7 +17,10 @@ const ANA = '11111111-1111-4111-8111-111111111111'
 const BIA = '22222222-2222-4222-8222-222222222222'
 const TODAY = '2026-11-25'
 
-const db = () => fluxiDb.db()
+const db = owner
+
+type AccountRow = { id: string; bankId: string; name: string; type: string }
+type FeedRow = { accountId: string | null; mappingSource: string | null }
 /** Exactly like the Edge Function: postgres.js as the `fluxi_sync` role. */
 const asSync = postgres(requireEnv('POSTGRES_URL'), { prepare: false, max: 1 })
 
@@ -69,54 +69,45 @@ const feed = (scope: Scope, acc: FeedAccountRow, rows: FeedTransactionRow[] = []
 const materialize = (scope: Scope = ana) => materializeSpace(asSync, scope, TODAY)
 
 async function account(scope: Scope, bankName: string, name: string, type: 'checking' | 'credit') {
-  const [bank] = await db()
-    .insert(banks)
-    .values({ ...scope, name: bankName })
-    .returning()
-  const [row] = await db()
-    .insert(accounts)
-    .values({ ...scope, bankId: bank!.id, name, type })
-    .returning()
+  const [bank] = await db()<{ id: string }[]>`
+    insert into banks (user_id, space_id, name) values (${scope.userId}, ${scope.spaceId}, ${bankName})
+    returning id`
+  const [row] = await db()<AccountRow[]>`
+    insert into accounts (user_id, space_id, bank_id, name, type)
+    values (${scope.userId}, ${scope.spaceId}, ${bank!.id}, ${name}, ${type}) returning *`
   return row!
 }
 
 const feedOf = async (scope: Scope, externalId: string) => {
-  const [row] = await db()
-    .select()
-    .from(bankFeedAccounts)
-    .where(
-      and(eq(bankFeedAccounts.spaceId, scope.spaceId), eq(bankFeedAccounts.externalId, externalId)),
-    )
+  const [row] = await db()<FeedRow[]>`
+    select * from bank_feed_accounts where space_id = ${scope.spaceId} and external_id = ${externalId}`
   return row!
 }
 
 const accountsOf = (scope: Scope) =>
-  db()
-    .select({ id: accounts.id, name: accounts.name, type: accounts.type, bank: banks.name })
-    .from(accounts)
-    .innerJoin(banks, eq(banks.id, accounts.bankId))
-    .where(eq(accounts.spaceId, scope.spaceId))
-    .orderBy(banks.name, accounts.name)
+  db()<{ id: string; name: string; type: string; bank: string }[]>`
+    select a.id, a.name, a.type, b.name as bank
+    from accounts a join banks b on b.id = a.bank_id
+    where a.space_id = ${scope.spaceId}
+    order by b.name, a.name`
 
 beforeAll(async () => {
   await asSync`set role fluxi_sync`
 })
 
 beforeEach(async () => {
-  await truncateFluxiTables(ownerDb.db())
-  await seedUser(ownerDb.db(), { id: ANA, email: 'ana@example.test' })
-  await seedUser(ownerDb.db(), { id: BIA, email: 'bia@example.test' })
+  await truncateFluxiTables(db())
+  await seedUser(db(), { id: ANA, email: 'ana@example.test' })
+  await seedUser(db(), { id: BIA, email: 'bia@example.test' })
   ana = await personalScope(db(), ANA)
   bia = await personalScope(db(), BIA)
-  const [space] = await db()
-    .insert(spaces)
-    .values({ userId: ANA, name: 'Empresa', kind: 'business' })
-    .returning()
+  const [space] = await db()<{ id: string }[]>`
+    insert into spaces (user_id, name, kind) values (${ANA}, 'Empresa', 'business') returning id`
   work = { userId: ANA, spaceId: space!.id }
 })
 
 afterAll(async () => {
-  await truncateFluxiTables(ownerDb.db())
+  await truncateFluxiTables(db())
   await asSync.end()
 })
 
@@ -127,10 +118,10 @@ describe('institution rules (SQL = TS)', () => {
       const institution = institutionOf(sample.names, holders)
       const names = `{${sample.names.map((n) => JSON.stringify(n)).join(',')}}`
       const types = `{${holders.map((h) => (h === null ? 'NULL' : h)).join(',')}}`
-      const { rows } = await ownerDb.db().execute<{ institution: string; label: string }>(sql`
+      const rows = await db()<{ institution: string; label: string }[]>`
         select private.feed_holder_institution(${names}::text[], ${types}::text[]) as institution,
           private.feed_account_short_label(${institution}, ${sample.feed.name},
-            ${sample.feed.type}, ${sample.feed.subtype}) as label`)
+            ${sample.feed.type}, ${sample.feed.subtype}) as label`
       expect(rows[0]).toEqual({
         institution,
         label: feedAccountShortLabel(institution, sample.feed),
@@ -142,11 +133,9 @@ describe('institution rules (SQL = TS)', () => {
 describe('auto-link (Postgres)', () => {
   it('links to the only matching account of the institution, by type', async () => {
     const checking = await account(ana, 'Itaú', 'Account', 'checking')
-    const [bank] = await db().select().from(banks).where(eq(banks.id, checking.bankId))
-    const [card] = await db()
-      .insert(accounts)
-      .values({ ...ana, bankId: bank!.id, name: 'Final 9148', type: 'credit' })
-      .returning()
+    const [card] = await db()<AccountRow[]>`
+      insert into accounts (user_id, space_id, bank_id, name, type)
+      values (${ANA}, ${ana.spaceId}, ${checking.bankId}, 'Final 9148', 'credit') returning *`
     // Same names elsewhere: another space of Ana and another user.
     await account(work, 'Itaú', 'Account', 'checking')
     await account(bia, 'itau', 'Account', 'checking')
@@ -170,7 +159,8 @@ describe('auto-link (Postgres)', () => {
     // A card with only a balance (no transaction yet) has movement too.
     expect(await feedOf(ana, 'card')).toMatchObject({ accountId: card!.id, mappingSource: 'auto' })
     expect(await accountsOf(ana)).toHaveLength(2)
-    const ledger = await db().select().from(entries).where(eq(entries.spaceId, ana.spaceId))
+    const ledger = await db()<{ accountId: string }[]>`
+      select account_id from entries where space_id = ${ana.spaceId}`
     expect(ledger.every((e) => e.accountId === checking.id)).toBe(true)
 
     // Idempotent: nothing more to link, nothing created.
@@ -196,26 +186,26 @@ describe('auto-link (Postgres)', () => {
 
     // Ambiguous: two checking accounts in bank "BTG" → a new one in that bank.
     await account(ana, 'BTG', 'A', 'checking')
-    const [btg] = await db()
-      .select()
-      .from(banks)
-      .where(and(eq(banks.spaceId, ana.spaceId), eq(banks.name, 'BTG')))
-    await db()
-      .insert(accounts)
-      .values({ ...ana, bankId: btg!.id, name: 'B', type: 'checking' })
+    const [btg] = await db()<{ id: string }[]>`
+      select id from banks where space_id = ${ana.spaceId} and name = 'BTG'`
+    await db()`
+      insert into accounts (user_id, space_id, bank_id, name, type)
+      values (${ANA}, ${ana.spaceId}, ${btg!.id}, 'B', 'checking')`
     await feed(ana, feedAcc({ externalId: 'bank', itemId: 'item-p', name: 'BTG Banking' }), [
       tx('p1'),
     ])
     expect(await materialize()).toMatchObject({ linked: 1 })
     const linked = await feedOf(ana, 'bank')
-    const [created] = await db().select().from(accounts).where(eq(accounts.id, linked.accountId!))
+    const [created] = await db()<
+      AccountRow[]
+    >`select * from accounts where id = ${linked.accountId}`
     expect(created).toMatchObject({ bankId: btg!.id, name: 'Conta corrente', type: 'checking' })
-    expect(await db().select().from(banks).where(eq(banks.spaceId, ana.spaceId))).toHaveLength(2)
+    expect(await db()`select 1 from banks where space_id = ${ana.spaceId}`).toHaveLength(2)
   })
 
   it('never touches a manual choice, an archived or an already mapped account', async () => {
     const taken = await account(ana, 'Nubank', 'Conta', 'checking')
-    await db().update(accounts).set({ archivedAt: new Date() }).where(eq(accounts.id, taken.id))
+    await db()`update accounts set archived_at = now() where id = ${taken.id}`
     await feed(
       ana,
       feedAcc({
@@ -226,10 +216,7 @@ describe('auto-link (Postgres)', () => {
       }),
     )
     await feed(ana, feedAcc({ externalId: 'kept', itemId: 'item-x', name: 'itau' }), [tx('k1')])
-    await db()
-      .update(bankFeedAccounts)
-      .set({ mappingSource: 'manual' })
-      .where(eq(bankFeedAccounts.externalId, 'kept'))
+    await db()`update bank_feed_accounts set mapping_source = 'manual' where external_id = 'kept'`
 
     expect(await materialize()).toMatchObject({ linked: 1, created: 0 })
     expect(await feedOf(ana, 'kept')).toMatchObject({ accountId: null, mappingSource: 'manual' })
@@ -240,7 +227,9 @@ describe('auto-link (Postgres)', () => {
     )
     // The active "Nubank" bank is reused; only the archived account is skipped.
     expect(
-      (await db().select().from(banks).where(eq(banks.spaceId, ana.spaceId))).map((b) => b.name),
+      (await db()<{ name: string }[]>`select name from banks where space_id = ${ana.spaceId}`).map(
+        (b) => b.name,
+      ),
     ).toEqual(['Nubank'])
   })
 

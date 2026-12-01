@@ -12,3 +12,4 @@ pnpm-lock.yaml
 supabase/migrations
 .husky/_/**
 e2e/.auth
+src/db/database.types.ts

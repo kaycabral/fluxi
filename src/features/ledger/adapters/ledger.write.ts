@@ -1,7 +1,5 @@
 import 'server-only'
 
-import { accounts, banks, entries, entryOverrides, entryParts } from '@/db/schema'
-import { bankFeedAccounts } from '@/db/schema-bank-feed'
 import { changesBankFields } from '@/features/ledger/core/bank-lock'
 import { monthToDate, type Month } from '@/features/ledger/core/month'
 import { amountFor, dayFor, occursIn } from '@/features/ledger/core/occurrence'
@@ -19,11 +17,19 @@ import {
   type SeriesState,
 } from '@/features/ledger/core/scoped-edit'
 import type { AccountType, Entry, EntryOverride, EntryPart } from '@/features/ledger/core/types'
-import { and, eq, gte, notInArray, sql } from 'drizzle-orm'
+import { isUniqueViolation } from '@cbrl/supabase'
 import { randomUUID } from 'node:crypto'
-import { movePaymentsToSplit, syncPayments } from './payments.write'
-import { inScope, owned, type Scope } from './scope-filter'
-import { captureUndo, widenUndo } from './undo.write'
+import {
+  applyChanges,
+  entryRow,
+  expectOf,
+  loadPayments,
+  overrideRow,
+  partRow,
+  paymentChanges,
+  type EntryChanges,
+} from './payments.write'
+import { owned, type Scope } from './scope-filter'
 import {
   db,
   fail,
@@ -32,40 +38,22 @@ import {
   ok,
   ScopeError,
   undoable,
-  type Tx,
+  type LoadedSeries,
   type WriteResult,
 } from './write-base'
 
 /**
- * Write side of the ledger. Every function takes the session `scope` (user + active space) and
- * every UPDATE/DELETE filters by it, so a foreign id is a no-op
- * (`not_found`); inserts that point at another space's account/category are
- * refused by the composite `(id, space_id)` foreign keys (`invalid_reference`).
- * Multi-row changes (scoped edits, series splits) run in one
- * transaction with the entry row locked.
+ * Write side of the ledger, through the Data API as the session user (RLS
+ * keeps every statement to their rows). Every function takes the session
+ * `scope` (user + active space) and filters by its space, so a foreign id is a
+ * no-op (`not_found`); inserts that point at another space's
+ * account/category are refused by the composite `(id, space_id)` foreign keys
+ * (`invalid_reference`). A ledger action is computed here from the rows it
+ * read and applied atomically by one `apply_entry_changes` call, which first
+ * checks the entry did not change meanwhile (`stale`).
  */
 
 export type { WriteFailure, WriteResult } from './write-base'
-
-function entryColumns(entry: Entry) {
-  return {
-    kind: entry.kind,
-    description: entry.description,
-    amountCents: entry.amountCents,
-    accountId: entry.accountId,
-    toAccountId: entry.toAccountId,
-    categoryId: entry.categoryId,
-    budgetGroup: entry.budgetGroup,
-    tags: [...entry.tags],
-    startMonth: monthToDate(entry.startMonth),
-    day: entry.day,
-    recurrence: entry.recurrence,
-    repeatEvery: entry.repeatEvery,
-    monthBy: entry.monthBy,
-    installments: entry.installments,
-    endMonth: entry.endMonth === null ? null : monthToDate(entry.endMonth),
-  }
-}
 
 function entryFromFields(id: string, fields: EntryFields): Entry {
   return {
@@ -94,146 +82,38 @@ function partsFromFields(entryId: string, fields: EntryFields): EntryPart[] {
   return fields.parts.map((p, sort) => ({ id: randomUUID(), entryId, sort, ...p }))
 }
 
-function partRow(scope: Scope, part: EntryPart) {
-  return {
-    id: part.id,
-    entryId: part.entryId,
-    ...owned(scope),
-    label: part.label,
-    bps: part.bps,
-    day: part.day,
-    nextMonth: part.nextMonth,
-    sort: part.sort,
-  }
-}
-
-function overrideRow(scope: Scope, override: EntryOverride) {
-  return {
-    entryId: override.entryId,
-    ...owned(scope),
-    month: monthToDate(override.month),
-    amountCents: override.amountCents,
-    day: override.day,
-    skipped: override.skipped,
-    deleted: override.deleted,
-  }
-}
-
 /** Create an entry with its parts. Idempotent on `id`: a replay is a no-op. */
 export async function createEntry(
   scope: Scope,
   id: string,
   fields: EntryFields,
 ): Promise<WriteResult> {
-  return guarded(() =>
-    db().transaction(async (tx) => {
-      const inserted = await tx
-        .insert(entries)
-        .values({ id, ...owned(scope), ...entryColumns(entryFromFields(id, fields)) })
-        .onConflictDoNothing({ target: entries.id })
-        .returning({ id: entries.id })
-      if (inserted.length === 0) {
-        // Replay of the same create: fine for its owner, invisible to anyone else.
-        const [mine] = await tx
-          .select({ id: entries.id })
-          .from(entries)
-          .where(and(eq(entries.id, id), inScope(entries, scope)))
-        return mine === undefined ? fail('not_found') : ok
-      }
-      const parts = partsFromFields(id, fields)
-      if (parts.length > 0) await tx.insert(entryParts).values(parts.map((p) => partRow(scope, p)))
+  return guarded(async () => {
+    const client = await db(scope)
+    const existing = await client
+      .from('entries')
+      .select('id')
+      .eq('space_id', scope.spaceId)
+      .eq('id', id)
+      .maybeSingle()
+    if (existing.error) throw existing.error
+    // Replay of the same create: fine for its owner.
+    if (existing.data !== null) return ok
+    const parts = partsFromFields(id, fields)
+    try {
       // Its undo removes it: nothing of it existed before.
-      return undoable(await captureUndo(tx, scope, [id], { created: true }))
-    }),
-  )
-}
-
-async function writeEntryRow(tx: Tx, scope: Scope, entry: Entry): Promise<void> {
-  await tx
-    .update(entries)
-    .set({ ...entryColumns(entry), updatedAt: sql`now()` })
-    .where(and(eq(entries.id, entry.id), inScope(entries, scope)))
-}
-
-/**
- * Make `parts` the entry's parts. Parts keep their ids where they persist (see
- * `keepPartIds`), so they are upserted in place instead of re-created: a
- * re-created part would cascade its payments away.
- */
-async function replaceParts(
-  tx: Tx,
-  scope: Scope,
-  entryId: string,
-  parts: readonly EntryPart[],
-): Promise<void> {
-  const ids = parts.map((p) => p.id)
-  await tx
-    .delete(entryParts)
-    .where(
-      and(
-        eq(entryParts.entryId, entryId),
-        inScope(entryParts, scope),
-        ids.length > 0 ? notInArray(entryParts.id, ids) : undefined,
-      ),
-    )
-  for (const part of parts) {
-    const row = partRow(scope, part)
-    await tx
-      .insert(entryParts)
-      .values(row)
-      .onConflictDoUpdate({
-        target: entryParts.id,
-        set: {
-          label: row.label,
-          bps: row.bps,
-          day: row.day,
-          nextMonth: row.nextMonth,
-          sort: row.sort,
-          updatedAt: sql`now()`,
-        },
-        setWhere: and(eq(entryParts.entryId, entryId), inScope(entryParts, scope)),
+      const undo = await applyChanges(client, scope, {
+        undo: { capture: [], add: [id] },
+        insert_entries: [entryRow(entryFromFields(id, fields))],
+        replace_parts: parts.length > 0 ? [{ entry_id: id, parts: parts.map(partRow) }] : [],
       })
-  }
-}
-
-/** Persist a scoped edit computed from `state` (whose entry is the locked row). */
-async function persistScopedEdit(
-  tx: Tx,
-  scope: Scope,
-  state: SeriesState,
-  result: ScopedEditResult,
-): Promise<void> {
-  const [edited, split] = result.entries
-  if (edited === undefined) return
-  await writeEntryRow(tx, scope, edited)
-  await replaceParts(
-    tx,
-    scope,
-    edited.id,
-    result.parts.filter((p) => p.entryId === edited.id),
-  )
-  if (split !== undefined) {
-    await tx.insert(entries).values({ id: split.id, ...owned(scope), ...entryColumns(split) })
-    const copied = result.parts.filter((p) => p.entryId === split.id)
-    if (copied.length > 0) await tx.insert(entryParts).values(copied.map((p) => partRow(scope, p)))
-    await movePaymentsToSplit(tx, scope, state, { entry: split, parts: copied })
-  }
-  await replaceOverrides(tx, scope, state.entry.id, result.overrides)
-}
-
-/** Replace `entryId`'s overrides by `overrides` (a series split's may point at the new entry). */
-async function replaceOverrides(
-  tx: Tx,
-  scope: Scope,
-  entryId: string,
-  overrides: readonly EntryOverride[],
-): Promise<void> {
-  await tx
-    .delete(entryOverrides)
-    .where(and(eq(entryOverrides.entryId, entryId), inScope(entryOverrides, scope)))
-  if (overrides.length > 0) {
-    await tx.insert(entryOverrides).values(overrides.map((o) => overrideRow(scope, o)))
-  }
+      return undo === null ? ok : undoable(undo)
+    } catch (error) {
+      // The id exists but is invisible: another user's (or space's) entry.
+      if (isUniqueViolation(error)) return fail('not_found')
+      throw error
+    }
+  })
 }
 
 /** The entries a scoped edit created (a series split): all but the edited one. */
@@ -258,25 +138,101 @@ function patchOf(
 const isEmpty = (patch: OccurrencePatch) =>
   patch.amountCents === undefined && patch.day === undefined && patch.parts === undefined
 
+/**
+ * The changes that persist a scoped edit computed from `state` (whose entry is
+ * the loaded row): the edited entry, its parts, the split entry with copies of
+ * the parts, the overrides of the series, and the payments moved to the split
+ * or no longer matching an occurrence.
+ */
+async function scopedEditChanges(
+  scope: Scope,
+  loaded: LoadedSeries,
+  state: SeriesState,
+  result: ScopedEditResult,
+): Promise<EntryChanges> {
+  const [edited, split] = result.entries
+  if (edited === undefined) return {}
+  const client = await db(scope)
+  const payments = await loadPayments(client, scope, state.entry.id)
+  const splitTarget =
+    split === undefined
+      ? null
+      : {
+          entry: split,
+          parts: result.parts.filter((p) => p.entryId === split.id),
+        }
+  return {
+    expect: expectOf(loaded),
+    undo: { capture: [state.entry.id], add: createdBy(result, state.entry.id) },
+    update_entries: [entryRow(edited)],
+    insert_entries: split === undefined ? [] : [entryRow(split)],
+    replace_parts: result.entries.map((e) => ({
+      entry_id: e.id,
+      parts: result.parts.filter((p) => p.entryId === e.id).map(partRow),
+    })),
+    replace_overrides: [{ entry_id: state.entry.id, overrides: result.overrides.map(overrideRow) }],
+    ...paymentChanges(payments, state, splitTarget, result),
+  }
+}
+
 /** The user's part of a bank entry: description, category, budget group and tags; anything else is refused. */
 async function updateBankEntry(
-  tx: Tx,
   scope: Scope,
-  loaded: SeriesState,
+  loaded: LoadedSeries,
   fields: EntryFields,
 ): Promise<WriteResult> {
   if (changesBankFields(loaded.entry, fields) || loaded.parts.length > 0) {
     return fail('bank_locked')
   }
-  const undo = await captureUndo(tx, scope, [loaded.entry.id])
-  await writeEntryRow(tx, scope, {
-    ...loaded.entry,
-    description: fields.description,
-    categoryId: fields.categoryId,
-    budgetGroup: fields.budgetGroup,
-    tags: fields.tags,
+  const undo = await applyChanges(await db(scope), scope, {
+    expect: expectOf(loaded),
+    undo: { capture: [loaded.entry.id], add: [] },
+    update_entries: [
+      entryRow({
+        ...loaded.entry,
+        description: fields.description,
+        categoryId: fields.categoryId,
+        budgetGroup: fields.budgetGroup,
+        tags: fields.tags,
+      }),
+    ],
   })
-  return undoable(undo)
+  return undo === null ? ok : undoable(undo)
+}
+
+/** Final state of the entry after a whole-series write, for the payments it keeps. */
+async function seriesWrite(
+  scope: Scope,
+  loaded: LoadedSeries,
+  entry: Entry,
+  options: { parts: readonly EntryPart[] | null; overrides: readonly EntryOverride[] | null },
+): Promise<WriteResult> {
+  const client = await db(scope)
+  const payments = await loadPayments(client, scope, entry.id)
+  const parts = options.parts ?? loaded.parts
+  const overrides = options.overrides ?? loaded.overrides
+  const finalState: SeriesState = { entry, parts, overrides }
+  const undo = await applyChanges(client, scope, {
+    expect: expectOf(loaded),
+    undo: { capture: [entry.id], add: [] },
+    update_entries: [entryRow(entry)],
+    ...(options.overrides === null
+      ? {}
+      : {
+          replace_overrides: [
+            { entry_id: entry.id, overrides: options.overrides.map(overrideRow) },
+          ],
+        }),
+    ...(options.parts === null
+      ? {}
+      : { replace_parts: [{ entry_id: entry.id, parts: options.parts.map(partRow) }] }),
+    ...paymentChanges(payments, finalState, null, {
+      entries: [entry],
+      parts: [...parts],
+      overrides: [...overrides],
+    }),
+  })
+  return undo === null ? ok : undoable(undo)
 }
 
 export type OccurrenceEdit = { month: Month; scope: EditScope | null }
@@ -295,65 +251,62 @@ export async function updateEntry(
   fields: EntryFields,
   occurrence: OccurrenceEdit | null,
 ): Promise<WriteResult> {
-  return guarded(() =>
-    db().transaction(async (tx) => {
-      const loaded = await loadSeries(tx, scope, entryId)
-      if (loaded === null) return fail('not_found')
-      if (loaded.entry.fromBank) return updateBankEntry(tx, scope, loaded, fields)
-      // A new kind re-signs the stored amounts (expense → income flips them; transfer is negative).
-      const state = resignForKind(loaded, fields.kind)
-      const resigned = state !== loaded
-      const parts = keepPartIds(partsFromFields(entryId, fields), state.parts)
+  return guarded(async () => {
+    const loaded = await loadSeries(await db(scope), scope, entryId)
+    if (loaded === null) return fail('not_found')
+    if (loaded.entry.fromBank) return updateBankEntry(scope, loaded, fields)
+    // A new kind re-signs the stored amounts (expense → income flips them; transfer is negative).
+    const state = resignForKind(loaded, fields.kind)
+    const resigned = state !== loaded
+    const parts = keepPartIds(partsFromFields(entryId, fields), state.parts)
 
-      if (occurrence === null || state.entry.recurrence === 'none') {
-        const undo = await captureUndo(tx, scope, [entryId])
-        await writeEntryRow(tx, scope, entryFromFields(entryId, fields))
-        if (resigned) await replaceOverrides(tx, scope, entryId, state.overrides)
-        await replaceParts(tx, scope, entryId, parts)
-        await syncPayments(tx, scope, entryId)
-        return undoable(undo)
-      }
+    if (occurrence === null || state.entry.recurrence === 'none') {
+      return seriesWrite(scope, loaded, entryFromFields(entryId, fields), {
+        parts,
+        overrides: resigned ? state.overrides : null,
+      })
+    }
 
-      if (!occursIn(state.entry, occurrence.month)) return fail('no_occurrence')
-      const patch = patchOf(state, occurrence.month, fields, parts)
-      if (!isEmpty(patch) && occurrence.scope === null) return fail('scope_required')
-      if (patch.parts !== undefined && occurrence.scope === 'one') {
-        return fail('split_needs_series')
-      }
+    if (!occursIn(state.entry, occurrence.month)) return fail('no_occurrence')
+    const patch = patchOf(state, occurrence.month, fields, parts)
+    if (!isEmpty(patch) && occurrence.scope === null) return fail('scope_required')
+    if (patch.parts !== undefined && occurrence.scope === 'one') {
+      return fail('split_needs_series')
+    }
 
-      // A new month on the date moves the repetition's start by as many months.
-      const moved = fields.startMonth
-      const series: Entry = shiftStart(
-        {
-          ...entryFromFields(entryId, fields),
-          amountCents: state.entry.amountCents,
-          day: state.entry.day,
-          startMonth: state.entry.startMonth,
-        },
-        occurrence.month,
-        moved,
-      )
-      if (!occursIn(series, moved)) throw new ScopeError('no_occurrence')
-      const undo = await captureUndo(tx, scope, [entryId])
-      await writeEntryRow(tx, scope, series)
-      if (resigned) await replaceOverrides(tx, scope, entryId, state.overrides)
-      if (isEmpty(patch) || occurrence.scope === null) {
-        await syncPayments(tx, scope, entryId)
-        return undoable(undo)
-      }
+    // A new month on the date moves the repetition's start by as many months.
+    const moved = fields.startMonth
+    const series: Entry = shiftStart(
+      {
+        ...entryFromFields(entryId, fields),
+        amountCents: state.entry.amountCents,
+        day: state.entry.day,
+        startMonth: state.entry.startMonth,
+      },
+      occurrence.month,
+      moved,
+    )
+    if (!occursIn(series, moved)) throw new ScopeError('no_occurrence')
+    if (isEmpty(patch) || occurrence.scope === null) {
+      return seriesWrite(scope, loaded, series, {
+        parts: null,
+        overrides: resigned ? state.overrides : null,
+      })
+    }
 
-      const next: SeriesState = { entry: series, parts: state.parts, overrides: state.overrides }
-      const result = applyScopedEdit(
-        next,
-        { month: moved, patch, scope: occurrence.scope },
-        randomUUID,
-      )
-      await persistScopedEdit(tx, scope, next, result)
-      for (const entry of result.entries) await syncPayments(tx, scope, entry.id)
-      await widenUndo(tx, scope, createdBy(result, entryId))
-      return undoable(undo)
-    }),
-  )
+    const next: SeriesState = { entry: series, parts: state.parts, overrides: state.overrides }
+    const result = applyScopedEdit(
+      next,
+      { month: moved, patch, scope: occurrence.scope },
+      randomUUID,
+    )
+    const undo = await applyChanges(
+      await db(scope),
+      scope,
+      await scopedEditChanges(scope, loaded, next, result),
+    )
+    return undo === null ? ok : undoable(undo)
+  })
 }
 
 /** Move one occurrence to another day (the timeline's inline day input). */
@@ -361,28 +314,25 @@ export async function changeOccurrenceDay(
   scope: Scope,
   input: { entryId: string; month: Month; day: number; scope: EditScope | null },
 ): Promise<WriteResult> {
-  return guarded(() =>
-    db().transaction(async (tx) => {
-      const { entryId, month, day, scope: editScope } = input
-      const state = await loadSeries(tx, scope, entryId)
-      if (state === null) return fail('not_found')
-      if (state.entry.fromBank) return fail('bank_locked')
-      if (!occursIn(state.entry, month) || state.parts.length > 0) return fail('no_occurrence')
-      if (state.entry.recurrence === 'none') {
-        const undo = await captureUndo(tx, scope, [entryId])
-        await writeEntryRow(tx, scope, { ...state.entry, day })
-        return undoable(undo)
-      }
-      if (dayFor(state.entry, state.overrides, month) === day) return ok
-      if (editScope === null) return fail('scope_required')
-      const undo = await captureUndo(tx, scope, [entryId])
-      const result = applyScopedEdit(state, { month, patch: { day }, scope: editScope }, randomUUID)
-      await persistScopedEdit(tx, scope, state, result)
-      for (const entry of result.entries) await syncPayments(tx, scope, entry.id)
-      await widenUndo(tx, scope, createdBy(result, entryId))
-      return undoable(undo)
-    }),
-  )
+  return guarded(async () => {
+    const { entryId, month, day, scope: editScope } = input
+    const state = await loadSeries(await db(scope), scope, entryId)
+    if (state === null) return fail('not_found')
+    if (state.entry.fromBank) return fail('bank_locked')
+    if (!occursIn(state.entry, month) || state.parts.length > 0) return fail('no_occurrence')
+    if (state.entry.recurrence === 'none') {
+      return seriesWrite(scope, state, { ...state.entry, day }, { parts: null, overrides: null })
+    }
+    if (dayFor(state.entry, state.overrides, month) === day) return ok
+    if (editScope === null) return fail('scope_required')
+    const result = applyScopedEdit(state, { month, patch: { day }, scope: editScope }, randomUUID)
+    const undo = await applyChanges(
+      await db(scope),
+      scope,
+      await scopedEditChanges(scope, state, state, result),
+    )
+    return undo === null ? ok : undoable(undo)
+  })
 }
 
 /**
@@ -395,73 +345,83 @@ export async function deleteEntry(
   entryId: string,
   occurrence: { month: Month; scope: EditScope } | null,
 ): Promise<WriteResult> {
-  return guarded(() =>
-    db().transaction(async (tx) => {
-      const state = await loadSeries(tx, scope, entryId)
-      if (state === null) return fail('not_found')
-      if (state.entry.fromBank) return fail('bank_locked')
-      const { entry } = state
-      const removeAll = async () => {
-        const undo = await captureUndo(tx, scope, [entryId])
-        await tx.delete(entries).where(and(eq(entries.id, entryId), inScope(entries, scope)))
-        return undoable(undo)
-      }
-      if (occurrence === null || entry.recurrence === 'none' || occurrence.scope === 'all')
-        return removeAll()
-      const { month, scope: editScope } = occurrence
-      if (!occursIn(entry, month)) return fail('no_occurrence')
+  return guarded(async () => {
+    const client = await db(scope)
+    const state = await loadSeries(client, scope, entryId)
+    if (state === null) return fail('not_found')
+    if (state.entry.fromBank) return fail('bank_locked')
+    const { entry } = state
+    const apply = async (changes: EntryChanges) => {
+      const undo = await applyChanges(client, scope, {
+        expect: expectOf(state),
+        undo: { capture: [entryId], add: [] },
+        ...changes,
+      })
+      return undo === null ? ok : undoable(undo)
+    }
+    const removeAll = () => apply({ delete_entries: [entryId] })
+    if (occurrence === null || entry.recurrence === 'none' || occurrence.scope === 'all')
+      return removeAll()
+    const { month, scope: editScope } = occurrence
+    if (!occursIn(entry, month)) return fail('no_occurrence')
+    const payments = await loadPayments(client, scope, entryId)
 
-      if (editScope === 'one') {
-        const undo = await captureUndo(tx, scope, [entryId])
-        await tx
-          .insert(entryOverrides)
-          .values({
-            entryId,
-            ...owned(scope),
-            month: monthToDate(month),
-            skipped: true,
-            deleted: true,
-          })
-          .onConflictDoUpdate({
-            target: [entryOverrides.entryId, entryOverrides.month],
-            set: { skipped: true, deleted: true, updatedAt: sql`now()` },
-            setWhere: inScope(entryOverrides, scope),
-          })
-        await syncPayments(tx, scope, entryId)
-        return undoable(undo)
+    if (editScope === 'one') {
+      const skipped: EntryOverride = {
+        entryId,
+        month,
+        amountCents: null,
+        day: null,
+        skipped: true,
+        deleted: true,
       }
+      const overrides = [...state.overrides.filter((o) => o.month !== month), skipped]
+      return apply({
+        skip_occurrences: [{ entry_id: entryId, month: monthToDate(month) }],
+        ...paymentChanges(payments, { ...state, overrides }, null, {
+          entries: [entry],
+          parts: [...state.parts],
+          overrides,
+        }),
+      })
+    }
 
-      if (month === entry.startMonth) return removeAll()
-      const undo = await captureUndo(tx, scope, [entryId])
-      await writeEntryRow(tx, scope, endSeriesBefore(entry, month))
-      await tx
-        .delete(entryOverrides)
-        .where(
-          and(
-            eq(entryOverrides.entryId, entryId),
-            inScope(entryOverrides, scope),
-            gte(entryOverrides.month, monthToDate(month)),
-          ),
-        )
-      await syncPayments(tx, scope, entryId)
-      return undoable(undo)
-    }),
-  )
+    if (month === entry.startMonth) return removeAll()
+    const ended = endSeriesBefore(entry, month)
+    const overrides = state.overrides.filter((o) => o.month < month)
+    return apply({
+      update_entries: [entryRow(ended)],
+      delete_overrides_from: [{ entry_id: entryId, month: monthToDate(month) }],
+      ...paymentChanges(payments, { entry: ended, parts: state.parts, overrides }, null, {
+        entries: [ended],
+        parts: [...state.parts],
+        overrides,
+      }),
+    })
+  })
 }
 
-/** Create a bank. Idempotent on `id`. */
+/** Create a bank at the end of the list. Idempotent on `id`. */
 export async function createBank(
   scope: Scope,
   input: { id: string; name: string },
 ): Promise<WriteResult> {
-  const sort = await db()
-    .select({ next: sql<number>`coalesce(max(${banks.sort}), -1) + 1` })
-    .from(banks)
-    .where(inScope(banks, scope))
-  await db()
-    .insert(banks)
-    .values({ id: input.id, ...owned(scope), name: input.name, sort: sort[0]?.next ?? 0 })
-    .onConflictDoNothing({ target: banks.id })
+  const client = await db(scope)
+  const last = await client
+    .from('banks')
+    .select('sort')
+    .eq('space_id', scope.spaceId)
+    .order('sort', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  if (last.error) throw last.error
+  const { error } = await client
+    .from('banks')
+    .upsert(
+      { id: input.id, ...owned(scope), name: input.name, sort: (last.data?.sort ?? -1) + 1 },
+      { onConflict: 'id', ignoreDuplicates: true },
+    )
+  if (error && !isUniqueViolation(error)) throw error
   return ok
 }
 
@@ -469,12 +429,16 @@ export async function updateBank(
   scope: Scope,
   input: { id: string; name: string },
 ): Promise<WriteResult> {
-  const rows = await db()
-    .update(banks)
-    .set({ name: input.name, updatedAt: sql`now()` })
-    .where(and(eq(banks.id, input.id), inScope(banks, scope)))
-    .returning({ id: banks.id })
-  return rows.length === 0 ? fail('not_found') : ok
+  const { data, error } = await (
+    await db(scope)
+  )
+    .from('banks')
+    .update({ name: input.name })
+    .eq('space_id', scope.spaceId)
+    .eq('id', input.id)
+    .select('id')
+  if (error) throw error
+  return data.length === 0 ? fail('not_found') : ok
 }
 
 export type AccountInput = {
@@ -488,12 +452,50 @@ export type AccountInput = {
 /** Create an account in one of the user's banks. Idempotent on `id`. */
 export async function createAccount(scope: Scope, input: AccountInput): Promise<WriteResult> {
   return guarded(async () => {
-    await db()
-      .insert(accounts)
-      .values({ ...input, ...owned(scope) })
-      .onConflictDoNothing({ target: accounts.id })
+    const { error } = await (await db(scope)).from('accounts').upsert(
+      {
+        id: input.id,
+        ...owned(scope),
+        bank_id: input.bankId,
+        name: input.name,
+        type: input.type,
+        opening_balance_cents: input.openingBalanceCents,
+      },
+      { onConflict: 'id', ignoreDuplicates: true },
+    )
+    if (error && !isUniqueViolation(error)) throw error
     return ok
   })
+}
+
+/**
+ * Archive (`archived`) or bring back the account, keeping the original archive
+ * time when it stays archived; `fields` are written along. False = not the scope's.
+ */
+async function writeAccount(
+  scope: Scope,
+  id: string,
+  archived: boolean,
+  fields: { name?: string; type?: AccountType; opening_balance_cents?: number },
+): Promise<boolean> {
+  const client = await db(scope)
+  const current = await client
+    .from('accounts')
+    .select('archived_at')
+    .eq('space_id', scope.spaceId)
+    .eq('id', id)
+    .maybeSingle()
+  if (current.error) throw current.error
+  if (current.data === null) return false
+  const archivedAt = archived ? (current.data.archived_at ?? new Date().toISOString()) : null
+  const { data, error } = await client
+    .from('accounts')
+    .update({ ...fields, archived_at: archivedAt })
+    .eq('space_id', scope.spaceId)
+    .eq('id', id)
+    .select('id')
+  if (error) throw error
+  return data.length > 0
 }
 
 export async function updateAccount(
@@ -501,29 +503,26 @@ export async function updateAccount(
   input: Omit<AccountInput, 'bankId'> & { archived: boolean },
 ): Promise<WriteResult> {
   if (input.archived && (await isConnected(scope, input.id))) return fail('account_connected')
-  const rows = await db()
-    .update(accounts)
-    .set({
-      name: input.name,
-      type: input.type,
-      openingBalanceCents: input.openingBalanceCents,
-      // Keep the original archive time when it stays archived.
-      archivedAt: input.archived ? sql`coalesce(${accounts.archivedAt}, now())` : null,
-      updatedAt: sql`now()`,
-    })
-    .where(and(eq(accounts.id, input.id), inScope(accounts, scope)))
-    .returning({ id: accounts.id })
-  return rows.length === 0 ? fail('not_found') : ok
+  const found = await writeAccount(scope, input.id, input.archived, {
+    name: input.name,
+    type: input.type,
+    opening_balance_cents: input.openingBalanceCents,
+  })
+  return found ? ok : fail('not_found')
 }
 
 /** Whether a bank feed is mapped to the account (it cannot be archived then). */
 async function isConnected(scope: Scope, accountId: string): Promise<boolean> {
-  const rows = await db()
-    .select({ id: bankFeedAccounts.id })
-    .from(bankFeedAccounts)
-    .where(and(inScope(bankFeedAccounts, scope), eq(bankFeedAccounts.accountId, accountId)))
+  const { data, error } = await (
+    await db(scope)
+  )
+    .from('bank_feed_accounts')
+    .select('id')
+    .eq('space_id', scope.spaceId)
+    .eq('account_id', accountId)
     .limit(1)
-  return rows.length > 0
+  if (error) throw error
+  return data.length > 0
 }
 
 /** Rename one of the space's accounts. */
@@ -531,12 +530,16 @@ export async function renameAccount(
   scope: Scope,
   input: { id: string; name: string },
 ): Promise<WriteResult> {
-  const rows = await db()
-    .update(accounts)
-    .set({ name: input.name, updatedAt: sql`now()` })
-    .where(and(eq(accounts.id, input.id), inScope(accounts, scope)))
-    .returning({ id: accounts.id })
-  return rows.length === 0 ? fail('not_found') : ok
+  const { data, error } = await (
+    await db(scope)
+  )
+    .from('accounts')
+    .update({ name: input.name })
+    .eq('space_id', scope.spaceId)
+    .eq('id', input.id)
+    .select('id')
+  if (error) throw error
+  return data.length === 0 ? fail('not_found') : ok
 }
 
 /**
@@ -549,13 +552,5 @@ export async function setAccountArchived(
   input: { id: string; archived: boolean },
 ): Promise<WriteResult> {
   if (input.archived && (await isConnected(scope, input.id))) return fail('account_connected')
-  const rows = await db()
-    .update(accounts)
-    .set({
-      archivedAt: input.archived ? sql`coalesce(${accounts.archivedAt}, now())` : null,
-      updatedAt: sql`now()`,
-    })
-    .where(and(eq(accounts.id, input.id), inScope(accounts, scope)))
-    .returning({ id: accounts.id })
-  return rows.length === 0 ? fail('not_found') : ok
+  return (await writeAccount(scope, input.id, input.archived, {})) ? ok : fail('not_found')
 }

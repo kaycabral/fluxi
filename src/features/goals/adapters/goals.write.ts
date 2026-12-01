@@ -1,11 +1,10 @@
 import 'server-only'
 
-import { goals } from '@/db/schema-goals'
+import { rows } from '@/db'
 import type { GoalInput } from '@/features/goals/core/schemas'
-import { inScope, owned, type Scope } from '@/features/ledger/adapters/scope-filter'
+import { owned, type Scope } from '@/features/ledger/adapters/scope-filter'
 import { db, fail, guarded, ok, type WriteResult } from '@/features/ledger/adapters/write-base'
 import { monthToDate } from '@/features/ledger/core/month'
-import { and, eq, sql } from 'drizzle-orm'
 
 /**
  * Write side of the goals. Composite foreign keys refuse a budget group or an
@@ -16,13 +15,13 @@ function columns(input: GoalInput) {
   return {
     name: input.name,
     kind: input.kind,
-    budgetGroup: input.budgetGroup,
-    targetCents: input.targetCents,
-    targetMonth: input.targetMonth === null ? null : monthToDate(input.targetMonth),
-    monthlyCents: input.monthlyCents,
-    initialCents: input.initialCents,
-    withdrawalBps: input.withdrawalBps,
-    accountId: input.accountId,
+    budget_group: input.budgetGroup,
+    target_cents: input.targetCents,
+    target_month: input.targetMonth === null ? null : monthToDate(input.targetMonth),
+    monthly_cents: input.monthlyCents,
+    initial_cents: input.initialCents,
+    withdrawal_bps: input.withdrawalBps,
+    account_id: input.accountId,
   }
 }
 
@@ -33,30 +32,41 @@ export async function saveGoal(
   currentMonth: string,
 ): Promise<WriteResult> {
   return guarded(async () => {
+    const client = await db(scope)
     if (input.id === null) {
-      await db()
-        .insert(goals)
-        .values({
-          ...owned(scope),
-          ...columns(input),
-          startMonth: monthToDate(currentMonth),
-          sort: sql`(select coalesce(max(${goals.sort}) + 1, 0) from ${goals} where ${goals.spaceId} = ${scope.spaceId})`,
-        })
+      const [last] = rows(
+        await client
+          .from('goals')
+          .select('sort')
+          .eq('space_id', scope.spaceId)
+          .order('sort', { ascending: false })
+          .limit(1),
+      )
+      const { error } = await client.from('goals').insert({
+        ...owned(scope),
+        ...columns(input),
+        start_month: monthToDate(currentMonth),
+        sort: last === undefined ? 0 : last.sort + 1,
+      })
+      if (error) throw error
       return ok
     }
-    const rows = await db()
-      .update(goals)
-      .set({ ...columns(input), updatedAt: sql`now()` })
-      .where(and(inScope(goals, scope), eq(goals.id, input.id)))
-      .returning({ id: goals.id })
-    return rows.length === 0 ? fail('not_found') : ok
+    const updated = rows(
+      await client
+        .from('goals')
+        .update(columns(input))
+        .eq('space_id', scope.spaceId)
+        .eq('id', input.id)
+        .select('id'),
+    )
+    return updated.length === 0 ? fail('not_found') : ok
   })
 }
 
 export async function deleteGoal(scope: Scope, id: string): Promise<WriteResult> {
-  const rows = await db()
-    .delete(goals)
-    .where(and(inScope(goals, scope), eq(goals.id, id)))
-    .returning({ id: goals.id })
-  return rows.length === 0 ? fail('not_found') : ok
+  const client = await db(scope)
+  const removed = rows(
+    await client.from('goals').delete().eq('space_id', scope.spaceId).eq('id', id).select('id'),
+  )
+  return removed.length === 0 ? fail('not_found') : ok
 }

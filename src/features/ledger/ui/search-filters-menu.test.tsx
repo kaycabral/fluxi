@@ -11,7 +11,7 @@ const TODAY = '2026-12-15'
 
 function renderMenu(query: Partial<SearchQuery> = {}, data = sampleData(), selecting = false) {
   const full = { ...EMPTY_SEARCH_QUERY, ...query }
-  const onChange = vi.fn()
+  const onChange = vi.fn<(patch: Partial<SearchQuery>) => void>()
   const onClear = vi.fn()
   const onToggleSelecting = vi.fn()
   render(
@@ -128,7 +128,7 @@ describe('SearchFiltersMenu', () => {
     await userEvent.click(screen.getAllByRole('menuitemradio')[1]!)
     await drill('Tag')
     await userEvent.click(screen.getByRole('menuitemradio', { name: '#casa' }))
-    const keys = onChange.mock.calls.map(([patch]) => Object.keys(patch as object)[0])
+    const keys = onChange.mock.calls.map(([patch]) => Object.keys(patch)[0])
     expect(keys).toEqual(['account', 'category', 'sort', 'kind', 'budgetGroup', 'tag'])
     expect(onChange).toHaveBeenCalledWith({ category: 'g:Contas' })
     expect(onChange).toHaveBeenCalledWith({ kind: 'expense' })

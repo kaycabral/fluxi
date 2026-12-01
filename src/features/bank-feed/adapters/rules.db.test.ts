@@ -1,21 +1,15 @@
-import { personalScope, seedUser, truncateFluxiTables } from '@/db/seed'
-import { owner } from '@/db/test-database'
+import { dropSeededUsers, localSql, seedAuthUser, sql } from '@/db/local-sql'
+import { adminDb } from '@/db/test-clients'
 import type { FeedAccountRow, FeedTransactionRow } from '@/features/bank-feed/core/pluggy'
 import { TRANSFER_SIGNAL_EXAMPLES } from '@/features/bank-feed/core/transfer'
 import { descriptionKey } from '@/features/ledger/core/similar'
 import type { Scope } from '@/features/spaces/core/space'
-import { requireEnv } from '@cbrl/env'
 import { readdirSync, readFileSync } from 'node:fs'
-import postgres from 'postgres'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { syncFeedAccount } from './feed.write'
 import { materializeSpace } from './sync'
 
-const ANA = '11111111-1111-4111-8111-111111111111'
-const BIA = '22222222-2222-4222-8222-222222222222'
 const TODAY = '2026-11-25'
-
-const db = owner
 
 type EntryRow = {
   id: string
@@ -43,7 +37,7 @@ type RuleSeed = {
 /** Inserts categorization rules of `scope` as the owner. */
 async function insertRules(scope: Scope, rules: RuleSeed[]): Promise<void> {
   for (const r of rules) {
-    await db()`
+    await sql`
       insert into categorization_rules
         (user_id, space_id, pattern, merchant_key, min_cents, max_cents, category_id,
          budget_group, created_at)
@@ -52,7 +46,6 @@ async function insertRules(scope: Scope, rules: RuleSeed[]): Promise<void> {
         now() + make_interval(secs => ${r.newerBy ?? 0}))`
   }
 }
-const asSync = postgres(requireEnv('POSTGRES_URL'), { prepare: false, max: 1 })
 
 let ana: Scope
 let checkingId: string
@@ -101,52 +94,45 @@ const tx = (externalId: string, over: Partial<FeedTransactionRow> = {}): FeedTra
 })
 
 async function feed(scope: Scope, acc: FeedAccountRow, rows: FeedTransactionRow[]) {
-  await syncFeedAccount(asSync, scope, {
+  await syncFeedAccount(adminDb(), scope, {
     source: 'pluggy',
     account: acc,
     transactions: rows,
     coveredFrom: '2026-01-01',
   })
-  await db()`
+  await sql`
     update bank_feed_accounts set mapping_source = 'manual'
     where space_id = ${scope.spaceId} and mapping_source is null`
 }
 
 async function map(scope: Scope, externalId: string, accountId: string) {
-  await db()`
+  await sql`
     update bank_feed_accounts set account_id = ${accountId}, mapping_source = 'manual'
     where space_id = ${scope.spaceId} and external_id = ${externalId}`
 }
 
-const materialize = (scope: Scope = ana) => materializeSpace(asSync, scope, TODAY)
+const materialize = (scope: Scope = ana) => materializeSpace(adminDb(), scope, TODAY)
 
 const entriesOf = (scope: Scope) =>
-  db()<EntryRow[]>`select * from entries where space_id = ${scope.spaceId} order by description`
+  sql<EntryRow>`select * from entries where space_id = ${scope.spaceId} order by description`
 
 async function categoryId(scope: Scope, name: string): Promise<string> {
-  const [row] = await db()<{ id: string }[]>`
+  const [row] = await sql<{ id: string }>`
     insert into categories (user_id, space_id, name, group_name)
     values (${scope.userId}, ${scope.spaceId}, ${name}, 'Teste') returning id`
   if (row === undefined) throw new Error('category not created')
   return row.id
 }
 
-beforeAll(async () => {
-  await asSync`set role fluxi_sync`
-})
-
 beforeEach(async () => {
-  await truncateFluxiTables(db())
-  await seedUser(db(), { id: ANA, email: 'ana@example.test' })
-  await seedUser(db(), { id: BIA, email: 'bia@example.test' })
-  ana = await personalScope(db(), ANA)
-  const [bank] = await db()<{ id: string }[]>`
-    insert into banks (user_id, space_id, name) values (${ANA}, ${ana.spaceId}, 'BTG') returning id`
+  ana = await seedAuthUser('ana')
+  const [bank] = await sql<{ id: string }>`
+    insert into banks (user_id, space_id, name) values (${ana.userId}, ${ana.spaceId}, 'BTG') returning id`
   if (bank === undefined) throw new Error('bank not created')
-  const [checking, card] = await db()<{ id: string }[]>`
+  const [checking, card] = await sql<{ id: string }>`
     insert into accounts (user_id, space_id, bank_id, name, type, opening_balance_cents)
-    values (${ANA}, ${ana.spaceId}, ${bank.id}, 'Conta', 'checking', 0),
-      (${ANA}, ${ana.spaceId}, ${bank.id}, 'Cartão', 'credit', 0)
+    values (${ana.userId}, ${ana.spaceId}, ${bank.id}, 'Conta', 'checking', 0),
+      (${ana.userId}, ${ana.spaceId}, ${bank.id}, 'Cartão', 'credit', 0)
     returning id`
   if (checking === undefined || card === undefined) throw new Error('accounts not created')
   checkingId = checking.id
@@ -154,14 +140,13 @@ beforeEach(async () => {
 })
 
 afterAll(async () => {
-  await truncateFluxiTables(db())
-  await asSync.end()
+  await dropSeededUsers()
 })
 
 describe('transfer signal (SQL = TS)', () => {
   it('agrees with isTransferPair on the production combinations', async () => {
     for (const { a, b, pair } of TRANSFER_SIGNAL_EXAMPLES) {
-      const rows = await db()<{ pair: boolean }[]>`
+      const rows = await sql<{ pair: boolean }>`
         select private.feed_transfer_pair(${a.category}, ${a.operationType}, ${b.category},
           ${b.operationType}) as pair`
       expect(rows[0]?.pair).toBe(pair)
@@ -170,7 +155,7 @@ describe('transfer signal (SQL = TS)', () => {
 
   it('agrees with descriptionKey', async () => {
     for (const raw of ['ATM VENEZA 0412', 'Padaria SÃO João*22/11', '  pix-123 ', 'Ação', '']) {
-      const rows = await db()<{ key: string }[]>`select private.description_key(${raw}) as key`
+      const rows = await sql<{ key: string }>`select private.description_key(${raw}) as key`
       expect(rows[0]?.key).toBe(descriptionKey(raw))
     }
   })
@@ -197,8 +182,6 @@ function migrationStatement(name: string, startsWith: string): string {
   return rest.slice(0, rest.indexOf(';', close) + 1)
 }
 
-class Rollback extends Error {}
-
 describe('merchant is extra information (Postgres)', () => {
   const generic = 'Compra no débito autorizada'
 
@@ -224,10 +207,11 @@ describe('merchant is extra information (Postgres)', () => {
     expect(await materialize()).toMatchObject({ created: 3, named: 0, categorized: 2 })
     const rows = await entriesOf(ana)
     expect(rows.map((e) => e.description).sort()).toEqual([generic, generic, 'UBER *TRIP'])
-    const links = await db()<LinkRow[]>`select * from bank_entry_links`
+    const links = await sql<LinkRow>`select * from bank_entry_links where space_id = ${ana.spaceId}`
     const entryOf = async (externalId: string) => {
-      const found = await db()<{ id: string }[]>`
-        select id from bank_transactions where external_id = ${externalId}`
+      const found = await sql<{ id: string }>`
+        select id from bank_transactions
+        where space_id = ${ana.spaceId} and external_id = ${externalId}`
       const link = links.find((l) => l.bankTransactionId === found[0]?.id)
       return rows.find((e) => e.id === link?.entryId)
     }
@@ -253,12 +237,12 @@ describe('merchant is extra information (Postgres)', () => {
     ])
     await map(ana, 'acc-checking', checkingId)
     await materialize()
-    const ids = await db()<{ externalId: string; entryId: string }[]>`
+    const ids = await sql<{ externalId: string; entryId: string }>`
       select t.external_id, l.entry_id from bank_entry_links l
       join bank_transactions t on t.id = l.bank_transaction_id`
     const id = (externalId: string) => ids.find((r) => r.externalId === externalId)?.entryId ?? ''
     const rename = (externalId: string, description: string) =>
-      db()`update entries set description = ${description} where id = ${id(externalId)}`
+      sql`update entries set description = ${description} where id = ${id(externalId)}`
     // As 0025 left them: renamed after the merchant, or edited by the user.
     await rename('renamed', 'Padaria Pão')
     await rename('edited', 'Pão da esquina')
@@ -269,18 +253,15 @@ describe('merchant is extra information (Postgres)', () => {
       'CREATE OR REPLACE FUNCTION private.feed_generic_description',
     )
     const revert = migrationStatement('merchant_as_info.sql', 'UPDATE public.entries e SET')
-    let after: { id: string; description: string }[] = []
-    // Run 0027's revert over 0025's state, then roll back (the suite's database
-    // is already past both).
-    await expect(
-      db().begin(async (t) => {
-        await t.unsafe(generic0025)
-        await t.unsafe(revert)
-        after = await t<{ id: string; description: string }[]>`
-          select id, description from entries where space_id = ${ana.spaceId}`
-        throw new Rollback()
-      }),
-    ).rejects.toThrow(Rollback)
+    // Run 0027's revert over 0025's state, then roll back (the database is
+    // already past both). The space id is a generated uuid, safe to inline.
+    const after = await localSql<{ id: string; description: string }>(
+      `begin;
+      ${generic0025}
+      ${revert}
+      select id, description from public.entries where space_id = '${ana.spaceId}';
+      rollback;`,
+    )
     const of = (externalId: string) => after.find((e) => e.id === id(externalId))?.description
     expect(of('renamed')).toBe(generic)
     expect(of('edited')).toBe('Pão da esquina')
@@ -336,7 +317,7 @@ describe('transfers only from the bank signal (Postgres)', () => {
     expect(await materialize()).toMatchObject({ transfers: 1 })
     const [transfer] = await entriesOf(ana)
     if (transfer === undefined) throw new Error('no transfer')
-    await db()`update entries set description = 'Minha' where id = ${transfer.id}`
+    await sql`update entries set description = 'Minha' where id = ${transfer.id}`
 
     // As production had it: the pair was matched by value, the signal is not there.
     await feed(ana, checkingFeed, [
@@ -353,7 +334,7 @@ describe('transfers only from the bank signal (Postgres)', () => {
     ])
     expect(rows.find((e) => e.kind === 'expense')?.id).toBe(transfer.id)
     expect(rows.find((e) => e.kind === 'expense')?.accountId).toBe(checkingId)
-    const links = await db()<LinkRow[]>`select * from bank_entry_links`
+    const links = await sql<LinkRow>`select * from bank_entry_links where space_id = ${ana.spaceId}`
     expect(new Set(links.map((l) => l.entryId)).size).toBe(2)
 
     expect(await materialize()).toMatchObject({ split: 0, created: 0, transfers: 0, updated: 0 })
@@ -392,7 +373,7 @@ describe('categorization rules (Postgres)', () => {
     // Never overwrites the user.
     const c = of('ATM VENEZA 03')
     if (c === undefined) throw new Error('missing')
-    await db()`update entries set category_id = ${market}, budget_group = null where id = ${c.id}`
+    await sql`update entries set category_id = ${market}, budget_group = null where id = ${c.id}`
     await feed(ana, checkingFeed, [
       tx('a', { description: 'ATM VENEZA 01', amountCents: -1200 }),
       tx('b', { description: 'Atm Veneza 02', amountCents: -35000 }),
@@ -413,13 +394,10 @@ describe('categorization rules (Postgres)', () => {
   })
 
   it('keeps rules inside their space', async () => {
-    const bia = await personalScope(db(), BIA)
+    const bia = await seedAuthUser('bia')
     const biaCategory = await categoryId(bia, 'Padaria')
     await expect(
       insertRules(ana, [{ pattern: 'x', minCents: 0, maxCents: 1, categoryId: biaCategory }]),
     ).rejects.toThrow()
-    await expect(asSync`select 1 from categorization_rules limit 1`).rejects.toThrow(
-      /permission denied/,
-    )
   })
 })

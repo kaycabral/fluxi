@@ -1,5 +1,5 @@
-import { personalScope, seedUser, truncateFluxiTables } from '@/db/seed'
-import { owner } from '@/db/test-database'
+import { dropSeededUsers, seedAuthUser, sql } from '@/db/local-sql'
+import { adminDb } from '@/db/test-clients'
 import {
   feedAccountShortLabel,
   INSTITUTION_SAMPLES,
@@ -7,22 +7,14 @@ import {
 } from '@/features/bank-feed/core/institution'
 import type { FeedAccountRow, FeedTransactionRow } from '@/features/bank-feed/core/pluggy'
 import type { Scope } from '@/features/spaces/core/space'
-import { requireEnv } from '@cbrl/env'
-import postgres from 'postgres'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { syncFeedAccount } from './feed.write'
 import { materializeSpace } from './sync'
 
-const ANA = '11111111-1111-4111-8111-111111111111'
-const BIA = '22222222-2222-4222-8222-222222222222'
 const TODAY = '2026-11-25'
-
-const db = owner
 
 type AccountRow = { id: string; bankId: string; name: string; type: string }
 type FeedRow = { accountId: string | null; mappingSource: string | null }
-/** Exactly like the Edge Function: postgres.js as the `fluxi_sync` role. */
-const asSync = postgres(requireEnv('POSTGRES_URL'), { prepare: false, max: 1 })
 
 let ana: Scope
 let bia: Scope
@@ -59,56 +51,49 @@ const tx = (externalId: string, amountCents = -5000): FeedTransactionRow => ({
 })
 
 const feed = (scope: Scope, acc: FeedAccountRow, rows: FeedTransactionRow[] = []) =>
-  syncFeedAccount(asSync, scope, {
+  syncFeedAccount(adminDb(), scope, {
     source: 'pluggy',
     account: acc,
     transactions: rows,
     coveredFrom: '2026-01-01',
   })
 
-const materialize = (scope: Scope = ana) => materializeSpace(asSync, scope, TODAY)
+const materialize = (scope: Scope = ana) => materializeSpace(adminDb(), scope, TODAY)
 
 async function account(scope: Scope, bankName: string, name: string, type: 'checking' | 'credit') {
-  const [bank] = await db()<{ id: string }[]>`
+  const [bank] = await sql<{ id: string }>`
     insert into banks (user_id, space_id, name) values (${scope.userId}, ${scope.spaceId}, ${bankName})
     returning id`
-  const [row] = await db()<AccountRow[]>`
+  const [row] = await sql<AccountRow>`
     insert into accounts (user_id, space_id, bank_id, name, type)
     values (${scope.userId}, ${scope.spaceId}, ${bank!.id}, ${name}, ${type}) returning *`
   return row!
 }
 
 const feedOf = async (scope: Scope, externalId: string) => {
-  const [row] = await db()<FeedRow[]>`
+  const [row] = await sql<FeedRow>`
     select * from bank_feed_accounts where space_id = ${scope.spaceId} and external_id = ${externalId}`
   return row!
 }
 
 const accountsOf = (scope: Scope) =>
-  db()<{ id: string; name: string; type: string; bank: string }[]>`
+  sql<{ id: string; name: string; type: string; bank: string }>`
     select a.id, a.name, a.type, b.name as bank
     from accounts a join banks b on b.id = a.bank_id
     where a.space_id = ${scope.spaceId}
     order by b.name, a.name`
 
-beforeAll(async () => {
-  await asSync`set role fluxi_sync`
-})
-
 beforeEach(async () => {
-  await truncateFluxiTables(db())
-  await seedUser(db(), { id: ANA, email: 'ana@example.test' })
-  await seedUser(db(), { id: BIA, email: 'bia@example.test' })
-  ana = await personalScope(db(), ANA)
-  bia = await personalScope(db(), BIA)
-  const [space] = await db()<{ id: string }[]>`
-    insert into spaces (user_id, name, kind) values (${ANA}, 'Empresa', 'business') returning id`
-  work = { userId: ANA, spaceId: space!.id }
+  ana = await seedAuthUser('ana')
+  bia = await seedAuthUser('bia')
+  const [space] = await sql<{ id: string }>`
+    insert into spaces (user_id, name, kind) values (${ana.userId}, 'Empresa', 'business')
+    returning id`
+  work = { userId: ana.userId, spaceId: space!.id }
 })
 
 afterAll(async () => {
-  await truncateFluxiTables(db())
-  await asSync.end()
+  await dropSeededUsers()
 })
 
 describe('institution rules (SQL = TS)', () => {
@@ -116,9 +101,9 @@ describe('institution rules (SQL = TS)', () => {
     for (const sample of INSTITUTION_SAMPLES) {
       const holders = sample.holders ?? []
       const institution = institutionOf(sample.names, holders)
-      const names = `{${sample.names.map((n) => JSON.stringify(n)).join(',')}}`
-      const types = `{${holders.map((h) => (h === null ? 'NULL' : h)).join(',')}}`
-      const rows = await db()<{ institution: string; label: string }[]>`
+      const names = sample.names
+      const types = holders
+      const rows = await sql<{ institution: string; label: string }>`
         select private.feed_holder_institution(${names}::text[], ${types}::text[]) as institution,
           private.feed_account_short_label(${institution}, ${sample.feed.name},
             ${sample.feed.type}, ${sample.feed.subtype}) as label`
@@ -133,9 +118,9 @@ describe('institution rules (SQL = TS)', () => {
 describe('auto-link (Postgres)', () => {
   it('links to the only matching account of the institution, by type', async () => {
     const checking = await account(ana, 'Itaú', 'Account', 'checking')
-    const [card] = await db()<AccountRow[]>`
+    const [card] = await sql<AccountRow>`
       insert into accounts (user_id, space_id, bank_id, name, type)
-      values (${ANA}, ${ana.spaceId}, ${checking.bankId}, 'Final 9148', 'credit') returning *`
+      values (${ana.userId}, ${ana.spaceId}, ${checking.bankId}, 'Final 9148', 'credit') returning *`
     // Same names elsewhere: another space of Ana and another user.
     await account(work, 'Itaú', 'Account', 'checking')
     await account(bia, 'itau', 'Account', 'checking')
@@ -159,7 +144,7 @@ describe('auto-link (Postgres)', () => {
     // A card with only a balance (no transaction yet) has movement too.
     expect(await feedOf(ana, 'card')).toMatchObject({ accountId: card!.id, mappingSource: 'auto' })
     expect(await accountsOf(ana)).toHaveLength(2)
-    const ledger = await db()<{ accountId: string }[]>`
+    const ledger = await sql<{ accountId: string }>`
       select account_id from entries where space_id = ${ana.spaceId}`
     expect(ledger.every((e) => e.accountId === checking.id)).toBe(true)
 
@@ -186,26 +171,24 @@ describe('auto-link (Postgres)', () => {
 
     // Ambiguous: two checking accounts in bank "BTG" → a new one in that bank.
     await account(ana, 'BTG', 'A', 'checking')
-    const [btg] = await db()<{ id: string }[]>`
+    const [btg] = await sql<{ id: string }>`
       select id from banks where space_id = ${ana.spaceId} and name = 'BTG'`
-    await db()`
+    await sql`
       insert into accounts (user_id, space_id, bank_id, name, type)
-      values (${ANA}, ${ana.spaceId}, ${btg!.id}, 'B', 'checking')`
+      values (${ana.userId}, ${ana.spaceId}, ${btg!.id}, 'B', 'checking')`
     await feed(ana, feedAcc({ externalId: 'bank', itemId: 'item-p', name: 'BTG Banking' }), [
       tx('p1'),
     ])
     expect(await materialize()).toMatchObject({ linked: 1 })
     const linked = await feedOf(ana, 'bank')
-    const [created] = await db()<
-      AccountRow[]
-    >`select * from accounts where id = ${linked.accountId}`
+    const [created] = await sql<AccountRow>`select * from accounts where id = ${linked.accountId}`
     expect(created).toMatchObject({ bankId: btg!.id, name: 'Conta corrente', type: 'checking' })
-    expect(await db()`select 1 from banks where space_id = ${ana.spaceId}`).toHaveLength(2)
+    expect(await sql`select 1 from banks where space_id = ${ana.spaceId}`).toHaveLength(2)
   })
 
   it('never touches a manual choice, an archived or an already mapped account', async () => {
     const taken = await account(ana, 'Nubank', 'Conta', 'checking')
-    await db()`update accounts set archived_at = now() where id = ${taken.id}`
+    await sql`update accounts set archived_at = now() where id = ${taken.id}`
     await feed(
       ana,
       feedAcc({
@@ -216,7 +199,7 @@ describe('auto-link (Postgres)', () => {
       }),
     )
     await feed(ana, feedAcc({ externalId: 'kept', itemId: 'item-x', name: 'itau' }), [tx('k1')])
-    await db()`update bank_feed_accounts set mapping_source = 'manual' where external_id = 'kept'`
+    await sql`update bank_feed_accounts set mapping_source = 'manual' where external_id = 'kept'`
 
     expect(await materialize()).toMatchObject({ linked: 1, created: 0 })
     expect(await feedOf(ana, 'kept')).toMatchObject({ accountId: null, mappingSource: 'manual' })
@@ -227,26 +210,9 @@ describe('auto-link (Postgres)', () => {
     )
     // The active "Nubank" bank is reused; only the archived account is skipped.
     expect(
-      (await db()<{ name: string }[]>`select name from banks where space_id = ${ana.spaceId}`).map(
+      (await sql<{ name: string }>`select name from banks where space_id = ${ana.spaceId}`).map(
         (b) => b.name,
       ),
     ).toEqual(['Nubank'])
-  })
-
-  it('leaves fluxi_sync without any privilege on banks, accounts or the inner functions', async () => {
-    await expect(
-      asSync`insert into accounts (user_id, space_id, bank_id, name, type)
-        values (${ANA}, ${ana.spaceId}, ${ana.spaceId}, 'x', 'checking')`,
-    ).rejects.toThrow(/permission denied/)
-    await expect(asSync`select * from banks`).rejects.toThrow(/permission denied/)
-    await expect(
-      asSync`select private.auto_link_bank_feed(${ANA}::uuid, ${ana.spaceId}::uuid)`,
-    ).rejects.toThrow(/permission denied/)
-    await expect(
-      asSync`select private.materialize_bank_feed_entries(${ANA}::uuid, ${ana.spaceId}::uuid, ${TODAY}::date)`,
-    ).rejects.toThrow(/permission denied/)
-    await expect(
-      asSync`select private.materialize_bank_feed(${ANA}::uuid, ${bia.spaceId}::uuid, ${TODAY}::date)`,
-    ).rejects.toThrow(/unknown space/)
   })
 })

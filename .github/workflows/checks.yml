@@ -40,17 +40,15 @@ jobs:
 
   # Migrations applied to a fresh LOCAL Supabase stack (Docker), then the
   # migration hygiene (applied ones are immutable, generated types match), the
-  # pgTAP RLS/RPC suite, the Data API suite, the bank sync's Postgres suite
-  # (postgres.js as `fluxi_sync`, own `fluxi_test` database) and the production
-  # build.
+  # pgTAP RLS/RPC suite, the Data API suite (the bank sync included, through
+  # the same `bank_sync_*` functions the Edge Function calls) and the
+  # production build.
   integration:
     name: Database (migrations · RLS · Data API · sync) · build
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
       contents: read
-    env:
-      POSTGRES_URL: postgresql://postgres:postgres@127.0.0.1:54422/postgres
     steps:
       # The local Supabase stack binds fixed host ports inside Linux's default
       # ephemeral range (32768-60999). Outbound connections (checkout, installs,
@@ -81,7 +79,6 @@ jobs:
           types-path: src/db/database.types.ts
       - run: pnpm test:db
       - run: pnpm test:integration
-      - run: pnpm test:integration:pg
       - run: pnpm build
 
   # Playwright E2E against the LOCAL Supabase stack, on the production build

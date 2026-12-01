@@ -15,7 +15,6 @@
     "test:watch": "vitest",
     "test:db": "supabase test db --workdir .",
     "test:integration": "vitest run --config vitest.db.config.ts",
-    "test:integration:pg": "vitest run --config vitest.pg.config.ts",
     "test:e2e": "playwright test",
     "test:smoke": "playwright test --config=playwright.smoke.config.ts",
     "type-coverage": "type-coverage --at-least 98 --strict --ignore-catch",
@@ -30,7 +29,6 @@
     "pluggy:env": "tsx scripts/pluggy-local.ts env",
     "pluggy:serve": "supabase functions serve --workdir . --env-file supabase/functions/.env",
     "pluggy:sync": "tsx scripts/pluggy-local.ts sync",
-    "scram:verifier": "tsx scripts/scram-verifier.ts",
     "prepare": "node .husky/install.mjs"
   },
   "engines": {
@@ -66,7 +64,6 @@
     "lucide-react": "^1.83.0",
     "next": "16.4.6",
     "next-themes": "^0.4.6",
-    "postgres": "3.4.9",
     "radix-ui": "^1.8.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

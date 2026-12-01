@@ -1,4 +1,4 @@
-import postgres, { type Sql } from 'postgres'
+import { createClient } from '@supabase/supabase-js'
 import { connectionInstitution } from '../core/institution.ts'
 import {
   companyDocumentOf,
@@ -16,18 +16,20 @@ import {
   type ItemStatusRow,
   type PluggyAccount,
 } from '../core/pluggy.ts'
-import { syncFeedAccount } from './feed.write.ts'
+import { syncFeedAccount, type SyncClient } from './feed.write.ts'
 import { createPluggyClient, type PluggyClient } from './pluggy.client.ts'
 
 /**
  * THE bank sync: the `pluggy-sync` Supabase Edge Function is a thin `Deno.serve`
  * around {@link handleSyncRequest}. Runtime-agnostic on purpose (web `fetch`,
- * `Request`/`Response`, `crypto.subtle`, postgres.js; relative imports with
+ * `Request`/`Response`, `crypto.subtle`, supabase-js; relative imports with
  * extensions), so Deno runs this exact module and Node tests it.
  *
  * Security posture (decided after a review): the Pluggy secret and the bank
- * data never leave Supabase; the database is reached as `fluxi_sync`, a role
- * that can only touch the feed tables; the target user is a configured id,
+ * data never leave Supabase; the database is reached through the Data API
+ * with the project's secret key, which the Edge runtime injects (no database
+ * password exists), and only through the `bank_sync_*` functions, which only
+ * `service_role` may execute; the target user is a configured id,
  * never looked up; each connection (item) is recorded in `bank_feed_items`
  * and synced only once the user routed it to one of their spaces (unassigned
  * items are reported and nothing of them is stored); the caller (pg_cron via pg_net) must present a
@@ -42,7 +44,9 @@ export type SyncEnv = {
   pluggyClientSecret: string
   itemIds: string[]
   userId: string
-  dbUrl: string
+  supabaseUrl: string
+  /** The project's secret key (`service_role`), injected by the Edge runtime. */
+  secretKey: string
   token: string
   /** Key of the companies' `holder_key` HMAC; null = keys are not stored (warned). */
   holderKeySecret: string | null
@@ -53,7 +57,9 @@ const ENV_KEYS = {
   pluggyClientSecret: 'PLUGGY_CLIENT_SECRET',
   itemIds: 'PLUGGY_ITEM_IDS',
   userId: 'FLUXI_SYNC_USER_ID',
-  dbUrl: 'FLUXI_SYNC_DB_URL',
+  supabaseUrl: 'SUPABASE_URL',
+  secretKeys: 'SUPABASE_SECRET_KEYS',
+  serviceRoleKey: 'SUPABASE_SERVICE_ROLE_KEY',
   token: 'FLUXI_SYNC_TOKEN',
   holderKeySecret: 'FLUXI_HOLDER_KEY_SECRET',
 } as const
@@ -63,6 +69,26 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MIN_TOKEN_LENGTH = 32
 
 export type ParsedEnv = { ok: true; env: SyncEnv } | { ok: false; problems: string[] }
+
+/**
+ * The project's secret key: `SUPABASE_SECRET_KEYS` (JSON map, `default` key)
+ * when the runtime provides it, else the legacy `SUPABASE_SERVICE_ROLE_KEY`.
+ */
+function secretKeyOf(read: (key: string) => string): string {
+  const keys = read(ENV_KEYS.secretKeys)
+  if (keys !== '') {
+    try {
+      const parsed: unknown = JSON.parse(keys)
+      if (typeof parsed === 'object' && parsed !== null && 'default' in parsed) {
+        const value = parsed.default
+        if (typeof value === 'string' && value !== '') return value
+      }
+    } catch {
+      // Malformed: fall back to the legacy key below.
+    }
+  }
+  return read(ENV_KEYS.serviceRoleKey)
+}
 
 export function parseSyncEnv(raw: Readonly<Record<string, string | undefined>>): ParsedEnv {
   const read = (key: string) => raw[key]?.trim() ?? ''
@@ -75,7 +101,8 @@ export function parseSyncEnv(raw: Readonly<Record<string, string | undefined>>):
     pluggyClientSecret: read(ENV_KEYS.pluggyClientSecret),
     itemIds,
     userId: read(ENV_KEYS.userId),
-    dbUrl: read(ENV_KEYS.dbUrl),
+    supabaseUrl: read(ENV_KEYS.supabaseUrl),
+    secretKey: secretKeyOf(read),
     token: read(ENV_KEYS.token),
     holderKeySecret: read(ENV_KEYS.holderKeySecret) || null,
   }
@@ -84,7 +111,8 @@ export function parseSyncEnv(raw: Readonly<Record<string, string | undefined>>):
     !env.pluggyClientSecret && `missing ${ENV_KEYS.pluggyClientSecret}`,
     itemIds.length === 0 && `missing ${ENV_KEYS.itemIds}`,
     !UUID.test(env.userId) && `${ENV_KEYS.userId} must be a uuid`,
-    !env.dbUrl && `missing ${ENV_KEYS.dbUrl}`,
+    !env.supabaseUrl && `missing ${ENV_KEYS.supabaseUrl}`,
+    !env.secretKey && `missing ${ENV_KEYS.secretKeys} (or ${ENV_KEYS.serviceRoleKey})`,
     env.token.length < MIN_TOKEN_LENGTH &&
       `${ENV_KEYS.token} must have at least ${MIN_TOKEN_LENGTH} characters`,
     env.holderKeySecret !== null &&
@@ -180,23 +208,42 @@ const EMPTY_LEDGER: LedgerSummary = {
   named: 0,
 }
 
+/** The function's jsonb counters (every numeric key kept; the summed ones default to 0). */
+function ledgerOf(value: unknown): LedgerSummary {
+  const out: LedgerSummary & Record<string, number> = { ...EMPTY_LEDGER }
+  if (typeof value !== 'object' || value === null) return out
+  for (const [key, n] of Object.entries(value)) {
+    if (typeof n === 'number') out[key] = n
+  }
+  return out
+}
+
+/** Throws a Data API error with its code only (messages never carry row data). */
+function fail(what: string, error: { code: string; message: string }): never {
+  throw new Error(`${what} failed: ${error.code} ${error.message}`)
+}
+
 /**
  * Materialize `spaceId`'s mapped feed into its ledger and anchor the mapped
- * accounts' balances (`private.materialize_bank_feed`, the only ledger write
- * `fluxi_sync` can do).
+ * accounts' balances (`bank_sync_materialize` → `private.materialize_bank_feed`,
+ * the only ledger write the sync can do).
  */
 export async function materializeSpace(
-  sql: Sql,
+  db: SyncClient,
   { userId, spaceId }: { userId: string; spaceId: string },
   today: string,
 ): Promise<LedgerSummary> {
-  const [row] = await sql<{ result: LedgerSummary }[]>`
-    select private.materialize_bank_feed(${userId}::uuid, ${spaceId}::uuid, ${today}::date) as result`
-  return row?.result ?? EMPTY_LEDGER
+  const { data, error } = await db.rpc('bank_sync_materialize', {
+    p_user: userId,
+    p_space: spaceId,
+    p_today: today,
+  })
+  if (error) fail('bank_sync_materialize', error)
+  return ledgerOf(data)
 }
 
 export type SyncRun = {
-  sql: Sql
+  db: SyncClient
   pluggy: PluggyClient
   userId: string
   itemIds: readonly string[]
@@ -249,43 +296,48 @@ export async function suggestedSpaceName(
  * and who chose it (null source = nobody yet).
  */
 async function recordItem(
-  sql: Sql,
+  db: SyncClient,
   { userId, itemId }: { userId: string; itemId: string },
   label: string,
   status: ItemStatusRow,
 ): Promise<{ spaceId: string | null; source: string | null }> {
-  const [row] = await sql<{ space_id: string | null; space_source: string | null }[]>`
-    insert into bank_feed_items (user_id, item_id, label, item_status, execution_status,
-      error_code, last_updated_at, next_sync_at, consent_expires_at, institution_health, checked_at)
-    values (${userId}, ${itemId}, ${label}, ${status.itemStatus}, ${status.executionStatus},
-      ${status.errorCode}, ${status.lastUpdatedAt}, ${status.nextSyncAt},
-      ${status.consentExpiresAt}, ${status.institutionHealth}, now())
-    on conflict (user_id, item_id) do update set
-      label = excluded.label,
-      item_status = excluded.item_status,
-      execution_status = excluded.execution_status,
-      error_code = excluded.error_code,
-      last_updated_at = excluded.last_updated_at,
-      next_sync_at = excluded.next_sync_at,
-      consent_expires_at = excluded.consent_expires_at,
-      institution_health = excluded.institution_health,
-      checked_at = excluded.checked_at,
-      updated_at = now()
-    returning space_id, space_source`
+  const { data, error } = await db.rpc('bank_sync_record_item', {
+    p_user: userId,
+    p_item: itemId,
+    p_label: label,
+    p_status: {
+      item_status: status.itemStatus,
+      execution_status: status.executionStatus,
+      error_code: status.errorCode,
+      last_updated_at: status.lastUpdatedAt,
+      next_sync_at: status.nextSyncAt,
+      consent_expires_at: status.consentExpiresAt,
+      institution_health: status.institutionHealth,
+    },
+  })
+  if (error) fail('bank_sync_record_item', error)
+  const [row] = data
   return { spaceId: row?.space_id ?? null, source: row?.space_source ?? null }
 }
 
 /** `private.route_bank_feed_item`: the space chosen for an undecided item, or null. */
 async function routeItem(
-  sql: Sql,
+  db: SyncClient,
   { userId, itemId }: { userId: string; itemId: string },
   holders: ItemHolders,
   suggested: string | null,
 ): Promise<string | null> {
-  const [row] = await sql<{ space_id: string | null }[]>`
-    select private.route_bank_feed_item(${userId}::uuid, ${itemId}, ${holders.types}::text[],
-      ${[...holders.keys.values()]}::text[], ${suggested}) as space_id`
-  return row?.space_id ?? null
+  const { data, error } = await db.rpc('bank_sync_route_item', {
+    p_user: userId,
+    p_item: itemId,
+    // An unknown holder is 'unknown': like NULL, it is neither 'person' nor 'company'.
+    p_holder_types: holders.types.map((t) => t ?? 'unknown'),
+    p_holder_keys: [...holders.keys.values()],
+    // '' is trimmed to NULL by the routing.
+    p_suggested: suggested ?? '',
+  })
+  if (error) fail('bank_sync_route_item', error)
+  return data ?? null
 }
 
 /** An item as the sync sees it once recorded (and routed, when nobody had decided). */
@@ -306,7 +358,7 @@ type ResolvedItem = {
  * nobody chose its space, let the database route it from the holders.
  */
 async function resolveItem(
-  { sql, pluggy, userId, holderKeySecret = null }: SyncRun,
+  { db, pluggy, userId, holderKeySecret = null }: SyncRun,
   itemId: string,
 ): Promise<ResolvedItem> {
   const item = await pluggy.getItem(itemId)
@@ -316,7 +368,7 @@ async function resolveItem(
   const company = holders.types.includes('company')
   const names = accounts.map((a) => a.marketingName?.trim() || a.name)
   const institution = connectionInstitution(names, connector, holders.types) ?? connector
-  const recorded = await recordItem(sql, { userId, itemId }, institution, itemStatusOf(item))
+  const recorded = await recordItem(db, { userId, itemId }, institution, itemStatusOf(item))
   const base = {
     connector,
     institution,
@@ -327,13 +379,13 @@ async function resolveItem(
   }
   if (recorded.source !== null) return { ...base, spaceId: recorded.spaceId, routed: false }
   const suggested = company ? await suggestedSpaceName(pluggy, itemId, accounts, institution) : null
-  const spaceId = await routeItem(sql, { userId, itemId }, holders, suggested)
+  const spaceId = await routeItem(db, { userId, itemId }, holders, suggested)
   return { ...base, spaceId, routed: spaceId !== null }
 }
 
 /** Store one item's accounts and transactions in its space; returns their summaries. */
 async function syncItemAccounts(
-  { sql, pluggy, userId, today }: SyncRun,
+  { db, pluggy, userId, today }: SyncRun,
   resolved: ResolvedItem & { spaceId: string },
   item: number,
 ): Promise<AccountSummary[]> {
@@ -344,7 +396,7 @@ async function syncItemAccounts(
     const rows = (await pluggy.listTransactions(account.id)).map(toFeedTransaction)
     const dates = rows.map((r) => r.date).sort()
     const counts = await syncFeedAccount(
-      sql,
+      db,
       { userId, spaceId: resolved.spaceId },
       { source: PLUGGY_SOURCE, account: feed, transactions: rows, coveredFrom: coveredFrom(today) },
     )
@@ -369,7 +421,7 @@ async function syncItemAccounts(
  * are reported and skipped.
  */
 export async function runPluggySync(run: SyncRun): Promise<SyncSummary> {
-  const { sql, userId, itemIds, today } = run
+  const { db, userId, itemIds, today } = run
   const summary: SyncSummary = {
     accounts: [],
     skipped: [],
@@ -397,7 +449,7 @@ export async function runPluggySync(run: SyncRun): Promise<SyncSummary> {
     summary.accounts.push(...(await syncItemAccounts(run, { ...resolved, spaceId }, item)))
   }
   for (const spaceId of synced) {
-    const done = await materializeSpace(sql, { userId, spaceId }, today)
+    const done = await materializeSpace(db, { userId, spaceId }, today)
     for (const key of LEDGER_KEYS) {
       summary.ledger[key] += done[key]
     }
@@ -416,7 +468,7 @@ export function saoPauloDay(date: Date): string {
 }
 
 export type HandlerDeps = {
-  connect: (url: string) => Sql
+  connect: (url: string, secretKey: string) => SyncClient
   createPluggy: typeof createPluggyClient
   now: () => Date
   /** Receives aggregate-only lines; the runtime decides where they go. */
@@ -424,8 +476,10 @@ export type HandlerDeps = {
 }
 
 const defaultDeps: Omit<HandlerDeps, 'log'> = {
-  // Transaction-mode pooler: no prepared statements; one connection is enough.
-  connect: (url) => postgres(url, { prepare: false, max: 1 }),
+  connect: (url, secretKey) =>
+    createClient(url, secretKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    }),
   createPluggy: createPluggyClient,
   now: () => new Date(),
 }
@@ -483,14 +537,14 @@ export async function handleSyncRequest(
   }
   const { env } = parsed
 
-  const sql = connect(env.dbUrl)
+  const db = connect(env.supabaseUrl, env.secretKey)
   try {
     const pluggy = await createPluggy({
       clientId: env.pluggyClientId,
       clientSecret: env.pluggyClientSecret,
     })
     const summary = await runPluggySync({
-      sql,
+      db,
       pluggy,
       userId: env.userId,
       itemIds: env.itemIds,
@@ -505,7 +559,5 @@ export async function handleSyncRequest(
   } catch (error) {
     log(`pluggy-sync failed: ${error instanceof Error ? error.message : 'unknown error'}`)
     return json(500, { ok: false, error: 'sync failed' })
-  } finally {
-    await sql.end({ timeout: 5 })
   }
 }

@@ -34,7 +34,7 @@ export function GenericContentSkeleton() {
   return (
     <>
       <LoadingStatus />
-      <Main {...SKELETON_ROOT} className="grid gap-4">
+      <Main {...SKELETON_ROOT}>
         <Skeleton className="h-8 w-48" />
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {Array.from({ length: 4 }, (_, i) => (

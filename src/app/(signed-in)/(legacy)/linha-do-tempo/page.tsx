@@ -15,7 +15,7 @@ export default async function TimelinePage() {
   const data = await loadLedgerData(scope, window, day)
 
   return (
-    <Main className="grid gap-4">
+    <Main>
       <PageHeader title="Linha do tempo" />
       {data.ok ? <TimelineView data={data.data} window={window} today={today} /> : <Unavailable />}
     </Main>

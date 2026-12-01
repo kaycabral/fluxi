@@ -135,7 +135,7 @@ export function SearchView({ data, today }: Props) {
   return (
     // One column that may shrink below its content: the list rows truncate
     // instead of widening the page on a phone.
-    <div className="grid grid-cols-1 gap-4">
+    <>
       {/* Phones: the app bar shows the title and the create action floats. */}
       <div className="flex items-start justify-between gap-3 max-md:sr-only">
         <div className="grid min-w-0 gap-1">
@@ -289,7 +289,7 @@ export function SearchView({ data, today }: Props) {
           onClear={clearSelected}
         />
       )}
-    </div>
+    </>
   )
 }
 

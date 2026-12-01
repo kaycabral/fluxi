@@ -18,7 +18,7 @@ export default async function PayablesPage() {
   const data = await loadLedgerData(scope, window, today)
 
   return (
-    <Main className="grid gap-4">
+    <Main>
       <PageHeader title="A pagar" />
       {data.ok ? <PayablesView data={data.data} window={window} today={today} /> : <Unavailable />}
     </Main>

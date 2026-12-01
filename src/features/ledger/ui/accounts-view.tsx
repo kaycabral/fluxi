@@ -307,7 +307,7 @@ export function AccountsView(props: AccountsViewProps) {
   const totals = [{ label: 'Saldo total', ids: active.map((a) => a.id) }]
 
   return (
-    <div className="grid gap-4">
+    <>
       {active.length > 0 && (
         <Card>
           <CardContent className="grid gap-2">
@@ -394,6 +394,6 @@ export function AccountsView(props: AccountsViewProps) {
           </p>
         </CardContent>
       </Card>
-    </div>
+    </>
   )
 }

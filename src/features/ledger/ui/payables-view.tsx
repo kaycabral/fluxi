@@ -150,7 +150,7 @@ export function PayablesView({ data, window, today }: Props) {
   const groups = groupPayables(landings, data.payments, today, { includePaid })
 
   return (
-    <div className="grid gap-4">
+    <>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <div className="flex items-center gap-2">
           <Switch id="show-paid" checked={includePaid} onCheckedChange={setIncludePaid} />
@@ -165,6 +165,6 @@ export function PayablesView({ data, window, today }: Props) {
       ) : (
         groups.map((group) => <GroupCard key={group.key} group={group} data={data} />)
       )}
-    </div>
+    </>
   )
 }

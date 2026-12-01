@@ -25,7 +25,7 @@ export default async function AccountsPage() {
   })
 
   return (
-    <Main className="grid gap-4">
+    <Main>
       <PageHeader title="Bancos e contas" />
       {refs.ok && balances.ok ? (
         <AccountsView

@@ -50,7 +50,7 @@ Runbook do ambiente de produção do fluxi: o que roda onde, como mudança chega
 
 ### Vercel
 
-- Envs que o app lê: `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (injetadas pela integração Supabase ↔ Vercel). As connection strings que a integração também injeta (`POSTGRES_*`) não são lidas pelo app; `FLUXI_DATABASE_URL` (papel `fluxi_app`) deixa de ser lida e sai junto com o papel no PR de contract.
+- Envs que o app lê: `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (injetadas pela integração Supabase ↔ Vercel). As connection strings que a integração também injeta (`POSTGRES_*`) não são lidas pelo app.
 - **Nunca** `ENABLE_TEST_AUTH` em Production/Preview.
 - Deploy pelo GitHub Actions: environments `production` (só `main`) e `preview`, cada um com o secret `VERCEL_TOKEN` (token da conta com escopo no time; rotação em todos os apps de uma vez com `scripts/set-vercel-token.sh` do toolkit); variáveis do repo `VERCEL_ORG_ID` e `VERCEL_PROJECT_ID`.
 - Deploy manual de emergência (mesmo fluxo do CI, de uma máquina logada): `vercel pull --environment=production && vercel build --prod && vercel deploy --prebuilt --prod`. Ou rode o workflow `Main` manualmente.
@@ -66,7 +66,7 @@ Runbook do ambiente de produção do fluxi: o que roda onde, como mudança chega
 
 ## Sync bancário (Pluggy → `bank_feed_*`)
 
-A sincronização roda **dentro do Supabase**, na Edge Function `pluggy-sync` (`supabase/functions/pluggy-sync`, lógica em `src/features/bank-feed/adapters/sync.ts`). Decisão de segurança: os dados ficam no processador que já os guarda (LGPD), o segredo da Pluggy vive num componente com superfície mínima, o banco é acessado pelo papel `fluxi_sync` (só `SELECT/INSERT/UPDATE/DELETE` em `bank_feed_accounts` e `bank_transactions` e `SELECT/INSERT/UPDATE` em `bank_feed_items`, via policies próprias; sem `auth`, sem outras tabelas) e não há superfície pública nova: a função tem `verify_jwt = false` mas responde 401 a qualquer chamada sem o header `x-fluxi-sync-token` (comparação em tempo constante).
+A sincronização roda **dentro do Supabase**, na Edge Function `pluggy-sync` (`supabase/functions/pluggy-sync`, lógica em `src/features/bank-feed/adapters/sync.ts`). Decisão de segurança: os dados ficam no processador que já os guarda (LGPD), o segredo da Pluggy vive num componente com superfície mínima, o banco é acessado pelo papel `fluxi_sync` (só `SELECT/INSERT/UPDATE/DELETE` em `bank_feed_accounts` e `bank_transactions` e `SELECT/INSERT/UPDATE` em `bank_feed_items`, via policies próprias, e `EXECUTE` em `private.materialize_bank_feed` e `private.route_bank_feed_item`; sem `auth`, sem outras tabelas; conexão direta pelo pooler com `postgres.js`, a única do projeto) e não há superfície pública nova: a função tem `verify_jwt = false` mas responde 401 a qualquer chamada sem o header `x-fluxi-sync-token` (comparação em tempo constante).
 
 - **Espaços**: cada item configurado em `PLUGGY_ITEM_IDS` é registrado em `bank_feed_items` e só é sincronizado depois que o usuário escolhe o espaço dele em Configurações → Conexões (menu da conta no painel) (item novo sai como `unassigned` no resumo, sem gravar nada). Os itens que já tinham dados antes da migration `0016_spaces` foram atribuídos ao espaço Pessoal. O módulo da função mudou junto com o schema: depois do merge de `0016`–`0018`, a função **precisa** ser reimplantada (o job `deploy-edge-functions` faz isso; sem o PAT, deploy manual), senão o sync antigo tenta gravar sem `space_id` e falha.
 - **Agenda**: job `pluggy-sync-daily` do `pg_cron` (migration `0015_sync_schedule`), `0 9 * * *` UTC = 06:00 em São Paulo. Lê a URL e o token do Vault (`pluggy_sync_url`, `pluggy_sync_token`) e chama a função com `net.http_post` (timeout 150 s, o limite de inatividade da função).
@@ -135,9 +135,9 @@ Ordem em produção:
 
 Regras: o banco é dono de valor, data, conta, tipo, repetição e "Pago" (re-sincronizados; o app recusa mudar ou excluir esses lançamentos); o usuário, de descrição, categoria, grupo e tags. Transação que o banco removeu (janela de 360 dias) apaga o lançamento. Desmapear ou trocar a conta apaga o que aquela conta do feed materializou e deixa de ancorar a conta antiga (o saldo inicial dela fica como está). Cartão: uma conta de cartão da Pluggy agrega todos os cartões (físicos e virtuais) que dividem o mesmo limite, então todas as transações caem na mesma conta do feed e mapeiam pra UMA conta de crédito do Fluxi; o feed reporta a fatura como positiva (devida) e o ledger guarda dívida negativa, então a âncora é `-balance_cents`.
 
-## Migração para o Data API (dez/2026)
+## Migração para o Data API (dez/2026, concluída)
 
-O app saiu do Drizzle + papel `fluxi_app` para o Data API ([ADR 0001](adr/0001-native-data-api.md)), em expand → contract:
+Registro histórico. O app saiu do Drizzle + papel `fluxi_app` para o Data API ([ADR 0001](adr/0001-native-data-api.md)), em expand → contract:
 
 1. **Antes do merge (uma vez)**: (a) o `SUPABASE_ACCESS_TOKEN` com os escopos de banco acima; (b) alinhar o histórico do CLI com as 36 migrations que o Drizzle já aplicou, senão o `db push` tentaria recriá-las:
 
@@ -158,4 +158,8 @@ O app saiu do Drizzle + papel `fluxi_app` para o Data API ([ADR 0001](adr/0001-n
    As versões vêm do `when` do journal do Drizzle; a `0015_sync_schedule` tinha o mesmo segundo da `0014` e ficou com `20261126002841`.
 
 2. **Merge**: `migrate-production` aplica só a `20261201120000_data_api` (expand: grants, policies em `auth.uid()`, triggers de `updated_at`, views e RPCs); o app antigo segue funcionando até o novo entrar no ar.
-3. **Depois do deploy**: PR de contract remove o `fluxi_app` (papel, policies `*_app`, `private.delete_account(uuid)`), o schema `drizzle` e os grants que ficaram só pra ele; apagar `FLUXI_DATABASE_URL` (Vercel) e `POSTGRES_URL_NON_POOLING` (GitHub).
+3. **Contract** (migration `20261201180000_drop_legacy_runtime_role`): remove o `fluxi_app` (papel, policies `*_app`, grants), `private.delete_account(uuid)` (substituída por `public.delete_own_account()`) e o schema `drizzle`. O `fluxi_sync` e o que o sync usa ficam. Depois do merge: apagar `FLUXI_DATABASE_URL` (Vercel) e `POSTGRES_URL_NON_POOLING` (GitHub), se ainda existirem.
+
+   Escopos que o CI de fato usa no `SUPABASE_ACCESS_TOKEN`: **Database** (leitura e escrita); **Project settings**, **Database config** e **Connection pooling** (leitura); **Edge Functions** (leitura e escrita).
+
+   Stack local com um banco `fluxi_test` migrado antes do contract: o papel ainda tem grants lá e a migration recusa com uma dica; `drop database fluxi_test` (a suíte do sync recria) e rode de novo.

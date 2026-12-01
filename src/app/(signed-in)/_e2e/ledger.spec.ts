@@ -293,7 +293,7 @@ test.describe('ledger critical flow', () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/calendario?modo=mes')
     // The day's chips may cover its middle: click the day itself, wherever it is free.
-    const day = page.locator('button[aria-current="date"]')
+    const day = page.locator('button[aria-current="date"]:visible')
     await expectHydrated(day)
     await day.dispatchEvent('click')
     await expect.poll(() => isOnScreen(page, quickAdd)).toBe(true)

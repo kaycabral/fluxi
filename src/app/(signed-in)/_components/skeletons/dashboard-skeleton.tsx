@@ -12,9 +12,8 @@ import {
   useSkeletonMonth,
   VisualText,
 } from '@/app/(signed-in)/_components/skeletons/parts'
-import { dayLongLabel, monthLabel } from '@/features/ledger/core/format'
+import { monthLabel } from '@/features/ledger/core/format'
 import { BILLS_COUNT_CLASS, BILLS_PREVIEW, BILLS_TABS_CLASS } from '@/features/ledger/core/payments'
-import { useLedgerRefs } from '@/features/ledger/ui/ledger-shell'
 import {
   Card,
   CardAction,
@@ -157,7 +156,6 @@ function BillsSkeleton() {
 
 /** `/painel` loading: the dashboard's cards with their data blank. */
 export function DashboardSkeleton() {
-  const refs = useLedgerRefs()
   const month = useSkeletonMonth()
   const groups = useSkeletonGroups()
   return (
@@ -165,17 +163,7 @@ export function DashboardSkeleton() {
       <LoadingStatus />
       <Main {...SKELETON_ROOT}>
         <>
-          <PageHeaderSkeleton
-            title="Painel"
-            align="end"
-            subtitle={
-              refs === null ? (
-                <TextSkeleton sample="Sexta-feira, 27 de novembro" />
-              ) : (
-                <VisualText text={dayLongLabel(refs.today)} />
-              )
-            }
-          />
+          <PageHeaderSkeleton title="Painel" align="end" />
 
           <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <Stat label="Saldo hoje" twoLines />

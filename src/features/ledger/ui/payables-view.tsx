@@ -94,7 +94,7 @@ function GroupCard({ group, data }: { group: PayableGroup; data: LedgerData }) {
                   <TableCell>
                     <button
                       type="button"
-                      className="hover:text-primary flex items-center gap-1.5 text-left"
+                      className="hover:text-interactive flex items-center gap-1.5 text-left"
                       onClick={() => openEdit(targetFor(data, landing))}
                     >
                       {entry.description}

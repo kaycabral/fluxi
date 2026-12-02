@@ -80,7 +80,7 @@ export function ScheduleList() {
               <span
                 className={cn(
                   'grid size-8 place-items-center rounded-full text-xl',
-                  day === today && 'bg-primary text-primary-foreground',
+                  day === today && 'bg-interactive text-interactive-foreground',
                 )}
               >
                 {Number(day.slice(8, 10))}
@@ -111,7 +111,7 @@ export function ScheduleList() {
         Mostrando transações até {Number(last.slice(8, 10))}{' '}
         {MONTHS_LONG[Number(last.slice(5, 7)) - 1]} {last.slice(0, 4)}.{' '}
         <Link
-          className="text-primary font-medium hover:underline"
+          className="text-interactive font-medium hover:underline"
           href={calendarHref('schedule', shiftDate('schedule', date, 1), account)}
         >
           Ver mais

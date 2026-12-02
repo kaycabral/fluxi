@@ -396,7 +396,7 @@ export function EntryForm({
           aria-label="Detalhes da transação"
           className="bg-card grid max-w-2xl gap-5 rounded-3xl border p-4 md:ml-14 md:p-6"
         >
-          <h2 className="text-primary border-primary w-fit border-b-2 pb-1 text-sm font-medium">
+          <h2 className="text-foreground border-interactive w-fit border-b-2 pb-1 text-sm font-medium">
             Detalhes da transação
           </h2>
           <fieldset disabled={locked} aria-label="Dados do banco" className="contents">

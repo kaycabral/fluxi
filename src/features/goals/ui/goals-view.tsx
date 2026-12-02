@@ -187,7 +187,7 @@ function Suggestions({
       {offers.map((offer) => (
         <div
           key={offer.kind}
-          className="border-primary/40 bg-primary/5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed p-3"
+          className="border-interactive/40 bg-interactive/5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed p-3"
         >
           <div className="grid min-w-0 gap-0.5">
             <span className="text-muted-foreground text-xs">Sugestão</span>
@@ -344,7 +344,7 @@ function PotCard({
   )
 }
 
-const SLICE_TONES = ['bg-emerald-500', 'bg-indigo-500', 'bg-amber-500', 'bg-rose-500', 'bg-sky-500']
+const SLICE_TONES = ['bg-chart-1', 'bg-chart-2', 'bg-chart-3', 'bg-chart-4', 'bg-chart-5']
 
 function PotNote({ pot }: { pot: PotSummary }) {
   if (pot.potCents === 0 && pot.plans.length > 0) {
@@ -390,7 +390,7 @@ function GoalRow({
     <button
       type="button"
       onClick={() => onOpen(goal)}
-      className="hover:border-primary/50 focus-visible:ring-ring grid w-full gap-1.5 rounded-lg border p-3 text-left outline-none focus-visible:ring-2"
+      className="hover:border-interactive/50 focus-visible:ring-ring grid w-full gap-1.5 rounded-lg border p-3 text-left outline-none focus-visible:ring-2"
     >
       <span className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2">

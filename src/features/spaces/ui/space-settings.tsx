@@ -2,7 +2,6 @@
 
 import { updateSpaceAction } from '@/features/spaces/adapters/actions/spaces'
 import {
-  isSpaceIcon,
   SPACE_ICON_LABELS,
   SPACE_ICONS,
   type Space,
@@ -23,13 +22,11 @@ export function SpaceIconPicker({
   disabled?: boolean
 }) {
   return (
-    <IconPicker
+    <IconPicker<SpaceIconKey>
       aria-label="Ícone"
       value={value}
       disabled={disabled}
-      onValueChange={(next) => {
-        if (isSpaceIcon(next)) onChange(next)
-      }}
+      onValueChange={onChange}
       options={SPACE_ICONS.map((key) => ({
         value: key,
         label: SPACE_ICON_LABELS[key],

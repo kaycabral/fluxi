@@ -1,13 +1,15 @@
 'use client'
 
 import { useGoogleSignIn } from '@/hooks/use-google-sign-in'
-import { Button } from '@cbrl/design'
+import { GoogleIcon, SocialButton } from '@cbrl/design'
 
 export function SignInButton() {
   const { signIn, loading } = useGoogleSignIn()
   return (
-    <Button size="lg" onClick={() => void signIn()} disabled={loading}>
-      {loading ? 'Conectando…' : 'Entrar com Google'}
-    </Button>
+    <div className="w-full max-w-xs">
+      <SocialButton icon={<GoogleIcon />} onClick={() => void signIn()} disabled={loading}>
+        {loading ? 'Conectando…' : 'Continuar com Google'}
+      </SocialButton>
+    </div>
   )
 }

@@ -18,7 +18,7 @@ describe('SignInButton', () => {
   it('starts the Google sign-in', async () => {
     render(<SignInButton />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Entrar com Google' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar com Google' }))
     expect(signIn).toHaveBeenCalledOnce()
   })
 

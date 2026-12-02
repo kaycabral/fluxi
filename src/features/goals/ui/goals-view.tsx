@@ -56,7 +56,7 @@ const STATUS: Record<GoalStatus, { label: string; className: string }> = {
   late: { label: 'Fora do prazo', className: 'bg-destructive/10 text-destructive' },
   remainder: {
     label: 'Recebe o resto',
-    className: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300',
+    className: 'bg-data-9/10 text-data-9',
   },
 }
 

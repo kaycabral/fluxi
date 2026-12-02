@@ -1,7 +1,7 @@
 import { addMonths, type Month } from './month'
 import type { MonthTotals } from './projection'
 import {
-  GROUP_COLORS,
+  OFFERED_GROUP_COLORS,
   type BudgetGroup,
   type BudgetGroupColor,
   type BudgetGroupGoal,
@@ -187,8 +187,8 @@ export function nextBudgetGroupColor(
 ): BudgetGroupColor {
   const used = new Set(budgetGroups.map((p) => p.color))
   return (
-    GROUP_COLORS.find((color) => !used.has(color)) ??
-    GROUP_COLORS[budgetGroups.length % GROUP_COLORS.length] ??
+    OFFERED_GROUP_COLORS.find((color) => !used.has(color)) ??
+    OFFERED_GROUP_COLORS[budgetGroups.length % OFFERED_GROUP_COLORS.length] ??
     'slate'
   )
 }

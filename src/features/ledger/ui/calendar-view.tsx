@@ -25,7 +25,7 @@ import {
   AppBarActions,
   AppBarButton,
   Button,
-  Calendar,
+  DatePickerButton,
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
@@ -35,20 +35,10 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
   FloatingAction,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
   SegmentedControl,
   SegmentedControlItem,
 } from '@cbrl/design'
-import {
-  CalendarDays,
-  CalendarRange,
-  ChevronLeft,
-  ChevronRight,
-  Plus,
-  Settings2,
-} from 'lucide-react'
+import { CalendarRange, ChevronLeft, ChevronRight, Plus, Settings2 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useOptimistic, useState, useTransition } from 'react'
@@ -261,11 +251,18 @@ export function CalendarView({
                 </SegmentedControlItem>
               ))}
             </SegmentedControl>
-            <DateJump
-              date={date}
-              onPick={(day) => {
-                go(view, day)
-                if (day === null) window.dispatchEvent(new Event(CALENDAR_TODAY_EVENT))
+            <DatePickerButton
+              label="Ir para a data"
+              align="end"
+              className="max-md:hidden"
+              value={fromIso(date)}
+              today={() => fromIso(today)}
+              onValueChange={(picked) => {
+                const day = toIso(picked)
+                if (day === today) {
+                  go(view, null)
+                  window.dispatchEvent(new Event(CALENDAR_TODAY_EVENT))
+                } else go(view, day)
               }}
             />
             <ViewMenu
@@ -303,50 +300,6 @@ export function CalendarView({
 
 /** The views the toolbar's segmented control offers (the rest live in the view menu). */
 const SEGMENT_VIEWS: readonly CalendarViewMode[] = ['day', 'week', 'month']
-
-/** Claude's date jump: a calendar icon opening a month picker with "Hoje" at the foot. */
-function DateJump({
-  date,
-  onPick,
-}: {
-  date: string
-  /** The picked `YYYY-MM-DD`, or `null` for today. */
-  onPick: (day: string | null) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const pick = (day: string | null) => {
-    setOpen(false)
-    onPick(day)
-  }
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon-lg"
-          aria-label="Ir para a data"
-          className="max-md:hidden"
-        >
-          <CalendarDays />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-auto p-2">
-        <Calendar
-          mode="single"
-          selected={fromIso(date)}
-          defaultMonth={fromIso(date)}
-          required
-          onSelect={(day: Date) => pick(toIso(day))}
-        />
-        <div className="flex justify-end border-t pt-2">
-          <Button variant="ghost" size="sm" onClick={() => pick(null)}>
-            Hoje
-          </Button>
-        </div>
-      </PopoverContent>
-    </Popover>
-  )
-}
 
 function fromIso(iso: string): Date {
   return new Date(`${iso}T00:00:00`)

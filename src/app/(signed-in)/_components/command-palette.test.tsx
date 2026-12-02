@@ -1,3 +1,4 @@
+import { useCommandShortcut } from '@cbrl/design'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -16,8 +17,13 @@ vi.mock('./settings-modal', () => ({
   },
 }))
 
+function Harness() {
+  const [open, setOpen] = useCommandShortcut()
+  return <CommandPalette open={open} onOpenChange={setOpen} />
+}
+
 function renderPalette() {
-  render(<CommandPalette />)
+  render(<Harness />)
 }
 
 describe('CommandPalette', () => {

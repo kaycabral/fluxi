@@ -10,7 +10,7 @@ const redirect = vi.fn<(url: string) => never>()
 vi.mock('next/server', () => ({ connection: () => Promise.resolve() }))
 vi.mock('next/navigation', () => ({ redirect: (url: string) => redirect(url) }))
 vi.mock('./_components/sign-in-button', () => ({
-  SignInButton: () => <button type="button">Entrar com Google</button>,
+  SignInButton: () => <button type="button">Continuar com Google</button>,
 }))
 
 describe('landing page', () => {
@@ -23,7 +23,7 @@ describe('landing page', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Fluxi' })).toBeInTheDocument()
     expect(screen.getByText(/transações recorrentes/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Entrar com Google' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continuar com Google' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Privacidade' })).toHaveAttribute(
       'href',
       '/privacidade',

@@ -305,6 +305,12 @@ describe('SearchView', () => {
     expect(screen.getByText('Nenhuma transação ainda')).toBeInTheDocument()
   })
 
+  it('suggests the first kinds to create on an empty ledger', async () => {
+    renderSearch({}, { ...sampleData(), entries: [] })
+    await userEvent.click(screen.getByRole('button', { name: /Transferência/ }))
+    expect(await screen.findByRole('dialog', { name: 'Nova transação' })).toBeInTheDocument()
+  })
+
   it('points to account creation when the space has no account', () => {
     renderSearch({}, { ...sampleData(), entries: [], accounts: [] })
     expect(screen.getByText('Nenhuma conta ainda')).toBeInTheDocument()

@@ -21,7 +21,7 @@ import {
 import { DEFAULT_BUDGET_GROUPS } from './defaults'
 import { makeEntry } from './fixtures'
 import { projectMonths } from './projection'
-import type { BudgetGroup, BudgetVersion } from './types'
+import { OFFERED_GROUP_COLORS, type BudgetGroup, type BudgetVersion } from './types'
 
 // A six-group, 90% budget (independent of today's defaults).
 const LEGACY_GROUPS = [
@@ -208,8 +208,11 @@ describe('budgetMonths', () => {
 
 describe('new budget groups', () => {
   it('takes the first unused color, cycling when all are taken', () => {
-    expect(nextBudgetGroupColor(budgetGroups)).toBe('sky')
+    // `sky` shares the blue data hue, so the picker skips it.
+    expect(nextBudgetGroupColor(budgetGroups)).toBe('rose')
     expect(nextBudgetGroupColor([])).toBe('violet')
+    const allTaken = OFFERED_GROUP_COLORS.map((color) => ({ color }))
+    expect(nextBudgetGroupColor(allTaken)).toBe('violet')
   })
 
   it('makes keys the database accepts', () => {

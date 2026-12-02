@@ -9,7 +9,6 @@ import {
   CommandItem,
   CommandList,
   CommandShortcut,
-  useCommandShortcut,
 } from '@cbrl/design'
 import {
   CalendarDays,
@@ -35,10 +34,16 @@ const PAGES: { href: Route; label: string; icon: typeof Plus }[] = [
 
 /**
  * ⌘K / Ctrl+K: the app's search palette (Claude's "Procurar"): jump to a page
- * or run a key action.
+ * or run a key action. The open state lives with the shell, whose sidebar
+ * "Procurar" row opens it too (`useCommandShortcut` there).
  */
-export function CommandPalette() {
-  const [open, setOpen] = useCommandShortcut()
+export function CommandPalette({
+  open,
+  onOpenChange: setOpen,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
   const router = useRouter()
   const { openNew } = useLedgerUi()
   const run = (action: () => void) => {

@@ -179,7 +179,6 @@ function BudgetGroupsThisMonth({
       <EmptyState
         title="Sem metas para este mês"
         description="Crie uma versão do orçamento que valha a partir deste mês."
-        className="py-6"
       />
     )
   }

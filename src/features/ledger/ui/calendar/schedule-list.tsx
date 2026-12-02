@@ -9,7 +9,7 @@ import {
 } from '@/features/ledger/core/calendar-views'
 import { daysInMonth } from '@/features/ledger/core/month'
 import { paymentFor } from '@/features/ledger/core/payments'
-import { cn } from '@cbrl/design'
+import { cn, EmptyState } from '@cbrl/design'
 import Link from 'next/link'
 import { calendarHref, useCalendar, visibleLandings } from './context'
 import { EventChip } from './event-chip'
@@ -102,11 +102,7 @@ export function ScheduleList() {
           </li>
         ))}
       </ol>
-      {rows.length === 0 && (
-        <p className="text-muted-foreground p-6 text-center text-sm">
-          Nenhuma transação neste período.
-        </p>
-      )}
+      {rows.length === 0 && <EmptyState title="Nenhuma transação neste período." />}
       <p className="text-muted-foreground px-3 py-4 text-sm">
         Mostrando transações até {Number(last.slice(8, 10))}{' '}
         {MONTHS_LONG[Number(last.slice(5, 7)) - 1]} {last.slice(0, 4)}.{' '}

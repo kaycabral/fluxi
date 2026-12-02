@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
   cn,
+  EmptyState,
   Input,
   Label,
   Switch,
@@ -366,9 +367,7 @@ export function AccountsView(props: AccountsViewProps) {
               </div>
             </CardHeader>
             <CardContent>
-              {own.length === 0 && (
-                <p className="text-muted-foreground text-sm">Nenhuma conta neste banco ainda.</p>
-              )}
+              {own.length === 0 && <EmptyState title="Nenhuma conta neste banco ainda." />}
               {own.map((account) => (
                 <AccountRow
                   key={`${account.id}-${account.name}-${account.type}-${account.openingBalanceCents}-${account.archived}`}

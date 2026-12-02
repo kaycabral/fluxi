@@ -135,7 +135,7 @@ describe('SearchFiltersMenu', () => {
     expect(onChange).toHaveBeenCalledWith({ tag: 'casa' })
   })
 
-  it('hides Tag without tags and clears only when something is set', async () => {
+  it('hides Tag without tags and offers clearing only when something is set', async () => {
     const data = sampleData()
     const { onClear } = renderMenu(
       {},
@@ -143,9 +143,7 @@ describe('SearchFiltersMenu', () => {
     )
     await userEvent.click(screen.getByRole('button', { name: /^Filtros/ }))
     expect(screen.queryByRole('menuitem', { name: /^Tag/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: 'Limpar filtros' })).toHaveAttribute(
-      'data-disabled',
-    )
+    expect(screen.queryByRole('menuitem', { name: 'Limpar filtros' })).not.toBeInTheDocument()
     expect(onClear).not.toHaveBeenCalled()
   })
 })

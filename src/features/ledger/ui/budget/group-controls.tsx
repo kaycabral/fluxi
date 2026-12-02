@@ -60,9 +60,7 @@ export function ColorPicker({ budgetGroup }: { budgetGroup: BudgetGroup }) {
   const [open, setOpen] = useState(false)
   const [, run] = useAction()
   const pick = (color: BudgetGroupColor) => {
-    // Picking the color already chosen just closes the popover.
     setOpen(false)
-    if (color === budgetGroup.color) return
     run(() => updateBudgetGroupAction({ key: budgetGroup.key, color }))
   }
   return (

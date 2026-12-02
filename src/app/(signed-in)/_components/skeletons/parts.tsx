@@ -222,7 +222,7 @@ export function TrafficLightSkeleton({ span, before }: { span: number; before: n
       <div className="flex items-center justify-end gap-2">
         <div className="flex items-center gap-1">
           <Skeleton className="size-7" />
-          <Skeleton className="h-7 w-[50px]" />
+          <Skeleton className="h-7 w-12.5" />
           <Skeleton className="size-7" />
         </div>
       </div>

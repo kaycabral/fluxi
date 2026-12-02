@@ -113,10 +113,7 @@ export function MonthGrid() {
         style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
       >
         {weekdayLabels.map((label) => (
-          <div
-            key={label}
-            className="text-muted-foreground py-1 text-center text-[0.7rem] font-medium"
-          >
+          <div key={label} className="text-muted-foreground py-1 text-center text-xs font-medium">
             {label}
           </div>
         ))}
@@ -223,7 +220,7 @@ function MonthDay({
           side={side}
           align="start"
           {...POPUP_PLACEMENT}
-          className={cn('w-[min(26rem,calc(100vw-2rem))]', POPUP_CLASS)}
+          className={POPUP_CLASS}
           onOpenAutoFocus={(event) => {
             event.preventDefault()
             document.getElementById('quick-description')?.focus()
@@ -238,7 +235,7 @@ function MonthDay({
       <div className="pointer-events-none relative flex h-6 shrink-0 items-center justify-end pl-10">
         <span
           className={cn(
-            'text-muted-foreground hidden truncate text-[0.7rem] tabular-nums sm:inline',
+            'text-muted-foreground hidden truncate text-xs tabular-nums sm:inline',
             negative && 'text-destructive font-medium',
           )}
         >

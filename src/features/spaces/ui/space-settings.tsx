@@ -8,7 +8,7 @@ import {
   type SpaceIconKey,
 } from '@/features/spaces/core/space'
 import { SpaceIcon } from '@/features/spaces/ui/space-icon'
-import { Button, cn, Input, SettingsGroup, SettingsItem, useAutosaveForm } from '@cbrl/design'
+import { Input, SettingsGroup, SettingsItem, useAutosaveForm } from '@cbrl/design'
 import { useState } from 'react'
 
 /** The icons a space can wear, as a radio group of icon buttons. */
@@ -24,23 +24,19 @@ export function SpaceIconPicker({
   return (
     <div role="radiogroup" aria-label="Ícone" className="grid grid-cols-5 gap-2">
       {SPACE_ICONS.map((key) => (
-        <Button
+        <button
           key={key}
           type="button"
           role="radio"
-          variant="outline"
-          size="icon"
           disabled={disabled}
           aria-checked={value === key}
           aria-label={SPACE_ICON_LABELS[key]}
           title={SPACE_ICON_LABELS[key]}
           onClick={() => onChange(key)}
-          className={cn(
-            value === key && 'border-interactive bg-interactive/10 ring-interactive/40 ring-2',
-          )}
+          className="border-border-subtle hover:bg-accent focus-visible:ring-ring/50 aria-checked:border-interactive aria-checked:ring-interactive aria-checked:[&_svg]:text-foreground ease-standard grid size-9 place-items-center rounded-lg border transition-colors duration-150 outline-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50 aria-checked:ring-1"
         >
           <SpaceIcon icon={key} />
-        </Button>
+        </button>
       ))}
     </div>
   )

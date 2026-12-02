@@ -72,6 +72,22 @@ function renderSidebar(legacyScreens = true, defaultOpen = true, current: Space 
 }
 
 describe('AppSidebar', () => {
+  it('opens the search palette with Ctrl+K, listing the pages and key actions', async () => {
+    renderSidebar()
+    await userEvent.keyboard('{Control>}k{/Control}')
+    const palette = await screen.findByRole('dialog', { name: 'Procurar' })
+    expect(within(palette).getByRole('option', { name: /Calendário/ })).toBeInTheDocument()
+    await userEvent.click(within(palette).getByRole('option', { name: /Nova transação/ }))
+    expect(await screen.findByRole('dialog', { name: 'Nova transação' })).toBeInTheDocument()
+  })
+
+  it('goes to a page from the search palette', async () => {
+    renderSidebar()
+    await userEvent.keyboard('{Control>}k{/Control}')
+    await userEvent.click(await screen.findByRole('option', { name: /Orçamento/ }))
+    expect(screen.queryByRole('dialog', { name: 'Procurar' })).not.toBeInTheDocument()
+  })
+
   it('lists the dashboard, calendar, entries, budget and goals, marking the current page', () => {
     renderSidebar()
     const nav = screen.getByRole('navigation', { name: 'Seções' })

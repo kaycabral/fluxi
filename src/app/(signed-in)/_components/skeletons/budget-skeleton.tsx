@@ -43,7 +43,7 @@ function GroupsCardSkeleton() {
           <VisualText text="Cada grupo recebe uma fatia da renda do mês. A soma não passa de 100%." />
         </CardDescription>
         <CardAction className="flex items-center gap-1">
-          <Skeleton className="h-8 w-[167px]" />
+          <Skeleton className="h-8 w-42" />
           <span className="text-muted-foreground grid size-7 place-items-center [&_svg]:size-4">
             <MoreHorizontal />
           </span>
@@ -54,7 +54,7 @@ function GroupsCardSkeleton() {
           <div className="text-muted-foreground text-xs">
             <TextSkeleton sample="Versão em vigor de dez/26 em diante" />
           </div>
-          <Skeleton className="h-5 w-[118px] rounded-4xl" />
+          <Skeleton className="h-5 w-30 rounded-4xl" />
         </div>
         <Skeleton className="h-3 rounded-full" />
         <ul className="grid gap-3">

@@ -32,7 +32,7 @@ export function BankLogo({ name, size = 'default', className }: BankLogoProps) {
         <AvatarImage src={`/banks/${slug}.svg`} alt="" className="object-contain" />
       )}
       <AvatarFallback
-        className={cn(size === 'sm' && 'text-[10px] font-medium', institutionColor(name))}
+        className={cn(size === 'sm' && 'text-xs font-medium', institutionColor(name))}
       >
         {initials(name)}
       </AvatarFallback>

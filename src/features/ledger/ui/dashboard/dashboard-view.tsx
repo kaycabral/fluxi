@@ -139,7 +139,7 @@ function BalanceChart({ balances, today }: { balances: MonthBalance[]; today: Mo
             )
           })}
         </div>
-        <div className="text-muted-foreground flex gap-1 text-[10px]">
+        <div className="text-muted-foreground flex gap-1 text-xs">
           {balances.map((b) => (
             <span
               key={b.month}

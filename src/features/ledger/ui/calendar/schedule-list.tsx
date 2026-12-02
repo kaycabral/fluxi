@@ -85,7 +85,7 @@ export function ScheduleList() {
               >
                 {Number(day.slice(8, 10))}
               </span>
-              <span className="text-muted-foreground text-[0.65rem] font-medium">
+              <span className="text-muted-foreground text-xs font-medium">
                 {MONTHS_SHORT[Number(day.slice(5, 7)) - 1]}, {WEEKDAYS_SHORT[weekdayOf(day)]}
               </span>
             </div>

@@ -9,7 +9,7 @@ import {
 } from '@/features/ledger/core/calendar-views'
 import { dayLongLabel } from '@/features/ledger/core/format'
 import { formatAmountFromCents } from '@cbrl/br/money'
-import { cn, Popover, PopoverContent, PopoverTrigger } from '@cbrl/design'
+import { cn, Popover, PopoverContent, PopoverTrigger, Typography } from '@cbrl/design'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { CALENDAR_TODAY_EVENT, POPUP_CLASS, POPUP_PLACEMENT, useCalendar } from './context'
 import { DayPanel } from './day-panel'
@@ -80,7 +80,9 @@ function MiniMonth({ name, month }: { name: string; month: string }) {
   return (
     <section aria-label={name} data-month={month} className="grid gap-1">
       <div className="flex items-baseline justify-between gap-2 px-1">
-        <h2 className="text-sm font-medium">{name}</h2>
+        <Typography variant="section" as="h2">
+          {name}
+        </Typography>
         {endBalance !== null && (
           <span
             aria-label={`Saldo no fim de ${name}`}
@@ -93,7 +95,7 @@ function MiniMonth({ name, month }: { name: string; month: string }) {
           </span>
         )}
       </div>
-      <div className="grid grid-cols-7 text-center text-[0.7rem]">
+      <div className="grid grid-cols-7 text-center text-xs">
         {WEEKDAY_INITIALS.map((initial, i) => (
           <span key={`${initial}-${i}`} className="text-muted-foreground py-1">
             {initial}

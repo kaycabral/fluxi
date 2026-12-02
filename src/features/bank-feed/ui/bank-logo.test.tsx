@@ -19,6 +19,6 @@ describe('BankLogo', () => {
       'data-bank-logo',
       'initials',
     )
-    expect(screen.getByText('VA')).toHaveClass('text-[10px]')
+    expect(screen.getByText('VA')).toHaveClass('text-xs')
   })
 })

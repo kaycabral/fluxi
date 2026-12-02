@@ -348,6 +348,11 @@ describe('searchOccurrences by money bucket', () => {
 })
 
 describe('activeFilters', () => {
+  it('names a budget group without the space groups at hand', () => {
+    const { budgetGroups: _unused, ...bare } = ctx
+    expect(activeFilters({ ...base, budgetGroup: 'comfort' }, bare)).toHaveLength(1)
+  })
+
   it('describes the filters in use', () => {
     expect(activeFilters(base, ctx)).toEqual([])
     const chips = activeFilters(

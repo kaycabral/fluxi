@@ -114,8 +114,8 @@ function BalanceChart({ balances, today }: { balances: MonthBalance[]; today: Mo
                       {cents > 0 && (
                         <div
                           className={cn(
-                            'bg-primary/70 min-h-1 w-full rounded-t-sm',
-                            b.month === today && 'bg-primary',
+                            'bg-interactive/40 min-h-1 w-full rounded-t-sm',
+                            b.month === today && 'bg-interactive',
                           )}
                           style={{ height }}
                         />

@@ -30,7 +30,7 @@ export function DayPanel({ date, onClose }: { date: string; onClose: () => void 
           <span
             className={cn(
               'grid size-11 place-items-center rounded-full text-2xl',
-              date === today && 'bg-primary text-primary-foreground',
+              date === today && 'bg-interactive text-interactive-foreground',
             )}
           >
             {Number(date.slice(8, 10))}

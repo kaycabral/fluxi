@@ -35,7 +35,9 @@ export function SpaceIconPicker({
           aria-label={SPACE_ICON_LABELS[key]}
           title={SPACE_ICON_LABELS[key]}
           onClick={() => onChange(key)}
-          className={cn(value === key && 'border-primary bg-primary/10 ring-primary/40 ring-2')}
+          className={cn(
+            value === key && 'border-interactive bg-interactive/10 ring-interactive/40 ring-2',
+          )}
         >
           <SpaceIcon icon={key} />
         </Button>

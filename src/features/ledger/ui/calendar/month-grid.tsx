@@ -193,7 +193,7 @@ function MonthDay({
       className={cn(
         'relative flex min-h-0 min-w-0 flex-col gap-0.5 overflow-hidden border-r border-b p-1',
         negative && 'bg-destructive/5',
-        over && 'bg-primary/10 ring-primary ring-2 ring-inset',
+        over && 'bg-interactive/10 ring-interactive ring-2 ring-inset',
       )}
     >
       <Popover open={quick} onOpenChange={(open) => openQuick(open ? date : null)}>
@@ -211,7 +211,8 @@ function MonthDay({
                 'grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-xs font-medium',
                 inMonth ? 'text-foreground' : 'text-muted-foreground',
                 'group-hover/day:bg-muted',
-                isToday && 'bg-primary text-primary-foreground group-hover/day:bg-primary/90',
+                isToday &&
+                  'bg-interactive text-interactive-foreground group-hover/day:bg-interactive-hover',
               )}
             >
               {dayNumberLabel(date)}
@@ -254,7 +255,7 @@ function MonthDay({
           />
         ))}
         {quick && (
-          <span className="bg-primary text-primary-foreground h-5 truncate rounded px-1.5 text-xs leading-5">
+          <span className="bg-interactive text-interactive-foreground h-5 truncate rounded px-1.5 text-xs leading-5">
             (Sem descrição)
           </span>
         )}

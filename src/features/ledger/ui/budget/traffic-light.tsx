@@ -80,7 +80,7 @@ export function monthColumnsFor(width: number): number | null {
  * `groupWidth + min × monthWidth` the table scrolls.
  */
 export const TABLE_CLASS = 'min-w-[350px] table-fixed text-sm'
-export const GROUP_COLUMN_CLASS = 'bg-card sticky left-0 z-10 w-[150px]'
+export const GROUP_COLUMN_CLASS = 'bg-card sticky left-0 z-10 w-37.5'
 
 /**
  * Before the card is measured (server render, first paint) the table carries

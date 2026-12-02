@@ -21,10 +21,11 @@ import { MoneyInput } from '@/features/ledger/ui/money-input'
 import { parseBRLInput } from '@cbrl/br/money'
 import {
   Button,
-  cn,
   CreateDialog,
   Input,
   Label,
+  RadioCard,
+  RadioCardGroup,
   Select,
   SelectContent,
   SelectItem,
@@ -62,6 +63,7 @@ type Draft = {
   accountId: string
 }
 
+const KINDS = ['purchase', 'recurring', 'emergency', 'independence'] as const
 const NO_ACCOUNT = 'none'
 const cents = (value: string) => parseBRLInput(value) ?? 0
 const typed = (c: number | null) => (c === null || c === 0 ? '' : brl(c).replace('R$', '').trim())
@@ -188,31 +190,31 @@ export function GoalDialog({
       className="md:max-h-[90svh] md:max-w-xl md:overflow-y-auto"
     >
       {goal === null && (
-        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo">
-          {(['purchase', 'recurring', 'emergency', 'independence'] as const).map((kind) => (
-            <button
+        <RadioCardGroup
+          className="grid-cols-2"
+          aria-label="Tipo"
+          value={draft.kind}
+          onValueChange={(value) => {
+            // Narrow the radio's string back to a kind without a type assertion.
+            for (const kind of KINDS) {
+              if (kind !== value) continue
+              set({
+                kind,
+                budgetGroup: groupFor(kind, groups, draft.budgetGroup),
+                name: draft.name === '' || isKindName(draft.name) ? defaultName(kind) : draft.name,
+              })
+            }
+          }}
+        >
+          {KINDS.map((kind) => (
+            <RadioCard
               key={kind}
-              type="button"
-              role="radio"
-              aria-checked={draft.kind === kind}
-              onClick={() =>
-                set({
-                  kind,
-                  budgetGroup: groupFor(kind, groups, draft.budgetGroup),
-                  name:
-                    draft.name === '' || isKindName(draft.name) ? defaultName(kind) : draft.name,
-                })
-              }
-              className={cn(
-                'focus-visible:ring-ring grid rounded-lg border p-2.5 text-left text-sm outline-none focus-visible:ring-2',
-                draft.kind === kind && 'border-primary bg-primary/5',
-              )}
-            >
-              <span className="font-medium">{KIND_LABELS[kind]}</span>
-              <span className="text-muted-foreground text-xs">{KIND_HINTS[kind]}</span>
-            </button>
+              value={kind}
+              title={KIND_LABELS[kind]}
+              description={KIND_HINTS[kind]}
+            />
           ))}
-        </div>
+        </RadioCardGroup>
       )}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">

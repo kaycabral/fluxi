@@ -125,12 +125,13 @@ function MiniDay({ date, inMonth }: { date: string; inMonth: boolean }) {
             'hover:bg-muted relative mx-auto grid size-7 place-items-center rounded-full',
             !inMonth && 'text-muted-foreground/60',
             negative && 'text-destructive font-semibold',
-            date === today && 'bg-primary text-primary-foreground hover:bg-primary/90',
+            date === today &&
+              'bg-interactive text-interactive-foreground hover:bg-interactive-hover',
           )}
         >
           {Number(date.slice(8, 10))}
           {hasEntries && (
-            <span className="bg-primary absolute bottom-0.5 size-1 rounded-full" aria-hidden />
+            <span className="bg-interactive absolute bottom-0.5 size-1 rounded-full" aria-hidden />
           )}
         </button>
       </PopoverTrigger>

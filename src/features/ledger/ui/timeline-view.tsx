@@ -86,7 +86,7 @@ export function TimelineView({ data, window, today }: Props) {
                         aria-pressed={m.month === selected}
                         className={cn(
                           'font-medium',
-                          m.month === selected && 'text-primary bg-primary/10',
+                          m.month === selected && 'text-interactive bg-interactive/10',
                         )}
                         onClick={() => setSelected(m.month)}
                       >
@@ -127,7 +127,7 @@ export function TimelineView({ data, window, today }: Props) {
                     <ValueCell key={m.month} cents={m.totals.netCents} tone />
                   ))}
                 </tr>
-                <tr className="bg-primary/10 border-b font-semibold">
+                <tr className="bg-muted border-b font-semibold">
                   <td
                     className={cn(
                       firstColClass,
@@ -153,7 +153,7 @@ export function TimelineView({ data, window, today }: Props) {
                       <td className={firstColClass}>
                         <button
                           type="button"
-                          className="hover:text-primary inline-flex items-center gap-1"
+                          className="hover:text-interactive inline-flex items-center gap-1"
                           aria-expanded={open}
                           aria-label={`Mostrar contas de ${bank.name}`}
                           onClick={() => setExpanded((e) => ({ ...e, [bank.id]: !open }))}

@@ -49,7 +49,7 @@ function ColumnHeader({ date }: { date: string }) {
       <span
         className={cn(
           'text-[0.7rem] font-medium',
-          isToday ? 'text-primary' : 'text-muted-foreground',
+          isToday ? 'text-interactive' : 'text-muted-foreground',
         )}
       >
         {WEEKDAY_SHORT[weekdayOf(date)]}
@@ -57,7 +57,7 @@ function ColumnHeader({ date }: { date: string }) {
       <span
         className={cn(
           'grid size-11 place-items-center rounded-full text-2xl',
-          isToday && 'bg-primary text-primary-foreground',
+          isToday && 'bg-interactive text-interactive-foreground',
         )}
         aria-current={isToday ? 'date' : undefined}
       >
@@ -101,7 +101,7 @@ function Column({ date }: { date: string }) {
         setDragged(null)
         if (landing !== null && canDrop) moveTo(landing, date)
       }}
-      className={cn('relative min-h-full border-r p-1', over && 'bg-primary/10')}
+      className={cn('relative min-h-full border-r p-1', over && 'bg-interactive/10')}
     >
       <Popover open={quick} onOpenChange={(open) => openQuick(open ? date : null)}>
         <PopoverPrimitive.Anchor virtualRef={anchor.virtual} />
@@ -138,7 +138,7 @@ function Column({ date }: { date: string }) {
           />
         ))}
         {quick && (
-          <span className="bg-primary text-primary-foreground h-5 truncate rounded px-1.5 text-xs leading-5">
+          <span className="bg-interactive text-interactive-foreground h-5 truncate rounded px-1.5 text-xs leading-5">
             (Sem descrição)
           </span>
         )}

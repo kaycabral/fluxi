@@ -70,7 +70,7 @@ function Stat({
         {twoLines ? (
           // "Saldo hoje": the bank avatars, then the update status.
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Skeleton className="h-6 w-[88px] rounded-full" />
+            <Skeleton className="h-6 w-22 rounded-full" />
             <span>
               <TextSkeleton sample="Aguardando a 1ª atualização" />
             </span>
@@ -134,7 +134,7 @@ function BillsSkeleton() {
                     </span>
                   </span>
                   {/* `PayButton`: compact (icon only) until the list is @sm wide. */}
-                  <Skeleton className="h-7 w-[60px] shrink-0 @sm:w-[124px]" />
+                  <Skeleton className="h-7 w-15 shrink-0 @sm:w-31" />
                 </li>
               ))}
             </ul>
@@ -213,7 +213,7 @@ export function DashboardSkeleton() {
           </div>
 
           <div className="grid items-start gap-4 lg:grid-cols-3">
-            <Card className="h-[22rem] min-w-0 lg:col-span-2">
+            <Card className="h-88 min-w-0 lg:col-span-2">
               <CardHeader>
                 <CardTitle asChild>
                   <h2>
@@ -230,7 +230,7 @@ export function DashboardSkeleton() {
               </CardContent>
             </Card>
 
-            <Card className="min-h-[22rem] min-w-0">
+            <Card className="min-h-88 min-w-0">
               <CardHeader>
                 <CardTitle asChild>
                   <h2>

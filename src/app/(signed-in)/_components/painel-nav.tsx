@@ -26,7 +26,7 @@ export function PainelNav() {
               aria-current={active ? 'page' : undefined}
               className={cn(
                 'text-muted-foreground hover:text-foreground border-b-2 border-transparent px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors',
-                active && 'text-foreground border-primary',
+                active && 'text-foreground border-interactive',
               )}
             >
               {link.label}

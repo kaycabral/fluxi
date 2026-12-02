@@ -128,14 +128,7 @@ export function TimelineView({ data, window, today }: Props) {
                   ))}
                 </tr>
                 <tr className="bg-muted border-b font-semibold">
-                  <td
-                    className={cn(
-                      firstColClass,
-                      'bg-[color-mix(in_oklab,var(--primary)_10%,var(--card))]',
-                    )}
-                  >
-                    Saldo total
-                  </td>
+                  <td className={cn(firstColClass, 'bg-muted')}>Saldo total</td>
                   {months.map((m) => (
                     <ValueCell
                       key={m.month}

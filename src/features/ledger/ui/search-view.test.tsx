@@ -297,6 +297,12 @@ describe('SearchView', () => {
     expect(remembered()).toEqual(EMPTY_SEARCH_QUERY)
   })
 
+  it('clears every filter from the filtered-empty state', async () => {
+    renderSearch({ text: 'inexistente' })
+    await userEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }))
+    expect(remembered()).toEqual(EMPTY_SEARCH_QUERY)
+  })
+
   it('tells nothing matched apart from an empty ledger', () => {
     const { unmount } = renderSearch({ text: 'inexistente' })
     expect(screen.getByText('Nenhuma transação corresponde a esses filtros.')).toBeInTheDocument()

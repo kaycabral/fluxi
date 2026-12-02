@@ -99,7 +99,7 @@ test.describe('signed out', () => {
   test('the landing button starts the Google sign-in', async ({ page }) => {
     await page.goto('/')
     const signIn = waitForGoogleSignIn(page)
-    await page.getByRole('button', { name: 'Entrar com Google' }).click()
+    await page.getByRole('button', { name: 'Continuar com Google' }).click()
     await expect(signIn).resolves.toEqual({ callbackPath: '/auth/callback', next: '/' })
   })
 })

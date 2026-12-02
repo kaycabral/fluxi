@@ -12,6 +12,7 @@ import {
   DropdownMenuShortcut,
   SidebarMenu,
   SidebarMenuItem,
+  useCommandShortcut,
 } from '@cbrl/design'
 import { History, LogOut, Settings } from 'lucide-react'
 import Link from 'next/link'
@@ -62,6 +63,7 @@ export function AppSidebar({
   const pathname = usePathname()
   const signOut = useSignOut()
   useSettingsShortcut()
+  const [searchOpen, setSearchOpen] = useCommandShortcut()
 
   return (
     <AppShell
@@ -71,6 +73,7 @@ export function AppSidebar({
       renderNavLink={renderNavLink}
       open={open}
       onOpenChange={changeOpen}
+      search={{ label: 'Procurar', shortcut: 'Ctrl+K', onSelect: () => setSearchOpen(true) }}
       // Phones: the round initials open the settings straight away (Claude app).
       mobileAccount={{
         name: account.name,
@@ -111,7 +114,7 @@ export function AppSidebar({
       }
     >
       {children}
-      <CommandPalette />
+      <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />
       <SettingsModal
         account={account}
         space={spaces?.current ?? null}

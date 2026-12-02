@@ -10,9 +10,11 @@ import {
   GROUP_COLOR_LABELS,
   GROUP_DOT_CLASSES,
   GROUP_GOAL_LABELS,
+  groupSwatchColor,
 } from '@/features/ledger/core/labels'
 import {
-  GROUP_COLORS,
+  isBudgetGroupColor,
+  OFFERED_GROUP_COLORS,
   type BudgetGroup,
   type BudgetGroupColor,
   type BudgetGroupGoal,
@@ -32,6 +34,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  SwatchPicker,
 } from '@cbrl/design'
 import { Loader2, MoreHorizontal, Pencil, RotateCcw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -40,13 +43,27 @@ import { focusOnMount, useAction } from './shared'
 
 /** Inline controls of one budget group in "Grupos do orçamento": color, name, menu, and the new-group row. */
 
+/** The offered colors, plus the group's own when it is one no longer offered. */
+function swatchOptions(current: BudgetGroupColor) {
+  const colors: readonly BudgetGroupColor[] = (
+    OFFERED_GROUP_COLORS as readonly BudgetGroupColor[]
+  ).includes(current)
+    ? OFFERED_GROUP_COLORS
+    : [...OFFERED_GROUP_COLORS, current]
+  return colors.map((color) => ({
+    value: color,
+    label: GROUP_COLOR_LABELS[color],
+    color: groupSwatchColor(color),
+  }))
+}
+
 export function ColorPicker({ budgetGroup }: { budgetGroup: BudgetGroup }) {
   const [open, setOpen] = useState(false)
   const [, run] = useAction()
   const pick = (color: BudgetGroupColor) => {
+    // The picker only reports a change, never the color already chosen.
     setOpen(false)
-    if (color !== budgetGroup.color)
-      run(() => updateBudgetGroupAction({ key: budgetGroup.key, color }))
+    run(() => updateBudgetGroupAction({ key: budgetGroup.key, color }))
   }
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -60,23 +77,15 @@ export function ColorPicker({ budgetGroup }: { budgetGroup: BudgetGroup }) {
           )}
         />
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-2" align="start">
-        <div className="grid grid-cols-7 gap-1" role="radiogroup" aria-label="Cor">
-          {GROUP_COLORS.map((color) => (
-            <button
-              key={color}
-              type="button"
-              role="radio"
-              aria-checked={color === budgetGroup.color}
-              aria-label={GROUP_COLOR_LABELS[color]}
-              title={GROUP_COLOR_LABELS[color]}
-              onClick={() => pick(color)}
-              className="hover:bg-accent focus-visible:ring-ring/50 aria-checked:ring-interactive ease-standard grid size-8 place-items-center rounded-md transition-colors duration-150 outline-none focus-visible:ring-[3px] aria-checked:ring-2"
-            >
-              <span aria-hidden className={cn('size-5 rounded-full', GROUP_DOT_CLASSES[color])} />
-            </button>
-          ))}
-        </div>
+      <PopoverContent className="w-60 p-2" align="start">
+        <SwatchPicker
+          aria-label="Cor"
+          value={budgetGroup.color}
+          onValueChange={(value) => {
+            if (isBudgetGroupColor(value)) pick(value)
+          }}
+          options={swatchOptions(budgetGroup.color)}
+        />
       </PopoverContent>
     </Popover>
   )

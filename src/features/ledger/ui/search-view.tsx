@@ -32,23 +32,13 @@ import {
   Button,
   Checkbox,
   cn,
-  FloatingAction,
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
   List,
   ListItemMedia,
-  Typography,
+  PageHeader,
+  SearchInput,
+  type EmptyStateProps,
 } from '@cbrl/design'
-import {
-  ArrowDownLeft,
-  ArrowLeftRight,
-  ArrowUpRight,
-  ListChecks,
-  Plus,
-  Search,
-  X,
-} from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ListChecks, Plus, X } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useDeferredValue, useMemo, useState } from 'react'
 import { BankMark } from './bank-mark'
@@ -137,52 +127,47 @@ export function SearchView({ data, today }: Props) {
     // instead of widening the page on a phone.
     <>
       {/* Phones: the app bar shows the title and the create action floats. */}
-      <div className="flex items-start justify-between gap-3 max-md:sr-only">
-        <div className="grid min-w-0 gap-1">
-          <Typography variant="pageTitle" as="h1">
-            Transações
-          </Typography>
-          <Summary count={occurrences.length} totals={totals} />
-        </div>
-        <Button size="lg" onClick={() => openNew()} aria-keyshortcuts="N" className="max-md:hidden">
-          <Plus /> Nova transação
-        </Button>
-      </div>
-      <FloatingAction onClick={() => openNew()}>
-        <Plus /> Nova transação
-      </FloatingAction>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <InputGroup className="sm:max-w-xs">
-          <InputGroupAddon align="inline-start">
-            <Search />
-          </InputGroupAddon>
-          <InputGroupInput
-            type="search"
+      <PageHeader
+        title="Transações"
+        primaryAction={{
+          label: 'Nova transação',
+          icon: Plus,
+          shortcut: 'N',
+          onSelect: () => openNew(),
+        }}
+        tabs={
+          <SearchInput
+            containerClassName="w-full sm:w-80"
             value={query.text}
             onChange={(e) => update({ text: e.target.value })}
             placeholder="Buscar por descrição"
             aria-label="Buscar transações"
           />
-        </InputGroup>
-        {/* Phones: empty (filters live on the app bar, portaled from here). */}
-        <div className="flex items-center gap-2 self-end max-md:hidden sm:self-auto">
-          {selecting && (
-            <Button variant="secondary" size="sm" onClick={stopSelecting}>
-              <ListChecks /> Concluir
-            </Button>
-          )}
-          <SearchFiltersMenu
-            data={data}
-            query={query}
-            chips={chips}
-            today={today}
-            range={pickerRange(bounds, today)}
-            selecting={selecting}
-            onToggleSelecting={() => (selecting ? stopSelecting() : setSelecting(true))}
-            onChange={update}
-            onClear={clearFilters}
-          />
-        </div>
+        }
+        toolbar={
+          // Phones: empty (filters live on the app bar, portaled from here).
+          <div className="flex items-center gap-2 max-md:hidden">
+            {selecting && (
+              <Button variant="secondary" size="sm" onClick={stopSelecting}>
+                <ListChecks /> Concluir
+              </Button>
+            )}
+            <SearchFiltersMenu
+              data={data}
+              query={query}
+              chips={chips}
+              today={today}
+              range={pickerRange(bounds, today)}
+              selecting={selecting}
+              onToggleSelecting={() => (selecting ? stopSelecting() : setSelecting(true))}
+              onChange={update}
+              onClear={clearFilters}
+            />
+          </div>
+        }
+      />
+      <div className="max-md:sr-only">
+        <Summary count={occurrences.length} totals={totals} />
       </div>
       {chips.length > 0 && (
         // Phones change or clear filters only from the app bar menu (Claude app).
@@ -200,7 +185,9 @@ export function SearchView({ data, today }: Props) {
         getKey={({ landing }, index) =>
           `${landing.entry.id}-${landing.month}-${landing.part?.id ?? 'whole'}-${index}`
         }
-        empty={emptyList(anyFilter, data.accounts.length > 0)}
+        empty={emptyList(anyFilter, data.accounts.length > 0, (kind) =>
+          openNew({ values: { kind } }),
+        )}
         pagination={{
           page: current,
           pageCount,
@@ -298,7 +285,18 @@ export function SearchView({ data, today }: Props) {
  * adds up to), then money in and out, right under the title.
  */
 /** What the empty list says: nothing matched, no account to start with, or no transaction yet. */
-function emptyList(anyFilter: boolean, hasAccounts: boolean) {
+/** The kinds offered as starting points when there is nothing yet. */
+const STARTERS = [
+  { kind: 'expense', title: 'Saída', description: 'Uma conta, compra ou assinatura.' },
+  { kind: 'income', title: 'Entrada', description: 'Salário, recebimento ou reembolso.' },
+  { kind: 'transfer', title: 'Transferência', description: 'Dinheiro entre as suas contas.' },
+] as const
+
+function emptyList(
+  anyFilter: boolean,
+  hasAccounts: boolean,
+  start: (kind: (typeof STARTERS)[number]['kind']) => void,
+): EmptyStateProps {
   if (anyFilter) {
     return {
       title: 'Nenhuma transação encontrada',
@@ -314,7 +312,12 @@ function emptyList(anyFilter: boolean, hasAccounts: boolean) {
   }
   return {
     title: 'Nenhuma transação ainda',
-    description: 'Use "Nova transação" para lançar a primeira entrada ou saída.',
+    description: 'Comece lançando a primeira entrada ou saída.',
+    suggestionsLabel: 'Começar por',
+    suggestions: STARTERS.map(({ kind, title, description }) => {
+      const Icon = KIND_ICONS[kind]
+      return { title, description, icon: <Icon aria-hidden />, onSelect: () => start(kind) }
+    }),
   }
 }
 

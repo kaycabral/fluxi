@@ -146,6 +146,28 @@ describe('BudgetView · grupos', () => {
 })
 
 describe('BudgetView · mais ações', () => {
+  it('keeps a color no longer offered selectable for the group that has it', async () => {
+    const data = sampleData()
+    const [first, ...rest] = data.budgetGroups
+    if (first === undefined) throw new Error('no budget group')
+    render(
+      <BudgetView
+        data={{ ...data, budgetGroups: [{ ...first, color: 'sky' }, ...rest] }}
+        versions={[OLD, NEW]}
+        today="2026-12"
+      />,
+    )
+    await userEvent.click(screen.getByRole('button', { name: `Cor do grupo ${first.name}` }))
+    expect(await screen.findByRole('radio', { name: 'Céu' })).toBeChecked()
+    await userEvent.click(screen.getByRole('radio', { name: 'Cinza' }))
+    await waitFor(() =>
+      expect(actions.updateBudgetGroupAction).toHaveBeenCalledWith({
+        key: first.key,
+        color: 'slate',
+      }),
+    )
+  })
+
   it('recolors a budget group from its swatch', async () => {
     renderBudget()
     await userEvent.click(screen.getByRole('button', { name: 'Cor do grupo Conforto' }))

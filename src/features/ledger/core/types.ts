@@ -61,6 +61,25 @@ export const GROUP_COLORS = [
 ] as const
 export type BudgetGroupColor = (typeof GROUP_COLORS)[number]
 
+/**
+ * The colors the picker offers: one per design-system data hue (`data-1` …
+ * `data-10`) plus the neutral `slate`. `sky`, `amber` and `fuchsia` share a hue
+ * with another color, so they still render (old rows) but are no longer offered.
+ */
+export const OFFERED_GROUP_COLORS = [
+  'violet',
+  'orange',
+  'pink',
+  'emerald',
+  'yellow',
+  'blue',
+  'rose',
+  'teal',
+  'lime',
+  'indigo',
+  'slate',
+] as const satisfies readonly BudgetGroupColor[]
+
 /** `limit`: spend up to the target. `minimum`: put aside at least the target (investment). */
 export type BudgetGroupGoal = 'limit' | 'minimum'
 

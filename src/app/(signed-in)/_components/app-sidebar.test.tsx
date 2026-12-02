@@ -81,6 +81,12 @@ describe('AppSidebar', () => {
     expect(await screen.findByRole('dialog', { name: 'Nova transação' })).toBeInTheDocument()
   })
 
+  it('opens the search palette from the sidebar "Procurar" row', async () => {
+    renderSidebar()
+    await userEvent.click(screen.getByRole('button', { name: /Procurar/ }))
+    expect(await screen.findByRole('dialog', { name: 'Procurar' })).toBeInTheDocument()
+  })
+
   it('goes to a page from the search palette', async () => {
     renderSidebar()
     await userEvent.keyboard('{Control>}k{/Control}')

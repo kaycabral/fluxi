@@ -182,16 +182,16 @@ export function feedAccountShortLabel(
   return label.slice(institution.length + ' · '.length)
 }
 
-/** Avatar colors (literal classes so Tailwind sees them). */
+/** Avatar colors of institutions without a brand color: the DS data palette (literal classes so Tailwind sees them). */
 export const INSTITUTION_COLORS = [
-  'bg-sky-600 text-white',
-  'bg-orange-500 text-white',
-  'bg-violet-600 text-white',
-  'bg-emerald-600 text-white',
-  'bg-rose-600 text-white',
-  'bg-amber-500 text-black',
-  'bg-teal-600 text-white',
-  'bg-indigo-600 text-white',
+  'bg-data-1 text-background',
+  'bg-data-2 text-background',
+  'bg-data-5 text-background',
+  'bg-data-3 text-background',
+  'bg-data-4 text-background',
+  'bg-data-7 text-background',
+  'bg-data-6 text-background',
+  'bg-data-9 text-background',
 ] as const
 
 const KNOWN_COLORS: Record<string, string> = {

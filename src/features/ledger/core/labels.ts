@@ -28,43 +28,67 @@ export const GROUP_COLOR_LABELS: Record<BudgetGroupColor, string> = {
   slate: 'Cinza',
 }
 
-/** Background class per budget group color (bars, dots). Literal strings so Tailwind sees them. */
-export const GROUP_DOT_CLASSES: Record<BudgetGroupColor, string> = {
-  violet: 'bg-violet-500 dark:bg-violet-400',
-  orange: 'bg-orange-500 dark:bg-orange-400',
-  pink: 'bg-pink-500 dark:bg-pink-400',
-  emerald: 'bg-emerald-600 dark:bg-emerald-400',
-  yellow: 'bg-yellow-500 dark:bg-yellow-400',
-  blue: 'bg-blue-600 dark:bg-blue-400',
-  sky: 'bg-sky-500 dark:bg-sky-400',
-  rose: 'bg-rose-500 dark:bg-rose-400',
-  teal: 'bg-teal-500 dark:bg-teal-400',
-  lime: 'bg-lime-500 dark:bg-lime-400',
-  amber: 'bg-amber-500 dark:bg-amber-400',
-  indigo: 'bg-indigo-500 dark:bg-indigo-400',
-  fuchsia: 'bg-fuchsia-500 dark:bg-fuchsia-400',
-  slate: 'bg-slate-500 dark:bg-slate-400',
+/**
+ * Design-system data hue (`data-1` … `data-10`) per budget group color; `null`
+ * is the neutral gray. Colors that share a hue map to the same token.
+ */
+const GROUP_DATA_HUE: Record<BudgetGroupColor, number | null> = {
+  blue: 1,
+  sky: 1,
+  orange: 2,
+  emerald: 3,
+  rose: 4,
+  violet: 5,
+  teal: 6,
+  yellow: 7,
+  amber: 7,
+  pink: 8,
+  fuchsia: 8,
+  indigo: 9,
+  lime: 10,
+  slate: null,
 }
 
-/**
- * Row tint per budget group color (a colored row): the color at low
- * opacity, so the text stays readable in both themes.
- */
+/** CSS color per budget group color (swatch picker). */
+export function groupSwatchColor(color: BudgetGroupColor): string {
+  const hue = GROUP_DATA_HUE[color]
+  return hue === null ? 'var(--muted-foreground)' : `var(--data-${hue})`
+}
+
+/** Background class per budget group color (bars, dots). Literal strings so Tailwind sees them. */
+export const GROUP_DOT_CLASSES: Record<BudgetGroupColor, string> = {
+  blue: 'bg-data-1',
+  sky: 'bg-data-1',
+  orange: 'bg-data-2',
+  emerald: 'bg-data-3',
+  rose: 'bg-data-4',
+  violet: 'bg-data-5',
+  teal: 'bg-data-6',
+  yellow: 'bg-data-7',
+  amber: 'bg-data-7',
+  pink: 'bg-data-8',
+  fuchsia: 'bg-data-8',
+  indigo: 'bg-data-9',
+  lime: 'bg-data-10',
+  slate: 'bg-muted-foreground',
+}
+
+/** Soft background per budget group color (row and card tints). Literal strings so Tailwind sees them. */
 export const GROUP_TINT_CLASSES: Record<BudgetGroupColor, string> = {
-  violet: 'bg-violet-500/10 dark:bg-violet-400/15',
-  orange: 'bg-orange-500/10 dark:bg-orange-400/15',
-  pink: 'bg-pink-500/10 dark:bg-pink-400/15',
-  emerald: 'bg-emerald-600/10 dark:bg-emerald-400/15',
-  yellow: 'bg-yellow-500/15 dark:bg-yellow-400/15',
-  blue: 'bg-blue-600/10 dark:bg-blue-400/15',
-  sky: 'bg-sky-500/10 dark:bg-sky-400/15',
-  rose: 'bg-rose-500/10 dark:bg-rose-400/15',
-  teal: 'bg-teal-500/10 dark:bg-teal-400/15',
-  lime: 'bg-lime-500/15 dark:bg-lime-400/15',
-  amber: 'bg-amber-500/15 dark:bg-amber-400/15',
-  indigo: 'bg-indigo-500/10 dark:bg-indigo-400/15',
-  fuchsia: 'bg-fuchsia-500/10 dark:bg-fuchsia-400/15',
-  slate: 'bg-slate-500/10 dark:bg-slate-400/15',
+  blue: 'bg-data-1/10',
+  sky: 'bg-data-1/10',
+  orange: 'bg-data-2/10',
+  emerald: 'bg-data-3/10',
+  rose: 'bg-data-4/10',
+  violet: 'bg-data-5/10',
+  teal: 'bg-data-6/10',
+  yellow: 'bg-data-7/10',
+  amber: 'bg-data-7/10',
+  pink: 'bg-data-8/10',
+  fuchsia: 'bg-data-8/10',
+  indigo: 'bg-data-9/10',
+  lime: 'bg-data-10/10',
+  slate: 'bg-muted-foreground/10',
 }
 
 export const GROUP_GOAL_LABELS: Record<BudgetGroupGoal, string> = {

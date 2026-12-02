@@ -2,16 +2,17 @@
 
 import { updateSpaceAction } from '@/features/spaces/adapters/actions/spaces'
 import {
+  isSpaceIcon,
   SPACE_ICON_LABELS,
   SPACE_ICONS,
   type Space,
   type SpaceIconKey,
 } from '@/features/spaces/core/space'
-import { SpaceIcon } from '@/features/spaces/ui/space-icon'
-import { Input, SettingsGroup, SettingsItem, useAutosaveForm } from '@cbrl/design'
+import { SPACE_ICON_COMPONENTS } from '@/features/spaces/ui/space-icon'
+import { IconPicker, Input, SettingsGroup, SettingsItem, useAutosaveForm } from '@cbrl/design'
 import { useState } from 'react'
 
-/** The icons a space can wear, as a radio group of icon buttons. */
+/** The icons a space can wear (the DS `IconPicker` radiogroup). */
 export function SpaceIconPicker({
   value,
   onChange,
@@ -22,23 +23,19 @@ export function SpaceIconPicker({
   disabled?: boolean
 }) {
   return (
-    <div role="radiogroup" aria-label="Ícone" className="grid grid-cols-5 gap-2">
-      {SPACE_ICONS.map((key) => (
-        <button
-          key={key}
-          type="button"
-          role="radio"
-          disabled={disabled}
-          aria-checked={value === key}
-          aria-label={SPACE_ICON_LABELS[key]}
-          title={SPACE_ICON_LABELS[key]}
-          onClick={() => onChange(key)}
-          className="border-border-subtle hover:bg-accent focus-visible:ring-ring/50 aria-checked:border-interactive aria-checked:ring-interactive aria-checked:[&_svg]:text-foreground ease-standard grid size-9 place-items-center rounded-lg border transition-colors duration-150 outline-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50 aria-checked:ring-1"
-        >
-          <SpaceIcon icon={key} />
-        </button>
-      ))}
-    </div>
+    <IconPicker
+      aria-label="Ícone"
+      value={value}
+      disabled={disabled}
+      onValueChange={(next) => {
+        if (isSpaceIcon(next)) onChange(next)
+      }}
+      options={SPACE_ICONS.map((key) => ({
+        value: key,
+        label: SPACE_ICON_LABELS[key],
+        icon: SPACE_ICON_COMPONENTS[key],
+      }))}
+    />
   )
 }
 

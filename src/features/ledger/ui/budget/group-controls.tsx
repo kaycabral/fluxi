@@ -13,7 +13,6 @@ import {
   groupSwatchColor,
 } from '@/features/ledger/core/labels'
 import {
-  isBudgetGroupColor,
   OFFERED_GROUP_COLORS,
   type BudgetGroup,
   type BudgetGroupColor,
@@ -61,8 +60,9 @@ export function ColorPicker({ budgetGroup }: { budgetGroup: BudgetGroup }) {
   const [open, setOpen] = useState(false)
   const [, run] = useAction()
   const pick = (color: BudgetGroupColor) => {
-    // The picker only reports a change, never the color already chosen.
+    // Picking the color already chosen just closes the popover.
     setOpen(false)
+    if (color === budgetGroup.color) return
     run(() => updateBudgetGroupAction({ key: budgetGroup.key, color }))
   }
   return (
@@ -77,13 +77,12 @@ export function ColorPicker({ budgetGroup }: { budgetGroup: BudgetGroup }) {
           )}
         />
       </PopoverTrigger>
-      <PopoverContent className="w-60 p-2" align="start">
-        <SwatchPicker
+      <PopoverContent className="w-auto p-2" align="start">
+        <SwatchPicker<BudgetGroupColor>
           aria-label="Cor"
+          columns={6}
           value={budgetGroup.color}
-          onValueChange={(value) => {
-            if (isBudgetGroupColor(value)) pick(value)
-          }}
+          onValueChange={pick}
           options={swatchOptions(budgetGroup.color)}
         />
       </PopoverContent>

@@ -129,6 +129,12 @@ export function SearchView({ data, today }: Props) {
       {/* Phones: the app bar shows the title and the create action floats. */}
       <PageHeader
         title="Transações"
+        description={
+          // Phones: the app bar carries the title; the summary stays for screen readers.
+          <div className="max-md:sr-only">
+            <Summary count={occurrences.length} totals={totals} />
+          </div>
+        }
         primaryAction={{
           label: 'Nova transação',
           icon: Plus,
@@ -166,9 +172,6 @@ export function SearchView({ data, today }: Props) {
           </div>
         }
       />
-      <div className="max-md:sr-only">
-        <Summary count={occurrences.length} totals={totals} />
-      </div>
       {chips.length > 0 && (
         // Phones change or clear filters only from the app bar menu (Claude app).
         <div className="flex flex-wrap items-center gap-2 max-md:hidden">
@@ -280,10 +283,6 @@ export function SearchView({ data, today }: Props) {
   )
 }
 
-/**
- * Count and sum of what the filters left: the net first (what the selection
- * adds up to), then money in and out, right under the title.
- */
 /** What the empty list says: nothing matched, no account to start with, or no transaction yet. */
 /** The kinds offered as starting points when there is nothing yet. */
 const STARTERS = [
@@ -321,6 +320,10 @@ function emptyList(
   }
 }
 
+/**
+ * Count and sum of what the filters left: the net first (what the selection
+ * adds up to), then money in and out, right under the title.
+ */
 function Summary({ count, totals }: { count: number; totals: SearchTotals }) {
   return (
     // A polite live region: screen readers hear the new count and sums as filters change.

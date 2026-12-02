@@ -188,6 +188,8 @@ describe('edges', () => {
     const archived = groups.map((g) => (g.key === 'goals' ? { ...g, archived: true } : g))
     const input = { goals: [], months, current: '2026-11', accountBalances: {}, version }
     expect(summarize(input, archived).pots.map((p) => p.group)).toEqual(['investment'])
+    const used = { ...input, goals: [goal({ id: 'g', budgetGroup: 'goals' })] }
+    expect(summarize(used, archived).pots.map((p) => p.group)).toEqual(['investment', 'goals'])
   })
 })
 

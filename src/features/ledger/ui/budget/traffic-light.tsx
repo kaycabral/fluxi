@@ -79,7 +79,7 @@ export function monthColumnsFor(width: number): number | null {
  * rest, so no value (or a value arriving) ever resizes a column; below
  * `groupWidth + min × monthWidth` the table scrolls.
  */
-export const TABLE_CLASS = 'min-w-[350px] table-fixed text-sm'
+export const TABLE_CLASS = 'min-w-87.5 table-fixed text-sm'
 export const GROUP_COLUMN_CLASS = 'bg-card sticky left-0 z-10 w-37.5'
 
 /**

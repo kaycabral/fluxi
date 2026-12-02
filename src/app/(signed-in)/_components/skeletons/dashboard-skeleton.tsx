@@ -39,7 +39,7 @@ const WINDOW = { span: 5, before: 0 }
 function CardLink({ label }: { label: string }) {
   return (
     <CardAction>
-      <span className="inline-flex h-7 items-center gap-1 px-2.5 text-[0.8rem] font-medium [&_svg]:size-3.5">
+      <span className="inline-flex h-7 items-center gap-1 px-2.5 text-xs font-medium [&_svg]:size-3.5">
         <VisualText text={label} /> <ArrowRight />
       </span>
     </CardAction>

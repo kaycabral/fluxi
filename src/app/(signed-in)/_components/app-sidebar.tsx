@@ -17,6 +17,7 @@ import { History, LogOut, Settings } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { CommandPalette } from './command-palette'
 import { NAV_LABEL, NAV_SECTIONS } from './nav'
 import { openSettings, settingsHash, SettingsModal } from './settings-modal'
 import { SIDEBAR_ATTRIBUTE, SIDEBAR_COOKIE } from './sidebar-state'
@@ -110,6 +111,7 @@ export function AppSidebar({
       }
     >
       {children}
+      <CommandPalette />
       <SettingsModal
         account={account}
         space={spaces?.current ?? null}

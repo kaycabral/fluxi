@@ -33,7 +33,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@cbrl/design'
-import { Check, Loader2, MoreHorizontal, Pencil, RotateCcw, Trash2 } from 'lucide-react'
+import { Loader2, MoreHorizontal, Pencil, RotateCcw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { focusOnMount, useAction } from './shared'
@@ -61,7 +61,7 @@ export function ColorPicker({ budgetGroup }: { budgetGroup: BudgetGroup }) {
         />
       </PopoverTrigger>
       <PopoverContent className="w-auto p-2" align="start">
-        <div className="grid grid-cols-7 gap-1.5" role="radiogroup" aria-label="Cor">
+        <div className="grid grid-cols-7 gap-1" role="radiogroup" aria-label="Cor">
           {GROUP_COLORS.map((color) => (
             <button
               key={color}
@@ -71,12 +71,9 @@ export function ColorPicker({ budgetGroup }: { budgetGroup: BudgetGroup }) {
               aria-label={GROUP_COLOR_LABELS[color]}
               title={GROUP_COLOR_LABELS[color]}
               onClick={() => pick(color)}
-              className={cn(
-                'focus-visible:ring-ring flex size-6 items-center justify-center rounded-md text-white outline-none focus-visible:ring-2',
-                GROUP_DOT_CLASSES[color],
-              )}
+              className="hover:bg-accent focus-visible:ring-ring/50 aria-checked:ring-interactive ease-standard grid size-8 place-items-center rounded-md transition-colors duration-150 outline-none focus-visible:ring-[3px] aria-checked:ring-2"
             >
-              {color === budgetGroup.color && <Check className="size-3.5" />}
+              <span aria-hidden className={cn('size-5 rounded-full', GROUP_DOT_CLASSES[color])} />
             </button>
           ))}
         </div>

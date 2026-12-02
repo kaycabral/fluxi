@@ -168,7 +168,7 @@ export function EventChip({
         side={side}
         align="start"
         {...POPUP_PLACEMENT}
-        className={cn('w-[min(26rem,calc(100vw-2rem))] p-0', POPUP_CLASS)}
+        className={cn('p-0', POPUP_CLASS)}
       >
         <EventDetails landing={landing} skipped={skipped} onClose={() => setOpen(false)} />
       </PopoverContent>

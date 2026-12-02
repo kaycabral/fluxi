@@ -143,6 +143,33 @@ describe('CalendarView · month', () => {
     expect(await screen.findByRole('dialog', { name: 'Nova transação' })).toBeInTheDocument()
   })
 
+  it('switches day, week and month with the segmented control', async () => {
+    renderCalendar()
+    const views = screen.getByLabelText('Visualização')
+    expect(within(views).getByRole('radio', { name: 'Mês' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    await userEvent.click(within(views).getByRole('radio', { name: 'Semana' }))
+    expect(push).toHaveBeenLastCalledWith('/calendario?modo=semana&data=2026-12-15', {
+      scroll: false,
+    })
+  })
+
+  it('jumps to a date from the calendar picker', async () => {
+    renderCalendar()
+    await userEvent.click(screen.getByRole('button', { name: 'Ir para a data' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Hoje' }))
+    expect(push).toHaveBeenLastCalledWith('/calendario?modo=mes', { scroll: false })
+    await userEvent.click(screen.getByRole('button', { name: 'Ir para a data' }))
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: /20 de dezembro/ }),
+    )
+    expect(push).toHaveBeenLastCalledWith('/calendario?modo=mes&data=2026-12-20', {
+      scroll: false,
+    })
+  })
+
   it('links today and the previous/next month, keeping the account', () => {
     renderCalendar({ account: IDS.nucc })
     expect(screen.getByRole('link', { name: 'Hoje' })).toHaveAttribute(
@@ -617,6 +644,10 @@ describe('CalendarView · views and preferences', () => {
   it('shows the year as mini months; a day opens its list and creates in the sheet', async () => {
     renderCalendar({ view: 'year' })
     expect(screen.getByRole('heading', { level: 1, name: '2026' })).toBeInTheDocument()
+    // The segmented control (day, week, month) selects nothing in the year.
+    expect(
+      within(screen.getByLabelText('Visualização')).queryByRole('radio', { checked: true }),
+    ).toBeNull()
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(12)
     const december = screen.getByRole('region', { name: 'Dezembro' })
     await userEvent.click(

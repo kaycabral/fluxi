@@ -25,6 +25,7 @@ import {
   AppBarActions,
   AppBarButton,
   Button,
+  Calendar,
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
@@ -34,8 +35,20 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
   FloatingAction,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  SegmentedControl,
+  SegmentedControlItem,
 } from '@cbrl/design'
-import { CalendarRange, ChevronDown, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import {
+  CalendarDays,
+  CalendarRange,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Settings2,
+} from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useOptimistic, useState, useTransition } from 'react'
@@ -233,10 +246,28 @@ export function CalendarView({
               </Link>
             </Button>
           </div>
-          <h1 id="calendar-title" className="ml-1 text-lg font-normal md:text-[22px] md:leading-7">
+          <h1 id="calendar-title" className="text-title ml-1 font-medium">
             {viewTitle(view, date)}
           </h1>
           <div className="ml-auto flex items-center gap-2">
+            <SegmentedControl
+              aria-label="Visualização"
+              value={SEGMENT_VIEWS.includes(view) ? view : ''}
+              className="max-md:hidden"
+            >
+              {SEGMENT_VIEWS.map((option) => (
+                <SegmentedControlItem key={option} value={option} onClick={() => go(option, date)}>
+                  {VIEW_LABELS[option]}
+                </SegmentedControlItem>
+              ))}
+            </SegmentedControl>
+            <DateJump
+              date={date}
+              onPick={(day) => {
+                go(view, day)
+                if (day === null) window.dispatchEvent(new Event(CALENDAR_TODAY_EVENT))
+              }}
+            />
             <ViewMenu
               view={view}
               prefs={prefs}
@@ -257,7 +288,7 @@ export function CalendarView({
         <FloatingAction onClick={() => openNew()}>
           <Plus /> Nova transação
         </FloatingAction>
-        <div className="bg-card flex min-h-0 flex-1 flex-col overflow-hidden border-t md:mx-3 md:mb-3 md:rounded-2xl md:border">
+        <div className="bg-card border-border-subtle flex min-h-0 flex-1 flex-col overflow-hidden border-t md:mx-3 md:mb-3 md:rounded-xl md:border">
           {view === 'month' && <MonthGrid />}
           {(view === 'week' || view === 'day' || view === 'four_days') && (
             <DayColumns view={view} />
@@ -268,6 +299,62 @@ export function CalendarView({
       </section>
     </CalendarProvider>
   )
+}
+
+/** The views the toolbar's segmented control offers (the rest live in the view menu). */
+const SEGMENT_VIEWS: readonly CalendarViewMode[] = ['day', 'week', 'month']
+
+/** Claude's date jump: a calendar icon opening a month picker with "Hoje" at the foot. */
+function DateJump({
+  date,
+  onPick,
+}: {
+  date: string
+  /** The picked `YYYY-MM-DD`, or `null` for today. */
+  onPick: (day: string | null) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const pick = (day: string | null) => {
+    setOpen(false)
+    onPick(day)
+  }
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-lg"
+          aria-label="Ir para a data"
+          className="max-md:hidden"
+        >
+          <CalendarDays />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-auto p-2">
+        <Calendar
+          mode="single"
+          selected={fromIso(date)}
+          defaultMonth={fromIso(date)}
+          required
+          onSelect={(day: Date) => pick(toIso(day))}
+        />
+        <div className="flex justify-end border-t pt-2">
+          <Button variant="ghost" size="sm" onClick={() => pick(null)}>
+            Hoje
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function fromIso(iso: string): Date {
+  return new Date(`${iso}T00:00:00`)
+}
+
+function toIso(day: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`
 }
 
 /** Google Calendar's view menu: the views with their shortcuts, then the "Mostrar …" switches. */
@@ -335,8 +422,8 @@ function ViewMenu({
       </AppBarActions>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="lg" aria-label={label} className="max-md:hidden">
-            {VIEW_LABELS[view]} <ChevronDown />
+          <Button variant="ghost" size="icon-lg" aria-label={label} className="max-md:hidden">
+            <Settings2 />
           </Button>
         </DropdownMenuTrigger>
         {content}

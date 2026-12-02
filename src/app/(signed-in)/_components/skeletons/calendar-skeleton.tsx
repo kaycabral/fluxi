@@ -7,7 +7,6 @@ import {
   VisualText,
 } from '@/app/(signed-in)/_components/skeletons/parts'
 import {
-  CALENDAR_VIEWS,
   MONTH_NAMES,
   VIEW_LABELS,
   WEEKDAY_INITIALS,
@@ -15,8 +14,8 @@ import {
   type CalendarViewMode,
 } from '@/features/ledger/core/calendar-views'
 import { centeredScrollTop } from '@/features/ledger/ui/calendar/skeleton-state'
-import { Button, cn, Skeleton } from '@cbrl/design'
-import { ChevronDown, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { Button, cn, SegmentedControl, SegmentedControlItem, Skeleton } from '@cbrl/design'
+import { CalendarDays, ChevronLeft, ChevronRight, Plus, Settings2 } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
 
 /*
@@ -35,16 +34,6 @@ const IN_VIEW: Record<CalendarViewMode, string> = {
   day: 'hidden [html[data-cal-view=day]_&]:flex',
   year: 'hidden [html[data-cal-view=year]_&]:grid',
   schedule: 'hidden [html[data-cal-view=schedule]_&]:block',
-}
-
-/** The view menu's label of each view. */
-const LABEL_IN_VIEW: Record<CalendarViewMode, string> = {
-  month: 'hidden [html[data-cal-view=month]_&]:inline',
-  week: 'hidden [html[data-cal-view=week]_&]:inline',
-  four_days: 'hidden [html[data-cal-view=four-days]_&]:inline',
-  day: 'hidden [html[data-cal-view=day]_&]:inline',
-  year: 'hidden [html[data-cal-view=year]_&]:inline',
-  schedule: 'hidden [html[data-cal-view=schedule]_&]:inline',
 }
 
 /** Weekend columns (Sunday, Saturday) drop when the prefs hide weekends. */
@@ -68,7 +57,7 @@ function MonthSkeleton() {
           <div
             key={label}
             className={cn(
-              'text-muted-foreground py-1 text-center text-[0.7rem] font-medium',
+              'text-muted-foreground py-1 text-center text-xs font-medium',
               isWeekend(column) && WEEKEND,
             )}
           >
@@ -120,7 +109,7 @@ function ColumnsSkeleton({ view, count }: { view: 'week' | 'four_days' | 'day'; 
             key={column}
             className={cn('grid justify-items-center gap-0.5 py-2', weekendAware(column))}
           >
-            <span className="text-muted-foreground text-[0.7rem] font-medium">
+            <span className="text-muted-foreground text-xs font-medium">
               {view === 'week' ? (
                 <VisualText text={WEEKDAY_SHORT[column] ?? ''} />
               ) : (
@@ -128,7 +117,7 @@ function ColumnsSkeleton({ view, count }: { view: 'week' | 'four_days' | 'day'; 
               )}
             </span>
             <Skeleton className="size-11 rounded-full" />
-            <span className="h-4 text-[0.7rem]">
+            <span className="h-4 text-xs">
               <TextSkeleton sample="000.000,00" />
             </span>
           </div>
@@ -170,7 +159,7 @@ function YearSkeleton() {
               <TextSkeleton sample="000.000,00" />
             </span>
           </div>
-          <div className="grid grid-cols-7 text-center text-[0.7rem]">
+          <div className="grid grid-cols-7 text-center text-xs">
             {WEEKDAY_INITIALS.map((initial, i) => (
               <span key={`${initial}-${i}`} className="text-muted-foreground py-1">
                 <VisualText text={initial} />
@@ -198,7 +187,7 @@ function ScheduleSkeleton() {
           >
             <div className="flex items-baseline gap-2 pt-1">
               <Skeleton className="size-8 rounded-full" />
-              <span className="text-[0.65rem] font-medium">
+              <span className="text-xs font-medium">
                 <TextSkeleton sample="nov., SEG." />
               </span>
             </div>
@@ -230,24 +219,29 @@ export function CalendarSkeleton() {
               <ChevronRight />
             </Button>
           </div>
-          <h1 className="ml-1 text-lg font-normal md:text-[22px] md:leading-7">
+          <h1 className="text-title ml-1 font-medium">
             <TextSkeleton sample="Novembro de 2026" />
           </h1>
           <div className="ml-auto flex items-center gap-2">
-            <Button variant="outline" size="lg" disabled tabIndex={-1}>
-              {CALENDAR_VIEWS.map((view) => (
-                <span key={view} className={LABEL_IN_VIEW[view]}>
+            <SegmentedControl disabled tabIndex={-1} className="max-md:hidden">
+              {(['day', 'week', 'month'] as const).map((view) => (
+                <SegmentedControlItem key={view} value={view} tabIndex={-1}>
                   <VisualText text={VIEW_LABELS[view]} />
-                </span>
+                </SegmentedControlItem>
               ))}
-              <ChevronDown />
+            </SegmentedControl>
+            <Button variant="ghost" size="icon-lg" disabled tabIndex={-1} className="max-md:hidden">
+              <CalendarDays />
+            </Button>
+            <Button variant="ghost" size="icon-lg" disabled tabIndex={-1} className="max-md:hidden">
+              <Settings2 />
             </Button>
             <Button size="lg" disabled tabIndex={-1} className="max-md:hidden">
               <Plus /> <VisualText text="Nova transação" />
             </Button>
           </div>
         </header>
-        <div className="bg-card flex min-h-0 flex-1 flex-col overflow-hidden border-t md:mx-3 md:mb-3 md:rounded-2xl md:border">
+        <div className="bg-card border-border-subtle flex min-h-0 flex-1 flex-col overflow-hidden border-t md:mx-3 md:mb-3 md:rounded-xl md:border">
           <MonthSkeleton />
           <ColumnsSkeleton view="week" count={7} />
           <ColumnsSkeleton view="four_days" count={4} />

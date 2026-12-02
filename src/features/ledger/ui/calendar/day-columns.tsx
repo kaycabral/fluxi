@@ -48,7 +48,7 @@ function ColumnHeader({ date }: { date: string }) {
     <div className="grid justify-items-center gap-0.5 py-2">
       <span
         className={cn(
-          'text-[0.7rem] font-medium',
+          'text-xs font-medium',
           isToday ? 'text-interactive' : 'text-muted-foreground',
         )}
       >
@@ -65,7 +65,7 @@ function ColumnHeader({ date }: { date: string }) {
       </span>
       <span
         className={cn(
-          'text-muted-foreground h-4 text-[0.7rem] tabular-nums',
+          'text-muted-foreground h-4 text-xs tabular-nums',
           negative && 'text-destructive font-medium',
         )}
       >
@@ -120,7 +120,7 @@ function Column({ date }: { date: string }) {
           side={side}
           align="start"
           {...POPUP_PLACEMENT}
-          className={cn('w-[min(26rem,calc(100vw-2rem))]', POPUP_CLASS)}
+          className={POPUP_CLASS}
           onOpenAutoFocus={(event) => {
             event.preventDefault()
             document.getElementById('quick-description')?.focus()

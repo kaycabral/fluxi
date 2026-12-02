@@ -72,7 +72,7 @@ export const POPUP_PLACEMENT = {
   sticky: 'always',
 } as const
 
-/** Width of the wide calendar popups (`w-[min(26rem,calc(100vw-2rem))]`), in px. */
+/** Width of the calendar popups (`POPUP_CLASS`), in px. */
 function wideWidth(viewportWidth: number) {
   return Math.min(416, viewportWidth - 32)
 }
@@ -102,9 +102,9 @@ export function usePopupSide() {
 }
 
 /**
- * Look of every calendar popup: never taller than the room left (scrolling
- * inside) and lifted off the calendar like Google Calendar's, with a large
- * radius, no border and the deep `shadow-popup` elevation.
+ * Size of every calendar popup (the DS popover draws the surface): 26rem wide
+ * but never wider than the viewport, never taller than the room left
+ * (scrolling inside).
  */
 export const POPUP_CLASS =
-  'max-h-(--radix-popover-content-available-height) overflow-y-auto rounded-2xl border-0 shadow-popup'
+  'w-104 max-w-[calc(100vw-2rem)] max-h-(--radix-popover-content-available-height) overflow-y-auto'

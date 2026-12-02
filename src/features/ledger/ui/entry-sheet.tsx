@@ -36,6 +36,7 @@ import {
   DialogTitle,
   Input,
   Label,
+  Typography,
   useIsMobile,
 } from '@cbrl/design'
 import {
@@ -396,9 +397,9 @@ export function EntryForm({
           aria-label="Detalhes da transação"
           className="bg-card grid max-w-2xl gap-5 rounded-3xl border p-4 md:ml-14 md:p-6"
         >
-          <h2 className="text-foreground border-interactive w-fit border-b-2 pb-1 text-sm font-medium">
+          <Typography variant="section" as="h2">
             Detalhes da transação
-          </h2>
+          </Typography>
           <fieldset disabled={locked} aria-label="Dados do banco" className="contents">
             <KindToggle value={values.kind} onChange={changeKind} />
 

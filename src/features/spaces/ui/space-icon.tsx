@@ -44,7 +44,5 @@ export function SpaceIcon({
   const a11y = labelled
     ? { role: 'img', 'aria-label': `Ícone: ${SPACE_ICON_LABELS[icon]}` }
     : { 'aria-hidden': true }
-  return (
-    <Icon {...a11y} className={cn('size-4 shrink-0 text-sky-600 dark:text-sky-400', className)} />
-  )
+  return <Icon {...a11y} className={cn('text-muted-foreground size-4 shrink-0', className)} />
 }

@@ -188,8 +188,11 @@ export function SearchView({ data, today }: Props) {
         getKey={({ landing }, index) =>
           `${landing.entry.id}-${landing.month}-${landing.part?.id ?? 'whole'}-${index}`
         }
-        empty={emptyList(anyFilter, data.accounts.length > 0, (kind) =>
-          openNew({ values: { kind } }),
+        empty={emptyList(
+          anyFilter,
+          data.accounts.length > 0,
+          (kind) => openNew({ values: { kind } }),
+          () => update(EMPTY_SEARCH_QUERY),
         )}
         pagination={{
           page: current,
@@ -283,7 +286,7 @@ export function SearchView({ data, today }: Props) {
   )
 }
 
-/** What the empty list says: nothing matched, no account to start with, or no transaction yet. */
+/** What the empty list says: nothing matched (with a way out), no account to start with, or no transaction yet. */
 /** The kinds offered as starting points when there is nothing yet. */
 const STARTERS = [
   { kind: 'expense', title: 'Saída', description: 'Uma conta, compra ou assinatura.' },
@@ -295,11 +298,12 @@ function emptyList(
   anyFilter: boolean,
   hasAccounts: boolean,
   start: (kind: (typeof STARTERS)[number]['kind']) => void,
+  clear: () => void,
 ): EmptyStateProps {
   if (anyFilter) {
     return {
-      title: 'Nenhuma transação encontrada',
-      description: 'Tente outra busca ou limpe os filtros.',
+      title: 'Nenhuma transação corresponde a esses filtros.',
+      action: { label: 'Limpar filtros', onClick: clear },
     }
   }
   if (!hasAccounts) {

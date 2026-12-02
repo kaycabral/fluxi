@@ -28,6 +28,7 @@ import {
   CardHeader,
   CardTitle,
   cn,
+  EmptyState,
   FloatingAction,
   Typography,
 } from '@cbrl/design'
@@ -325,7 +326,7 @@ function PotCard({
         </div>
         <PotNote pot={pot} />
         {pot.plans.length === 0 ? (
-          <p className="text-muted-foreground text-sm">Nenhum objetivo neste grupo.</p>
+          <EmptyState title="Nenhum objetivo neste grupo." />
         ) : (
           <ul className="grid gap-2">
             {pot.plans.map((plan, i) => (

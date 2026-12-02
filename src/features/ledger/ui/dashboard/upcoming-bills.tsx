@@ -205,7 +205,7 @@ export function UpcomingBills({
             return (
               <TabsContent key={tab.key} value={tab.key}>
                 {group === undefined ? (
-                  <EmptyState title={tab.empty} className="justify-center py-6" />
+                  <EmptyState title={tab.empty} />
                 ) : (
                   <BillList group={group} data={data} today={today} />
                 )}

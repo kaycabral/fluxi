@@ -230,7 +230,7 @@ describe('SearchView', () => {
 
   it('counts the filters in use on the button', () => {
     renderSearch({ text: 'luz', kind: 'expense', status: 'paid', from: '2027-01-01' })
-    expect(screen.getByRole('button', { name: /Filtros/ })).toHaveTextContent('Filtros3')
+    expect(screen.getByRole('button', { name: 'Filtros (3)' })).toBeInTheDocument()
   })
 
   it('lists only benefit occurrences with Benefícios', () => {
@@ -299,7 +299,8 @@ describe('SearchView', () => {
 
   it('tells nothing matched apart from an empty ledger', () => {
     const { unmount } = renderSearch({ text: 'inexistente' })
-    expect(screen.getByText('Nenhuma transação encontrada')).toBeInTheDocument()
+    expect(screen.getByText('Nenhuma transação corresponde a esses filtros.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Limpar filtros' })).toBeInTheDocument()
     unmount()
     renderSearch({}, { ...sampleData(), entries: [] })
     expect(screen.getByText('Nenhuma transação ainda')).toBeInTheDocument()

@@ -18,6 +18,7 @@ import {
   CardHeader,
   CardTitle,
   cn,
+  EmptyState,
   Input,
   Table,
   TableBody,
@@ -160,8 +161,8 @@ export function MonthDetail({ result, data }: { result: MonthResult; data: Ledge
           <TableBody>
             {daily.rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={7} className="text-muted-foreground py-6 text-center">
-                  Nenhuma transação neste mês.
+                <TableCell colSpan={7}>
+                  <EmptyState title="Nenhuma transação neste mês." />
                 </TableCell>
               </TableRow>
             )}

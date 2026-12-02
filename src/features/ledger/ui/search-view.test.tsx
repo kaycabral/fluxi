@@ -135,10 +135,6 @@ describe('SearchView', () => {
       return `${d.slice(6, 8)}${d.slice(3, 5)}${d.slice(0, 2)}`
     })
     expect(iso).toEqual([...iso].sort().reverse())
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Remover filtro Mais recentes primeiro' }),
-    )
-    expect(remembered().sort).toBe('asc')
   })
 
   it('reaches far-future days', () => {
@@ -184,9 +180,6 @@ describe('SearchView', () => {
     await typePeriod('01/01/2027', '31/01/2027')
     expect(remembered()).toMatchObject({ from: '2027-01-01', to: '2027-01-31' })
     expect(rows().every((r) => r.textContent?.includes('/01/27'))).toBe(true)
-    expect(
-      screen.getByRole('button', { name: 'Remover filtro 01/01/27 a 31/01/27' }),
-    ).toBeInTheDocument()
   })
 
   it('keeps Até on or after De', async () => {
@@ -277,13 +270,11 @@ describe('SearchView', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Vem do banco')
   })
 
-  it('clears one or every filter, keeping the search', async () => {
+  it('clears every filter from the menu, keeping the search', async () => {
     renderSearch({ text: 'luz', kind: 'expense', status: 'paid', from: '2026-12-01' })
-    await userEvent.click(screen.getByRole('button', { name: 'Remover filtro Pagos' }))
-    expect(remembered().status).toBe('')
-    await userEvent.click(screen.getByRole('button', { name: 'Remover filtro Desde 01/12/26' }))
-    expect(remembered().from).toBe('')
-    await userEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }))
+    expect(screen.queryByRole('button', { name: /^Remover filtro/ })).not.toBeInTheDocument()
+    await openFilters()
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Limpar filtros' }))
     expect(remembered()).toEqual({ ...EMPTY_SEARCH_QUERY, text: 'luz' })
   })
 

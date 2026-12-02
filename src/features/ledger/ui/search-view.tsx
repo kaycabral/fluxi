@@ -16,7 +16,6 @@ import {
   searchOccurrences,
   searchTotals,
   searchWindow,
-  type ActiveFilter,
   type Occurrence,
   type SearchQuery,
   type SearchTotals,
@@ -38,7 +37,7 @@ import {
   SearchInput,
   type EmptyStateProps,
 } from '@cbrl/design'
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ListChecks, Plus, X } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ListChecks, Plus } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useDeferredValue, useMemo, useState } from 'react'
 import { BankMark } from './bank-mark'
@@ -116,11 +115,6 @@ export function SearchView({ data, today }: Props) {
 
   const label = (id: string | null) => accountLabel(id, data.accounts, data.banks)
   const clearFilters = () => update({ ...EMPTY_SEARCH_QUERY, text: query.text })
-  const clearChip = (key: ActiveFilter['key']) => {
-    if (key === 'period') update({ from: '', to: '' })
-    else if (key === 'sort') update({ sort: EMPTY_SEARCH_QUERY.sort })
-    else update({ [key]: '' })
-  }
 
   return (
     // One column that may shrink below its content: the list rows truncate
@@ -172,17 +166,6 @@ export function SearchView({ data, today }: Props) {
           </div>
         }
       />
-      {chips.length > 0 && (
-        // Phones change or clear filters only from the app bar menu (Claude app).
-        <div className="flex flex-wrap items-center gap-2 max-md:hidden">
-          {chips.map((chip) => (
-            <FilterChip key={chip.key} chip={chip} onClear={() => clearChip(chip.key)} />
-          ))}
-          <Button variant="link" size="xs" onClick={clearFilters}>
-            Limpar filtros
-          </Button>
-        </div>
-      )}
       <List<Occurrence>
         items={visible}
         getKey={({ landing }, index) =>
@@ -361,19 +344,5 @@ function Summary({ count, totals }: { count: number; totals: SearchTotals }) {
         </dd>
       </div>
     </dl>
-  )
-}
-
-function FilterChip({ chip, onClear }: { chip: ActiveFilter; onClear: () => void }) {
-  return (
-    <Button
-      variant="secondary"
-      size="xs"
-      aria-label={`Remover filtro ${chip.label}`}
-      onClick={onClear}
-    >
-      {chip.label}
-      <X />
-    </Button>
   )
 }

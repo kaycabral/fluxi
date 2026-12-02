@@ -139,10 +139,15 @@ test.describe('merchant as extra information', () => {
     await expect(row).toContainText(GENERIC)
     await expect(row).toContainText(`Padaria Veneza · ${BANK}`)
     // Search finds the merchant.
-    await page.getByRole('searchbox').fill('drogaria')
+    // The DS search opens from its icon, then applies on Enter.
+    await page.getByRole('button', { name: 'Buscar transações' }).click()
+    const search = page.getByRole('searchbox', { name: 'Buscar transações' })
+    await search.fill('drogaria')
+    await search.press('Enter')
     await expect(page.getByText(/Drogaria Central ·/)).toBeVisible()
     await expect(page.getByText(/Padaria Veneza ·/)).toBeHidden()
-    await page.getByRole('searchbox').fill('')
+    await search.fill('')
+    await search.press('Enter')
     await expect(page.getByText(/Padaria Veneza ·/)).toBeVisible()
     await snap(page, 'ui10-transacoes')
 

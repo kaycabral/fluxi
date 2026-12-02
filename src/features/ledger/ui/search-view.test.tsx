@@ -162,9 +162,9 @@ describe('SearchView', () => {
     expect(screen.getAllByText('Adiantamento').length).toBeGreaterThan(0)
   })
 
-  it('filters while typing and remembers the search', async () => {
+  it('filters on Enter and remembers the search', async () => {
     renderSearch()
-    await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar transações' }), 'luz')
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar transações' }), 'luz{Enter}')
     expect(rows().every((r) => r.textContent?.includes('Luz'))).toBe(true)
     expect(remembered().text).toBe('luz')
   })

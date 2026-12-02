@@ -33,15 +33,13 @@ export function GoalsSkeleton() {
         <>
           {/* Phones: the app bar shows the title and the drawer holds the create action. */}
           <div className="flex items-start justify-between gap-3 max-md:sr-only">
-            <div className="grid gap-1">
-              <Typography variant="pageTitle" as="h1">
-                <VisualText text="Objetivos" />
-              </Typography>
-              <div className="text-muted-foreground text-sm">
-                <TextSkeleton sample="Os 0 objetivos estão no trilho." />
-              </div>
-            </div>
+            <Typography variant="pageTitle" as="h1">
+              <VisualText text="Objetivos" />
+            </Typography>
             <ButtonSkeleton label="Novo objetivo" />
+          </div>
+          <div className="text-muted-foreground text-sm">
+            <TextSkeleton sample="Os 0 objetivos estão no trilho." />
           </div>
 
           <div className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">

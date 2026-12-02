@@ -29,8 +29,7 @@ import {
   CardTitle,
   cn,
   EmptyState,
-  FloatingAction,
-  Typography,
+  PageHeader,
 } from '@cbrl/design'
 import { Plus } from 'lucide-react'
 import Link from 'next/link'
@@ -101,22 +100,17 @@ export function GoalsView({
   return (
     <>
       {/* Phones: the app bar shows the title and the create action floats. */}
-      <div className="flex items-start justify-between gap-3 max-md:sr-only">
-        <div className="grid gap-1">
-          <Typography variant="pageTitle" as="h1">
-            Objetivos
-          </Typography>
-          <p className="text-muted-foreground text-sm">
-            {headline(goals.length, late.length, over.length)}
-          </p>
-        </div>
-        <Button size="lg" onClick={() => setEditing('purchase')} className="max-md:hidden">
-          <Plus /> Novo objetivo
-        </Button>
-      </div>
-      <FloatingAction onClick={() => setEditing('purchase')}>
-        <Plus /> Novo objetivo
-      </FloatingAction>
+      <PageHeader
+        title="Objetivos"
+        primaryAction={{
+          label: 'Novo objetivo',
+          icon: Plus,
+          onSelect: () => setEditing('purchase'),
+        }}
+      />
+      <p className="text-muted-foreground text-sm">
+        {headline(goals.length, late.length, over.length)}
+      </p>
 
       <BaselineStrip base={base} version={version} />
 

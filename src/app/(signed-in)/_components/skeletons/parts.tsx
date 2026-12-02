@@ -107,7 +107,7 @@ export function ButtonSkeleton({
   label: string
   icon?: React.ReactNode
   variant?: 'default' | 'outline' | 'ghost'
-  size?: 'lg' | 'default' | 'sm'
+  size?: 'lg' | 'default' | 'sm' | 'icon'
 }) {
   return (
     <Button variant={variant} size={size} disabled tabIndex={-1} aria-hidden>
@@ -116,16 +116,13 @@ export function ButtonSkeleton({
   )
 }
 
-/** A page header: the real title, its muted line loading, an optional primary action. */
+/** A page header: the real title and an optional primary action. */
 export function PageHeaderSkeleton({
   title,
-  subtitle,
   action,
   align = 'start',
 }: {
   title: string
-  /** The muted line under the title (a `TextSkeleton` while unknown; none: no line). */
-  subtitle?: React.ReactNode
   action?: string
   align?: 'start' | 'end'
 }) {
@@ -137,14 +134,9 @@ export function PageHeaderSkeleton({
         align === 'end' ? 'flex-wrap items-end' : 'items-start',
       )}
     >
-      <div className="grid min-w-0 gap-1">
-        <Typography variant="pageTitle" as="h1">
-          <VisualText text={title} />
-        </Typography>
-        {subtitle !== undefined && (
-          <div className="text-muted-foreground text-sm first-letter:uppercase">{subtitle}</div>
-        )}
-      </div>
+      <Typography variant="pageTitle" as="h1">
+        <VisualText text={title} />
+      </Typography>
       {action !== undefined && <ButtonSkeleton label={action} />}
     </div>
   )

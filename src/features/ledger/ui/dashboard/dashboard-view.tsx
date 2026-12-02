@@ -16,12 +16,7 @@ import {
   withConnectedBanks,
   type MonthBalance,
 } from '@/features/ledger/core/dashboard'
-import {
-  dayLongLabel,
-  formatMoney,
-  monthLabel,
-  monthLongLabel,
-} from '@/features/ledger/core/format'
+import { formatMoney, monthLabel, monthLongLabel } from '@/features/ledger/core/format'
 import { GROUP_DOT_CLASSES } from '@/features/ledger/core/labels'
 import { addMonths, type Month } from '@/features/ledger/core/month'
 import { budgetGroupMonthQuery } from '@/features/ledger/core/search'
@@ -286,14 +281,9 @@ export function DashboardView({
   const header = (
     // Phones: the app bar shows the title.
     <div className="flex flex-wrap items-end justify-between gap-3 max-md:sr-only">
-      <div className="grid gap-1">
-        <Typography variant="pageTitle" as="h1">
-          Painel
-        </Typography>
-        <p className="text-muted-foreground text-sm first-letter:uppercase">
-          {dayLongLabel(today)}
-        </p>
-      </div>
+      <Typography variant="pageTitle" as="h1">
+        Painel
+      </Typography>
     </div>
   )
 

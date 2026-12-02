@@ -34,7 +34,7 @@ import {
   List,
   ListItemMedia,
   PageHeader,
-  SearchInput,
+  ToolbarSearch,
   type EmptyStateProps,
 } from '@cbrl/design'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ListChecks, Plus } from 'lucide-react'
@@ -123,49 +123,43 @@ export function SearchView({ data, today }: Props) {
       {/* Phones: the app bar shows the title and the create action floats. */}
       <PageHeader
         title="Transações"
-        description={
-          // Phones: the app bar carries the title; the summary stays for screen readers.
-          <div className="max-md:sr-only">
-            <Summary count={occurrences.length} totals={totals} />
-          </div>
-        }
         primaryAction={{
           label: 'Nova transação',
           icon: Plus,
           shortcut: 'N',
           onSelect: () => openNew(),
         }}
-        tabs={
-          <SearchInput
-            containerClassName="w-full sm:w-80"
-            value={query.text}
-            onChange={(e) => update({ text: e.target.value })}
-            placeholder="Buscar por descrição"
-            aria-label="Buscar transações"
-          />
-        }
         toolbar={
-          // Phones: empty (filters live on the app bar, portaled from here).
-          <div className="flex items-center gap-2 max-md:hidden">
-            {selecting && (
-              <Button variant="secondary" size="sm" onClick={stopSelecting}>
-                <ListChecks /> Concluir
-              </Button>
-            )}
-            <SearchFiltersMenu
-              data={data}
-              query={query}
-              chips={chips}
-              today={today}
-              range={pickerRange(bounds, today)}
-              selecting={selecting}
-              onToggleSelecting={() => (selecting ? stopSelecting() : setSelecting(true))}
-              onChange={update}
-              onClear={clearFilters}
+          <>
+            <ToolbarSearch
+              value={query.text}
+              onSearch={(text) => update({ text })}
+              placeholder="Buscar por descrição"
+              label="Buscar transações"
             />
-          </div>
+            {/* Phones: filters live on the app bar, portaled from here. */}
+            <div className="flex items-center gap-2 max-md:hidden">
+              {selecting && (
+                <Button variant="secondary" onClick={stopSelecting}>
+                  <ListChecks /> Concluir
+                </Button>
+              )}
+              <SearchFiltersMenu
+                data={data}
+                query={query}
+                chips={chips}
+                today={today}
+                range={pickerRange(bounds, today)}
+                selecting={selecting}
+                onToggleSelecting={() => (selecting ? stopSelecting() : setSelecting(true))}
+                onChange={update}
+                onClear={clearFilters}
+              />
+            </div>
+          </>
         }
       />
+      <Summary count={occurrences.length} totals={totals} />
       <List<Occurrence>
         items={visible}
         getKey={({ landing }, index) =>
@@ -309,7 +303,7 @@ function emptyList(
 
 /**
  * Count and sum of what the filters left: the net first (what the selection
- * adds up to), then money in and out, right under the title.
+ * adds up to), then money in and out, right above the list.
  */
 function Summary({ count, totals }: { count: number; totals: SearchTotals }) {
   return (

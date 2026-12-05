@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "preinstall": "npx -y only-allow pnpm",
+    "pwa:splash": "tsx scripts/generate-splash.ts",
     "dev": "next dev -p 3004",
     "build": "next build",
     "start": "next start",
@@ -98,6 +99,7 @@
     "knip": "^6.49.0",
     "lint-staged": "^17.6.3",
     "prettier": "^3.10.1",
+    "sharp": "0.35.5",
     "supabase": "3.4.0",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",

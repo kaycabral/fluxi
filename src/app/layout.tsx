@@ -1,4 +1,5 @@
 import { AutoSignIn } from '@/components/auto-sign-in'
+import { splashStartupImages } from '@/lib/pwa/splash-screens'
 import { siteUrl } from '@/lib/site-url'
 import { ThemeProvider, Toaster } from '@cbrl/design'
 import { WebAnalytics } from '@cbrl/next/analytics'
@@ -10,6 +11,12 @@ export const metadata: Metadata = {
   title: 'Fluxi — seu fluxo de caixa pessoal',
   description: 'Planeje o fluxo de caixa das suas finanças pessoais.',
   applicationName: 'Fluxi',
+  appleWebApp: {
+    capable: true,
+    title: 'Fluxi',
+    statusBarStyle: 'default',
+    startupImage: splashStartupImages(),
+  },
   openGraph: {
     type: 'website',
     locale: 'pt_BR',

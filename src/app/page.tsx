@@ -2,7 +2,6 @@ import { BrandMark } from '@/components/brand-mark'
 import { Footer } from '@/components/footer'
 import { Suspense } from 'react'
 import { SignInButton } from './_components/sign-in-button'
-import { SignedInRedirect } from './_components/signed-in-redirect'
 
 export default function LandingPage() {
   return (
@@ -25,10 +24,6 @@ export default function LandingPage() {
         </Suspense>
       </main>
       <Footer />
-      {/* The landing itself is static; only this check runs per request. */}
-      <Suspense fallback={null}>
-        <SignedInRedirect />
-      </Suspense>
     </div>
   )
 }

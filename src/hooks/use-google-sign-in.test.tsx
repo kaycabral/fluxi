@@ -59,4 +59,39 @@ describe('useGoogleSignIn', () => {
 
     expect(toastError).toHaveBeenCalledWith(expect.stringContaining('Google'))
   })
+
+  describe('in development', () => {
+    const assign = vi.fn<(url: string) => void>()
+
+    afterEach(() => {
+      vi.unstubAllEnvs()
+      vi.unstubAllGlobals()
+    })
+
+    function devMode(ok: boolean) {
+      vi.stubEnv('NODE_ENV', 'development')
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => Promise.resolve(new Response(null, { status: ok ? 200 : 404 }))),
+      )
+      vi.stubGlobal('location', { assign })
+    }
+
+    it('signs in as the seeded user and opens next', async () => {
+      devMode(true)
+      const { result } = renderHook(() => useGoogleSignIn('/calendario'))
+      await act(() => result.current.signIn())
+
+      expect(assign).toHaveBeenCalledWith('/calendario')
+      expect(startSignIn).not.toHaveBeenCalled()
+    })
+
+    it('falls back to Google when the test sign-in route is off', async () => {
+      devMode(false)
+      const { result } = renderHook(() => useGoogleSignIn('/painel'))
+      await act(() => result.current.signIn())
+
+      expect(startSignIn).toHaveBeenCalledOnce()
+    })
+  })
 })

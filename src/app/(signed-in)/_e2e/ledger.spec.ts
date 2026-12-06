@@ -244,12 +244,7 @@ test.describe('ledger critical flow', () => {
     ).toBeVisible()
 
     // The day by day shows it checked.
-    await page
-      .getByRole('navigation', { name: 'Seções' })
-      .getByRole('link', {
-        name: 'Linha do tempo',
-      })
-      .click()
+    await page.goto('/linha-do-tempo')
     await expect(
       page.getByRole('heading', { name: `${monthLabel(THIS_MONTH)} dia a dia` }),
     ).toBeVisible()

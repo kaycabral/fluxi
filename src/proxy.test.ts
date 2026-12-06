@@ -3,10 +3,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   refreshed: [] as { name: string; value: string }[],
+  refreshFails: false,
+  warn: vi.fn(),
 }))
 
+vi.mock('@cbrl/log', () => ({ logger: { warn: mocks.warn } }))
+
 vi.mock('@cbrl/supabase/proxy', () => ({
-  updateSession: (request: NextRequest) => {
+  updateSession: (request: NextRequest, options: { onError: (error: unknown) => void }) => {
+    if (mocks.refreshFails) options.onError(new Error('supabase down'))
     const response = NextResponse.next()
     for (const { name, value } of mocks.refreshed) {
       request.cookies.set(name, value)
@@ -27,6 +32,8 @@ function visit(path: string, cookie: string | null = `${SESSION}=session`): Next
 
 beforeEach(() => {
   mocks.refreshed = []
+  mocks.refreshFails = false
+  mocks.warn.mockReset()
 })
 
 describe('proxy — signed-in landing visit', () => {
@@ -77,6 +84,15 @@ describe('proxy — signed-in login visit', () => {
 
   it('shows the login to a visitor without a session', async () => {
     const res = await proxy(visit('/login?next=%2Fcalendario', null))
+    expect(res.headers.get('location')).toBeNull()
+  })
+})
+
+describe('proxy — session refresh failure', () => {
+  it('logs it and still lets the request through', async () => {
+    mocks.refreshFails = true
+    const res = await proxy(visit('/privacidade'))
+    expect(mocks.warn).toHaveBeenCalledWith('session refresh failed', expect.anything())
     expect(res.headers.get('location')).toBeNull()
   })
 })

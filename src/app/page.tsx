@@ -1,7 +1,7 @@
 import { BrandMark } from '@/components/brand-mark'
 import { Footer } from '@/components/footer'
-import { Suspense } from 'react'
-import { SignInButton } from './_components/sign-in-button'
+import { Button } from '@cbrl/design'
+import Link from 'next/link'
 
 export default function LandingPage() {
   return (
@@ -18,10 +18,9 @@ export default function LandingPage() {
             pagar e divida o orçamento em grupos.
           </p>
         </div>
-        {/* useGoogleSignIn reads useSearchParams: Suspense keeps the shell static-safe. */}
-        <Suspense fallback={null}>
-          <SignInButton />
-        </Suspense>
+        <Button asChild size="lg">
+          <Link href="/login">Entrar</Link>
+        </Button>
       </main>
       <Footer />
     </div>

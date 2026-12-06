@@ -88,18 +88,26 @@ test.describe('signed in', () => {
 })
 
 test.describe('signed out', () => {
-  // The painel layout redirects to `/?login=1&next=…` and AutoSignIn starts the
-  // Google sign-in, carrying the page as `next`.
-  test('redirects /painel to the Google sign-in', async ({ page }) => {
-    const signIn = waitForGoogleSignIn(page)
-    await page.goto('/painel')
-    await expect(signIn).resolves.toEqual({ callbackPath: '/auth/callback', next: '/painel' })
+  test('sends /calendario to the login, keeping the page as next', async ({ page }) => {
+    await page.goto('/calendario')
+    await expect(page).toHaveURL(/\/login\?next=%2Fcalendario$/)
+    await expect(page.getByRole('heading', { name: 'Entre na sua conta' })).toBeVisible()
   })
 
-  test('the landing button starts the Google sign-in', async ({ page }) => {
-    await page.goto('/')
+  test('the login starts the Google sign-in back to the requested page', async ({ page }) => {
+    await page.goto('/login?next=%2Fcalendario')
     const signIn = waitForGoogleSignIn(page)
     await page.getByRole('button', { name: 'Continuar com Google' }).click()
-    await expect(signIn).resolves.toEqual({ callbackPath: '/auth/callback', next: '/' })
+    await expect(signIn).resolves.toEqual({ callbackPath: '/auth/callback', next: '/calendario' })
+  })
+
+  test('the landing leads to the login', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('link', { name: 'Entrar' }).click()
+    await expect(page).toHaveURL(/\/login$/)
+    await expect(page.getByRole('link', { name: 'Termos de Uso' })).toHaveAttribute(
+      'href',
+      '/termos',
+    )
   })
 })

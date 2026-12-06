@@ -38,7 +38,7 @@ export async function SignedInPainel({ children }: { children: React.ReactNode }
   const user = await getServerUser()
   if (!user) {
     const next = (await headers()).get('x-pathname') ?? '/painel'
-    redirect(`/?login=1&next=${encodeURIComponent(next)}`)
+    redirect(`/login?next=${encodeURIComponent(next)}`)
   }
 
   const today = todayIso()

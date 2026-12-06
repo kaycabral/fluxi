@@ -10,7 +10,7 @@ import { redirect } from 'next/navigation'
  */
 export async function requirePainelScope(): Promise<ServerScope> {
   const scope = await getServerScope()
-  if (!scope) redirect('/?login=1&next=%2Fpainel')
+  if (!scope) redirect('/login?next=%2Fpainel')
   return scope
 }
 

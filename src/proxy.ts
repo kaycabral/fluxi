@@ -1,4 +1,5 @@
 import { logger } from '@cbrl/log'
+import { safeNext } from '@cbrl/next'
 import { updateSession } from '@cbrl/supabase/proxy'
 import { NextResponse, type NextRequest } from 'next/server'
 
@@ -9,15 +10,22 @@ export async function proxy(request: NextRequest) {
     requestHeaders,
     onError: (error) => logger.warn('session refresh failed', { err: error }),
   })
-  if (!isSignedInLandingVisit(request)) return response
-  const painel = NextResponse.redirect(new URL('/painel', request.url))
-  for (const cookie of response.cookies.getAll()) painel.cookies.set(cookie)
-  return painel
+  const destination = signedInDestination(request)
+  if (destination === null) return response
+  const redirect = NextResponse.redirect(new URL(destination, request.url))
+  for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie)
+  return redirect
 }
 
-function isSignedInLandingVisit(request: NextRequest): boolean {
-  if (request.method !== 'GET' || request.nextUrl.pathname !== '/') return false
-  if (request.nextUrl.searchParams.has('home')) return false
+function signedInDestination(request: NextRequest): string | null {
+  if (request.method !== 'GET' || !hasSession(request)) return null
+  const { pathname, searchParams } = request.nextUrl
+  if (pathname === '/login') return safeNext(searchParams.get('next'), '/painel')
+  if (pathname === '/' && !searchParams.has('home')) return '/painel'
+  return null
+}
+
+function hasSession(request: NextRequest): boolean {
   return request.cookies
     .getAll()
     .some(

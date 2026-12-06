@@ -63,3 +63,20 @@ describe('proxy — signed-in landing visit', () => {
     expect(res.headers.get('location')).toBeNull()
   })
 })
+
+describe('proxy — signed-in login visit', () => {
+  it('sends a signed-in visit to the login on to next', async () => {
+    const res = await proxy(visit('/login?next=%2Fcalendario'))
+    expect(res.headers.get('location')).toBe(`${ORIGIN}/calendario`)
+  })
+
+  it('falls back to the painel when next is missing or off-site', async () => {
+    const res = await proxy(visit('/login?next=https%3A%2F%2Fevil.test'))
+    expect(res.headers.get('location')).toBe(`${ORIGIN}/painel`)
+  })
+
+  it('shows the login to a visitor without a session', async () => {
+    const res = await proxy(visit('/login?next=%2Fcalendario', null))
+    expect(res.headers.get('location')).toBeNull()
+  })
+})

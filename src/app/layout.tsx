@@ -1,4 +1,3 @@
-import { AutoSignIn } from '@/components/auto-sign-in'
 import { splashStartupImages } from '@/lib/pwa/splash-screens'
 import { siteUrl } from '@/lib/site-url'
 import { ThemeProvider, Toaster } from '@cbrl/design'
@@ -35,6 +34,10 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#0a0a0a' },
+  ],
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -43,7 +46,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="antialiased">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           {children}
-          <AutoSignIn />
           <Toaster />
         </ThemeProvider>
         {/* Only production deployments on Vercel serve the analytics endpoint. */}

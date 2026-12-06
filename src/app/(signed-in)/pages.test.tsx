@@ -2,6 +2,10 @@ import { sampleData, sampleRefs } from '@/features/ledger/ui/test-fixtures'
 import { render, screen } from '@testing-library/react'
 import { Suspense, type ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import PayablesPage from './(app)/(legacy)/a-pagar/page'
+import AccountsPage from './(app)/(legacy)/contas/page'
+import LegacyLayout from './(app)/(legacy)/layout'
+import TimelinePage from './(app)/(legacy)/linha-do-tempo/page'
 import CalendarPage from './(app)/calendario/page'
 import AppLayout, { SidebarShell } from './(app)/layout'
 import GoalsPage from './(app)/objetivos/page'
@@ -9,10 +13,6 @@ import BudgetPage from './(app)/orcamento/page'
 import AppLoading from './(app)/painel/loading'
 import DashboardPage from './(app)/painel/page'
 import SearchPage from './(app)/transacoes/page'
-import PayablesPage from './(legacy)/a-pagar/page'
-import AccountsPage from './(legacy)/contas/page'
-import LegacyLayout from './(legacy)/layout'
-import TimelinePage from './(legacy)/linha-do-tempo/page'
 import { ContentSkeleton, PainelSkeleton } from './_components/painel-skeleton'
 import PainelLayout, { SignedInPainel } from './layout'
 
@@ -155,7 +155,6 @@ vi.mock('@/features/ledger/ui/ledger-shell', () => ({
     <section aria-label={`shell com ${refs.banks.length} bancos`}>{children}</section>
   ),
 }))
-vi.mock('./_components/topbar', () => ({ Topbar: () => <header>topbar</header> }))
 vi.mock('./_components/app-sidebar', () => ({
   AppSidebar: ({
     children,
@@ -398,12 +397,11 @@ describe('painel layouts', () => {
     )
   })
 
-  it('the legacy layout keeps the top navigation and the footer', () => {
+  it('the legacy screens render inside the app shell, with no chrome of their own', () => {
     render(LegacyLayout({ children: <p>antigo</p> }))
-    expect(screen.getByRole('navigation', { name: 'Seções' })).toBeInTheDocument()
     expect(screen.getByText('antigo')).toBeInTheDocument()
-    const footer = screen.getByRole('navigation', { name: 'Rodapé' })
-    expect(footer).toContainElement(screen.getByRole('link', { name: 'Privacidade' }))
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument()
   })
 
   it('degrades the painel when the spaces cannot be resolved', async () => {
@@ -438,6 +436,6 @@ describe('painel layouts', () => {
       throw new Error('redirected')
     })
     await expect(SignedInPainel({ children: null })).rejects.toThrow('redirected')
-    expect(redirect).toHaveBeenCalledWith('/?login=1&next=%2Fcontas')
+    expect(redirect).toHaveBeenCalledWith('/login?next=%2Fcontas')
   })
 })

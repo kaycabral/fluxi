@@ -23,7 +23,7 @@ describe('painel session', () => {
       throw new Error('redirected')
     })
     await expect(requirePainelScope()).rejects.toThrow('redirected')
-    expect(redirect).toHaveBeenCalledWith('/?login=1&next=%2Fpainel')
+    expect(redirect).toHaveBeenCalledWith('/login?next=%2Fpainel')
   })
 
   it('formats today as an ISO day', () => {

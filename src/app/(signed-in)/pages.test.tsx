@@ -79,10 +79,11 @@ vi.mock('next/navigation', () => ({
 }))
 let prefsCookie: string | undefined
 let sidebarCookie: string | undefined
+let requestPath: string | null = '/contas'
 // Outside a request in tests: the request-time marker is a no-op.
 vi.mock('next/server', () => ({ connection: () => Promise.resolve() }))
 vi.mock('next/headers', () => ({
-  headers: () => Promise.resolve(new Headers({ 'x-pathname': '/contas' })),
+  headers: () => Promise.resolve(new Headers(requestPath ? { 'x-pathname': requestPath } : {})),
   cookies: () =>
     Promise.resolve({
       get: (name: string) => {
@@ -437,5 +438,16 @@ describe('painel layouts', () => {
     })
     await expect(SignedInPainel({ children: null })).rejects.toThrow('redirected')
     expect(redirect).toHaveBeenCalledWith('/login?next=%2Fcontas')
+  })
+
+  it('sends the visitor back to the painel when the page is unknown', async () => {
+    getServerUser.mockResolvedValue(null)
+    requestPath = null
+    redirect.mockImplementation(() => {
+      throw new Error('redirected')
+    })
+    await expect(SignedInPainel({ children: null })).rejects.toThrow('redirected')
+    expect(redirect).toHaveBeenCalledWith('/login?next=%2Fpainel')
+    requestPath = '/contas'
   })
 })

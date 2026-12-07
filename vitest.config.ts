@@ -36,7 +36,7 @@ export default defineConfig({
       exclude: [...coverageBase().exclude, 'src/db/**', 'src/features/*/adapters/**'],
       thresholds: {
         statements: 99.24,
-        branches: 95.66,
+        branches: 95.68,
         functions: 99.11,
         lines: 99.55,
         autoUpdate: true,

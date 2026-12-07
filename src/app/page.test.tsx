@@ -8,7 +8,10 @@ describe('landing page', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Fluxi' })).toBeInTheDocument()
     expect(screen.getByText(/transações recorrentes/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/login')
+    for (const link of screen.getAllByRole('link', { name: 'Entrar' })) {
+      expect(link).toHaveAttribute('href', '/login')
+    }
+    expect(screen.getByRole('banner')).toHaveAttribute('data-slot', 'site-header')
     expect(screen.getByRole('link', { name: 'Privacidade' })).toHaveAttribute(
       'href',
       '/privacidade',

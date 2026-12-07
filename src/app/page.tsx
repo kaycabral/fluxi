@@ -1,11 +1,20 @@
 import { BrandMark } from '@/components/brand-mark'
+import { FluxiBrand } from '@/components/fluxi-brand'
 import { Footer } from '@/components/footer'
-import { Button } from '@cbrl/design'
+import { Button, SiteHeader } from '@cbrl/design'
 import Link from 'next/link'
 
 export default function LandingPage() {
   return (
     <div className="bg-background text-foreground flex min-h-screen flex-col">
+      <SiteHeader
+        brand={<FluxiBrand />}
+        actions={
+          <Button asChild size="sm">
+            <Link href="/login">Entrar</Link>
+          </Button>
+        }
+      />
       <main className="flex flex-1 flex-col items-center justify-center gap-6 p-5 text-center">
         <div className="flex flex-col items-center gap-3">
           <BrandMark className="size-16" />

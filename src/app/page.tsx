@@ -28,7 +28,7 @@ export default function LandingPage() {
           </p>
         </div>
         <Button asChild size="lg">
-          <Link href="/login">Entrar</Link>
+          <Link href="/login">Começar agora</Link>
         </Button>
       </main>
       <Footer />

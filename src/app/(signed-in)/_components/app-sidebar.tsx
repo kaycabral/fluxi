@@ -142,12 +142,12 @@ function useNavSections(): NavSection[] {
   const { openNew } = useLedgerUi()
   return useMemo(() => {
     const items = [{ label: 'Nova transação', onSelect: () => openNew() }]
+    // Each "+" is named after its row, so it never clashes with the page's own "Nova transação".
     return NAV_SECTIONS.map((section) => ({
       ...section,
       items: section.items.map((item) =>
         item.href === '/calendario' || item.href === '/transacoes'
-          ? // Named after the row, so it never clashes with the page's own "Nova transação".
-            { ...item, rowActions: { label: `Nova transação em ${item.label}`, items } }
+          ? { ...item, rowActions: { label: `Nova transação em ${item.label}`, items } }
           : item,
       ),
     }))

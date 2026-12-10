@@ -300,7 +300,6 @@ export function DashboardView({
           title="Cadastre seu primeiro banco e conta"
           description="O painel resume saldos, contas a pagar e o orçamento assim que houver contas e transações."
           action={{ label: 'Nova conta', href: '#configuracoes/contas' }}
-          actionPlacement="inline"
         />
       </>
     )
@@ -310,7 +309,7 @@ export function DashboardView({
     <>
       {header}
 
-      <section aria-label="Resumo" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <section aria-label="Resumo" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat
           label="Saldo hoje"
           cents={snapshot.todayCents}

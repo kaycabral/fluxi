@@ -78,7 +78,7 @@ describe('DashboardView', () => {
     expect(
       within(summary).getByText(
         (_, el) =>
-          el?.tagName === 'P' && /^Entradas R\$ .* · Saídas R\$/.test(el.textContent ?? ''),
+          el?.tagName === 'DIV' && /^Entradas R\$ .* · Saídas R\$/.test(el.textContent ?? ''),
       ),
     ).toBeInTheDocument()
     expect(within(summary).getByText(/até o fim do próximo mês$/)).toBeInTheDocument()

@@ -223,7 +223,8 @@ describe('GoalsView', () => {
     await userEvent.click(screen.getByRole('combobox', { name: 'Conta dedicada (opcional)' }))
     await userEvent.click(await screen.findByRole('option', { name: 'Conta' }))
     expect(screen.getByLabelText('Já tenho guardado')).toBeDisabled()
-    fireEvent.change(screen.getByLabelText('Próxima vez'), { target: { value: '2027-09' } })
+    await userEvent.click(screen.getByLabelText('Próxima vez'))
+    await userEvent.click(screen.getByRole('button', { name: 'setembro de 2027' }))
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
     await waitFor(() => expect(actions.saveGoalAction).toHaveBeenCalledOnce(), SLOW)
     expect(actions.saveGoalAction.mock.calls[0]?.[0]).toMatchObject({

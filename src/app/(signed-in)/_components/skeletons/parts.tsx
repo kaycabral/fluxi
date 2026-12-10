@@ -29,7 +29,6 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  Typography,
 } from '@cbrl/design'
 import { Plus } from 'lucide-react'
 
@@ -113,32 +112,6 @@ export function ButtonSkeleton({
     <Button variant={variant} size={size} disabled tabIndex={-1} aria-hidden>
       {icon} <VisualText text={label} />
     </Button>
-  )
-}
-
-/** A page header: the real title and an optional primary action. */
-export function PageHeaderSkeleton({
-  title,
-  action,
-  align = 'start',
-}: {
-  title: string
-  action?: string
-  align?: 'start' | 'end'
-}) {
-  return (
-    <div
-      className={cn(
-        // Phones: the app bar shows the title and the drawer holds the action.
-        'flex justify-between gap-3 max-md:sr-only',
-        align === 'end' ? 'flex-wrap items-end' : 'items-start',
-      )}
-    >
-      <Typography variant="pageTitle" as="h1">
-        <VisualText text={title} />
-      </Typography>
-      {action !== undefined && <ButtonSkeleton label={action} />}
-    </div>
   )
 }
 

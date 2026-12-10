@@ -129,6 +129,30 @@ describe('AccountsSettings', () => {
     )
   })
 
+  it('keeps the confirmation open until the account is archived, then closes it', async () => {
+    setAccountArchivedAction.mockResolvedValue({ ok: true })
+    const onChanged = vi.fn()
+    render(
+      <AccountsSettings data={{ banks: [BANK], accounts: [account({})] }} onChanged={onChanged} />,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Arquivar Conta' }))
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Arquivar' }),
+    )
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(onChanged).toHaveBeenCalled()
+  })
+
+  it('closes the archive confirmation on "Cancelar" without archiving', async () => {
+    render(<AccountsSettings data={{ banks: [BANK], accounts: [account({})] }} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Arquivar Conta' }))
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancelar' }),
+    )
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(setAccountArchivedAction).not.toHaveBeenCalled()
+  })
+
   it('reports a refused archive', async () => {
     setAccountArchivedAction.mockResolvedValue({ ok: false, error: 'Não deu.' })
     render(<AccountsSettings data={{ banks: [BANK], accounts: [account({})] }} />)

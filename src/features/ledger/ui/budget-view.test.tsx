@@ -283,6 +283,17 @@ describe('BudgetView · mais ações', () => {
     const confirm = await screen.findByRole('alertdialog')
     await userEvent.click(within(confirm).getByRole('button', { name: 'Excluir versão' }))
     await waitFor(() => expect(actions.deleteBudgetVersionAction).toHaveBeenCalledWith(NEW.id))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+  })
+
+  it('keeps the version on "Cancelar" in the delete confirmation', async () => {
+    renderBudget()
+    await userEvent.click(screen.getByRole('button', { name: 'Versões do orçamento' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Excluir versão/ }))
+    const confirm = await screen.findByRole('alertdialog')
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(actions.deleteBudgetVersionAction).not.toHaveBeenCalled()
   })
 
   it('cancels the version dialog', async () => {

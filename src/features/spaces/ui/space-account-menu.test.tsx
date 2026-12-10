@@ -138,6 +138,16 @@ describe('SpaceAccountMenu', () => {
     expect(toast.error).toHaveBeenCalledWith('Espaço não encontrado.')
   })
 
+  it('closes the archive confirmation once the space is archived', async () => {
+    actions.archiveSpaceAction.mockResolvedValue({ ok: true })
+    await openMenu(SHOP)
+    await userEvent.click(screen.getByRole('menuitem', { name: /Arquivar/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Arquivar' }))
+    await waitFor(() => expect(actions.archiveSpaceAction).toHaveBeenCalledWith(SHOP.id))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(toast.success).toHaveBeenCalledWith('Espaço arquivado.')
+  })
+
   it('shows the account (avatar, name, e-mail) without spaces when they are unknown', async () => {
     render(
       <SidebarProvider>

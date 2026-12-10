@@ -35,10 +35,10 @@ export default defineConfig({
       // counting their queries here would only dilute the ratchet.
       exclude: [...coverageBase().exclude, 'src/db/**', 'src/features/*/adapters/**'],
       thresholds: {
-        statements: 99.24,
-        branches: 95.68,
-        functions: 99.11,
-        lines: 99.55,
+        statements: 99.32,
+        branches: 95.72,
+        functions: 99.18,
+        lines: 99.64,
         autoUpdate: true,
       },
     },

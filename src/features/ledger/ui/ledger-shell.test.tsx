@@ -158,8 +158,8 @@ describe('new entry', () => {
     expect(within(sheet).getByLabelText('Data')).toHaveValue('09/03/2027')
     expect(within(sheet).getByLabelText('Valor')).toHaveValue('50,00')
     expect(within(sheet).getByLabelText('Descrição')).toHaveValue('Pix')
-    expect(within(sheet).getByRole('button', { name: 'Entrada' })).toHaveAttribute(
-      'aria-pressed',
+    expect(within(sheet).getByRole('radio', { name: 'Entrada' })).toHaveAttribute(
+      'aria-checked',
       'true',
     )
 
@@ -258,7 +258,7 @@ describe('new entry', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Salvar' }))
     expect(within(sheet).getByRole('alert')).toHaveTextContent('Informe o valor.')
 
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Entrada' }))
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'Entrada' }))
     expect(within(sheet).queryByLabelText('Grupo')).not.toBeInTheDocument()
     await userEvent.type(within(sheet).getByLabelText('Valor'), '50')
     await userEvent.type(within(sheet).getByLabelText('Descrição'), 'Bônus')
@@ -270,8 +270,8 @@ describe('new entry', () => {
     await userEvent.click(saveAndNew)
     await waitFor(() => expect(actions.createEntryAction).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(within(sheet).getByLabelText('Valor')).toHaveValue(''))
-    expect(within(sheet).getByRole('button', { name: 'Entrada' })).toHaveAttribute(
-      'aria-pressed',
+    expect(within(sheet).getByRole('radio', { name: 'Entrada' })).toHaveAttribute(
+      'aria-checked',
       'true',
     )
   })
@@ -280,13 +280,13 @@ describe('new entry', () => {
     renderShell()
     await userEvent.click(screen.getByRole('button', { name: 'novo' }))
     const sheet = await screen.findByRole('dialog', { name: 'Nova transação' })
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Transferência' }))
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'Transferência' }))
     expect(within(sheet).getByLabelText('Para a conta')).toHaveTextContent('BTG · Cartão')
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Saída' }))
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'Saída' }))
     // Splitting into dates is only for an income in a "Renda" category.
     const split = () => within(sheet).queryByLabelText(/Dividir em mais de uma data/)
     expect(split()).not.toBeInTheDocument()
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Entrada' }))
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'Entrada' }))
     expect(split()).not.toBeInTheDocument()
     await chooseOption('Categoria', 'Energia elétrica')
     expect(split()).not.toBeInTheDocument()

@@ -10,7 +10,7 @@ import { dayLongLabel } from '@/features/ledger/core/format'
 import type { EntryKind } from '@/features/ledger/core/types'
 import { newId } from '@/lib/uuid'
 import { Button } from '@cbrl/design'
-import { Banknote, Clock, Loader2, Repeat, Wallet, X } from 'lucide-react'
+import { Banknote, Clock, Repeat, Wallet, X } from 'lucide-react'
 import { useState, useTransition } from 'react'
 import { KindToggle, RefundCheckbox, TitleInput } from './entry-fields'
 import { defaultAccountOf, useLedgerUi } from './ledger-shell'
@@ -138,8 +138,7 @@ export function QuickAddForm({ date, onDone }: { date: string; onDone: () => voi
         <Button type="button" variant="ghost" onClick={moreOptions}>
           Mais opções
         </Button>
-        <Button type="submit" className="rounded-full px-6" disabled={pending}>
-          {pending && <Loader2 className="animate-spin" />}
+        <Button type="submit" className="rounded-full px-6" pending={pending}>
           Salvar
         </Button>
       </div>

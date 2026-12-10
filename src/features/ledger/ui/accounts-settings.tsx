@@ -58,11 +58,14 @@ export function AccountsSettings({
   const bankName = (id: string) => data.banks.find((b) => b.id === id)?.name ?? 'Banco'
   const banks = data.banks.filter((b) => active.some((a) => a.bankId === b.id))
 
-  const archive = (account: ManagedAccount, value: boolean) =>
+  const archive = (account: ManagedAccount, value: boolean, after?: () => void) =>
     run(
       () => setAccountArchivedAction({ id: account.id, archived: value }),
       value ? 'Conta arquivada.' : 'Conta de volta às listas.',
-      onChanged,
+      () => {
+        after?.()
+        onChanged?.()
+      },
     )
 
   const [adding, setAdding] = useState(false)
@@ -179,9 +182,11 @@ export function AccountsSettings({
             <AlertDialogFooter>
               <AlertDialogCancel>Cancelar</AlertDialogCancel>
               <AlertDialogAction
-                onClick={() => {
-                  archive(archiving, true)
-                  setArchiving(null)
+                pending={pending}
+                onClick={(event) => {
+                  // Stays open, busy, until the account is archived.
+                  event.preventDefault()
+                  archive(archiving, true, () => setArchiving(null))
                 }}
               >
                 Arquivar

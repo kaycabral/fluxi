@@ -141,7 +141,16 @@ export function SpaceAccountMenu({
             <AlertDialogFooter>
               <AlertDialogCancel>Cancelar</AlertDialogCancel>
               <AlertDialogAction
-                onClick={() => run(() => archiveSpaceAction(current.id), 'Espaço arquivado.')}
+                pending={pending}
+                onClick={(event) => {
+                  // Stays open, busy, until the space is archived.
+                  event.preventDefault()
+                  run(
+                    () => archiveSpaceAction(current.id),
+                    'Espaço arquivado.',
+                    () => setArchiving(false),
+                  )
+                }}
               >
                 Arquivar
               </AlertDialogAction>

@@ -81,6 +81,23 @@ describe('AppSidebar', () => {
     expect(await screen.findByRole('dialog', { name: 'Nova transação' })).toBeInTheDocument()
   })
 
+  it('opens a new transaction from the "+" on the Calendário and Transações rows', async () => {
+    renderSidebar()
+    expect(screen.queryByRole('button', { name: 'Nova transação em Painel' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Nova transação em Calendário' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Nova transação em Transações' }))
+    expect(await screen.findByRole('dialog', { name: 'Nova transação' })).toBeInTheDocument()
+  })
+
+  it('opens the settings with Ctrl+, and ignores a bare comma', async () => {
+    renderSidebar()
+    await userEvent.keyboard(',')
+    expect(window.location.hash).not.toContain('configuracoes')
+    await userEvent.keyboard('{Control>},{/Control}')
+    expect(window.location.hash).toBe('#configuracoes/conta')
+    window.location.hash = ''
+  })
+
   it('opens the search palette from the sidebar "Procurar" row', async () => {
     renderSidebar()
     await userEvent.click(screen.getByRole('button', { name: /Procurar/ }))

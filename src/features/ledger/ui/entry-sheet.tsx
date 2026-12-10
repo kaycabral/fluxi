@@ -39,17 +39,7 @@ import {
   Typography,
   useIsMobile,
 } from '@cbrl/design'
-import {
-  Banknote,
-  Copy,
-  Hash,
-  Loader2,
-  SplitSquareVertical,
-  Tag,
-  Trash2,
-  Wallet,
-  X,
-} from 'lucide-react'
+import { Banknote, Copy, Hash, SplitSquareVertical, Tag, Trash2, Wallet, X } from 'lucide-react'
 import { useState, useTransition } from 'react'
 import { KindToggle, PartsEditor, RefundCheckbox, TagsField, TitleInput } from './entry-fields'
 import { EntrySheetBar } from './entry-sheet-bar'
@@ -384,8 +374,7 @@ export function EntryForm({
                 Salvar e criar outro
               </Button>
             )}
-            <Button type="submit" className="rounded-full px-6" disabled={pending}>
-              {pending && <Loader2 className="animate-spin" />}
+            <Button type="submit" className="rounded-full px-6" pending={pending}>
               Salvar
             </Button>
           </div>

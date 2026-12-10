@@ -437,14 +437,14 @@ describe('CalendarView · quick add', () => {
     renderCalendar()
     await userEvent.click(emptyPartOf(10))
     const form = await screen.findByRole('form', { name: 'Criar transação' })
-    await userEvent.click(within(form).getByRole('button', { name: 'Entrada' }))
+    await userEvent.click(within(form).getByRole('radio', { name: 'Entrada' }))
     await userEvent.type(within(form).getByLabelText('Valor'), '10000')
     await userEvent.click(within(form).getByRole('button', { name: 'Mais opções' }))
     const sheet = await screen.findByRole('dialog', { name: 'Nova transação' })
     expect(within(sheet).getByLabelText('Data')).toHaveValue('10/12/2026')
     expect(within(sheet).getByLabelText('Valor')).toHaveValue('100,00')
-    expect(within(sheet).getByRole('button', { name: 'Entrada' })).toHaveAttribute(
-      'aria-pressed',
+    expect(within(sheet).getByRole('radio', { name: 'Entrada' })).toHaveAttribute(
+      'aria-checked',
       'true',
     )
   })

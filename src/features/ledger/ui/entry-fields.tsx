@@ -9,7 +9,16 @@ import {
 } from '@/features/ledger/core/entry-form'
 import { KIND_LABELS } from '@/features/ledger/core/labels'
 import type { EntryKind } from '@/features/ledger/core/types'
-import { Badge, Button, Checkbox, cn, Input, Label } from '@cbrl/design'
+import {
+  Badge,
+  Button,
+  Checkbox,
+  cn,
+  Input,
+  Label,
+  SegmentedControl,
+  SegmentedControlItem,
+} from '@cbrl/design'
 import { Plus, X } from 'lucide-react'
 import type * as React from 'react'
 import { useId, useState } from 'react'
@@ -47,25 +56,21 @@ export function KindToggle({
   kinds?: readonly EntryKind[]
 }) {
   return (
-    <div
-      role="group"
+    <SegmentedControl
       aria-label="Tipo"
-      className="bg-muted grid auto-cols-fr grid-flow-col gap-1 rounded-lg p-1"
+      className="w-full"
+      value={value}
+      onValueChange={(next) => {
+        const kind = kinds.find((k) => k === next)
+        if (kind) onChange(kind)
+      }}
     >
       {kinds.map((kind) => (
-        <Button
-          key={kind}
-          type="button"
-          size="sm"
-          variant={value === kind ? 'outline' : 'ghost'}
-          aria-pressed={value === kind}
-          className={cn(value === kind && 'bg-background font-semibold shadow-sm')}
-          onClick={() => onChange(kind)}
-        >
+        <SegmentedControlItem key={kind} value={kind}>
           {KIND_LABELS[kind]}
-        </Button>
+        </SegmentedControlItem>
       ))}
-    </div>
+    </SegmentedControl>
   )
 }
 

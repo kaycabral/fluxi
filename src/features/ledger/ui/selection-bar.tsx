@@ -2,8 +2,8 @@
 
 import { categorizeEntriesAction } from '@/features/ledger/adapters/actions/categorize'
 import type { BudgetGroup, Category } from '@/features/ledger/core/types'
-import { Button } from '@cbrl/design'
-import { Loader2, X } from 'lucide-react'
+import { Button, Spinner } from '@cbrl/design'
+import { X } from 'lucide-react'
 import { useState, useTransition } from 'react'
 import { BudgetGroupSelect, CategorySelect } from './selects'
 
@@ -89,7 +89,7 @@ export function SelectionBar({
           if (budgetGroup !== '') apply({ budgetGroup }, 'Grupo')
         }}
       />
-      {pending && <Loader2 className="text-muted-foreground size-4 animate-spin" />}
+      {pending && <Spinner className="text-muted-foreground" />}
       {status !== null && !pending && (
         <span
           role={status.error ? 'alert' : 'status'}

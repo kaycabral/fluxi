@@ -51,15 +51,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@cbrl/design'
-import {
-  CalendarPlus,
-  Loader2,
-  MoreHorizontal,
-  Pencil,
-  Plus,
-  RotateCcw,
-  Trash2,
-} from 'lucide-react'
+import { CalendarPlus, MoreHorizontal, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { BudgetGroupMenu, BudgetGroupName, ColorPicker, NewBudgetGroupRow } from './group-controls'
 import { useAction, versionLabel } from './shared'
@@ -102,7 +94,13 @@ export function BudgetGroupsCard({
   )
 }
 
-type Confirm = { title: string; description: string; action: string; onConfirm: () => void }
+type Confirm = {
+  title: string
+  description: string
+  action: string
+  /** Runs the confirmed change; `done` closes the dialog once it lands. */
+  onConfirm: (done: () => void) => void
+}
 
 function VersionEditor({
   budgetGroups,
@@ -157,7 +155,10 @@ function VersionEditor({
                   title: 'Descartar as mudanças?',
                   description: 'As metas alteradas nesta versão ainda não foram salvas.',
                   action: 'Descartar',
-                  onConfirm: () => onSelect(m),
+                  onConfirm: (done) => {
+                    onSelect(m)
+                    done()
+                  },
                 })
             }}
           >
@@ -196,11 +197,14 @@ function VersionEditor({
                     description:
                       'Os meses dela passam a ser medidos pela versão anterior (ou ficam sem meta, se não houver).',
                     action: 'Excluir versão',
-                    onConfirm: () =>
+                    onConfirm: (done) =>
                       run(
                         () => deleteBudgetVersionAction(version.id),
                         'Versão excluída.',
-                        () => onSelect(undefined),
+                        () => {
+                          done()
+                          onSelect(undefined)
+                        },
                       ),
                   })
                 }
@@ -338,7 +342,8 @@ function VersionEditor({
           </Button>
         )}
         <Button
-          disabled={!dirty || pending}
+          pending={pending}
+          disabled={!dirty}
           onClick={() =>
             run(
               () =>
@@ -351,7 +356,6 @@ function VersionEditor({
             )
           }
         >
-          {pending && <Loader2 className="animate-spin" />}
           Salvar metas
         </Button>
       </CardFooter>
@@ -379,9 +383,11 @@ function VersionEditor({
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => {
-                confirm?.onConfirm()
-                setConfirm(null)
+              pending={pending}
+              onClick={(event) => {
+                // Stays open, busy, until the write lands.
+                event.preventDefault()
+                confirm?.onConfirm(() => setConfirm(null))
               }}
             >
               {confirm?.action}

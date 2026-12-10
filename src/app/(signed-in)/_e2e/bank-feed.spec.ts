@@ -245,7 +245,7 @@ test.describe('bank feed in the ledger', () => {
         })
         .select('id'),
     )
-    const todayBalance = page.locator('[data-slot="card"]', { hasText: 'Saldo hoje' })
+    const todayBalance = page.locator('[data-slot="stat-card"]', { hasText: 'Saldo hoje' })
     const counted = async () => {
       await page.goto('/transacoes')
       await expect(page.getByText('Gasto Arquivo E2E').first()).toBeVisible()

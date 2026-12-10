@@ -20,10 +20,10 @@ import { useAction } from '@/features/ledger/ui/budget/shared'
 import { MoneyInput } from '@/features/ledger/ui/money-input'
 import { parseBRLInput } from '@cbrl/br/money'
 import {
-  Button,
   CreateDialog,
   Input,
   Label,
+  MonthPicker,
   RadioCard,
   RadioCardGroup,
   Select,
@@ -187,6 +187,7 @@ export function GoalDialog({
       canSubmit={draft.budgetGroup !== ''}
       pending={pending}
       onSubmit={save}
+      destructiveAction={goal === null ? undefined : { label: 'Excluir', onSelect: remove }}
       className="md:max-h-[90svh] md:max-w-xl md:overflow-y-auto"
     >
       {goal === null && (
@@ -257,12 +258,12 @@ export function GoalDialog({
             <Label htmlFor="goal-month">
               {draft.kind === 'recurring' ? 'Próxima vez' : 'Até quando'}
             </Label>
-            <Input
+            <MonthPicker
               id="goal-month"
-              type="month"
+              className="w-full"
               value={draft.targetMonth}
               min={addMonths(today, 1)}
-              onChange={(e) => set({ targetMonth: e.target.value })}
+              onValueChange={(targetMonth) => set({ targetMonth })}
             />
           </div>
         )}
@@ -295,7 +296,7 @@ export function GoalDialog({
             disabled={draft.accountId !== NO_ACCOUNT}
           />
         </div>
-        <div className="grid gap-1.5 sm:col-span-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5 sm:col-span-2">
           <Label htmlFor="goal-account">Conta dedicada (opcional)</Label>
           <Select value={draft.accountId} onValueChange={(v) => set({ accountId: v })}>
             <SelectTrigger id="goal-account" className="w-full">
@@ -314,17 +315,6 @@ export function GoalDialog({
       </div>
 
       <Preview plan={preview} base={base} today={today} />
-      {goal !== null && (
-        <Button
-          type="button"
-          variant="ghost"
-          className="text-destructive justify-self-start"
-          onClick={remove}
-          disabled={pending}
-        >
-          Excluir
-        </Button>
-      )}
     </CreateDialog>
   )
 }

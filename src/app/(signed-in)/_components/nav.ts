@@ -15,3 +15,10 @@ export const NAV_SECTIONS: NavSection[] = [{ label: '', items: NAV }]
 
 /** Accessible name of the pages' landmark. */
 export const NAV_LABEL = 'Seções'
+
+/** Phone header titles of the legacy screens (out of the nav, so the shell can't derive them). */
+export const LEGACY_TITLES: Readonly<Record<string, string>> = {
+  '/a-pagar': 'A pagar',
+  '/contas': 'Bancos e contas',
+  '/linha-do-tempo': 'Linha do tempo',
+}

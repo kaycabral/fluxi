@@ -9,6 +9,7 @@ import { writeBrowserCookie } from '@/lib/browser-cookie'
 import {
   AppShell,
   type AppShellNavLink,
+  DrawerAccountButton,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
@@ -18,14 +19,13 @@ import {
   SidebarMenu,
   SidebarMenuItem,
   useCommandShortcut,
-  useSidebar,
 } from '@cbrl/design'
-import { ChevronRight, History, LogOut, Settings } from 'lucide-react'
+import { History, LogOut, Settings } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import { CommandPalette } from './command-palette'
-import { NAV_LABEL, NAV_SECTIONS } from './nav'
+import { LEGACY_TITLES, NAV_LABEL, NAV_SECTIONS } from './nav'
 import { openSettings, settingsHash, SettingsModal } from './settings-modal'
 import { SIDEBAR_ATTRIBUTE, SIDEBAR_COOKIE } from './sidebar-state'
 
@@ -79,13 +79,14 @@ export function AppSidebar({
       // Phones: the app name on top of the drawer, linking home (Claude app).
       appName={{ label: 'Fluxi', href: '/painel' }}
       pathname={pathname}
+      title={LEGACY_TITLES[pathname]}
       renderNavLink={renderNavLink}
       open={open}
       onOpenChange={changeOpen}
       search={{ label: 'Procurar', shortcut: 'Ctrl+K', onSelect: () => setSearchOpen(true) }}
       // Phones: the drawer's foot is the space + account card (as the sidebar's
       // trigger); it opens Configurações, where the space switcher lives (Oilio).
-      drawerFooter={<DrawerAccountButton account={account} space={spaces?.current ?? null} />}
+      drawerFooter={<SpaceDrawerAccount account={account} space={spaces?.current ?? null} />}
       footer={
         <SidebarMenu>
           <SidebarMenuItem>
@@ -149,33 +150,22 @@ function useNavSections(): NavSection[] {
   }, [openNew])
 }
 
-/**
- * Phones: the drawer's account card — the current space over who is signed
- * in — opening Configurações. Swap for the DS primitive once it ships.
- */
-function DrawerAccountButton({ account, space }: { account: MenuAccount; space: Space | null }) {
-  const { setOpenMobile } = useSidebar()
+/** Phones: the drawer's account card — the current space over who is signed in. */
+function SpaceDrawerAccount({ account, space }: { account: MenuAccount; space: Space | null }) {
   const title = space?.name ?? account.name ?? 'Conta'
   const subtitle = account.name ?? account.email
   return (
-    <button
-      type="button"
+    <DrawerAccountButton
       aria-label={`Configurações — ${title}, ${subtitle}`}
-      className="active:bg-muted flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl p-1.5 text-left"
-      onClick={() => {
-        setOpenMobile(false)
-        openSettings('conta')
-      }}
-    >
-      <span className="bg-muted flex size-8 shrink-0 items-center justify-center rounded-md">
-        <SpaceIcon icon={space?.icon ?? 'user'} labelled />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-ui truncate font-medium">{title}</span>
-        <span className="text-muted-foreground truncate text-xs">{subtitle}</span>
-      </span>
-      <ChevronRight aria-hidden className="text-muted-foreground size-4 shrink-0" />
-    </button>
+      avatar={
+        <span className="bg-muted flex size-8 shrink-0 items-center justify-center rounded-md">
+          <SpaceIcon icon={space?.icon ?? 'user'} labelled />
+        </span>
+      }
+      name={title}
+      secondary={subtitle}
+      onOpen={() => openSettings('conta')}
+    />
   )
 }
 

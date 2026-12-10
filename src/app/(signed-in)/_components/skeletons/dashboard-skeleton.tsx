@@ -4,7 +4,6 @@ import {
   GroupName,
   LoadingStatus,
   MoneySkeleton,
-  PageHeaderSkeleton,
   SKELETON_ROOT,
   TextSkeleton,
   TrafficLightSkeleton,
@@ -23,6 +22,7 @@ import {
   CardTitle,
   cn,
   Main,
+  PageHeaderSkeleton,
   Skeleton,
   Tabs,
   TabsCount,
@@ -163,9 +163,9 @@ export function DashboardSkeleton() {
       <LoadingStatus />
       <Main {...SKELETON_ROOT}>
         <>
-          <PageHeaderSkeleton title="Painel" align="end" />
+          <PageHeaderSkeleton title="Painel" titleSize="display" />
 
-          <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Stat label="Saldo hoje" twoLines />
             <Stat
               label={

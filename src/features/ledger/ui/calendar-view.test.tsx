@@ -130,7 +130,10 @@ describe('CalendarView · month', () => {
     expect(
       screen.getByRole('button', { name: /^Criar transação em segunda-feira, 30 de novembro/ }),
     ).toBeInTheDocument()
-    expect(screen.getByText('1 dez.')).toBeInTheDocument()
+    // Phones hide the month (CSS): the text is still "1 dez.".
+    expect(
+      screen.getAllByText((_, el) => el?.tagName === 'SPAN' && el.textContent === '1 dez.'),
+    ).not.toHaveLength(0)
     expect(screen.getByRole('button', { name: /terça-feira, 15 de dezembro/ })).toHaveAttribute(
       'aria-current',
       'date',

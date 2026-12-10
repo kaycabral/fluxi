@@ -41,7 +41,7 @@ const TABS = [
   { key: 'overdue', label: 'Atrasadas', empty: 'Nada atrasado.' },
   { key: 'next7', label: '7 dias', empty: 'Nada vence nos próximos 7 dias.' },
   { key: 'restOfMonth', label: 'Este mês', empty: 'Nada mais até o fim do mês.' },
-  { key: 'nextMonth', label: 'Próximo mês', empty: 'Nada previsto para o próximo mês.' },
+  { key: 'nextMonth', label: 'Próximo', empty: 'Nada previsto para o próximo mês.' },
 ] as const satisfies readonly { key: PayableGroupKey; label: string; empty: string }[]
 
 type TabKey = (typeof TABS)[number]['key']

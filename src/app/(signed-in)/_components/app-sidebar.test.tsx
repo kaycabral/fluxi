@@ -230,6 +230,22 @@ describe('AppSidebar', () => {
       pathname = '/painel'
     })
 
+    it('names the drawer card after the account when the space is unknown', async () => {
+      renderSidebar(true, true, null)
+      await userEvent.click(screen.getByRole('button', { name: 'Abrir menu' }))
+      expect(
+        await screen.findByRole('button', { name: 'Configurações — Ana Souza, Ana Souza' }),
+      ).toBeInTheDocument()
+    })
+
+    it('shows a business space on the settings card', async () => {
+      renderSidebar(true, true, WORK)
+      await userEvent.click(screen.getByRole('button', { name: 'Abrir menu' }))
+      await userEvent.click(await screen.findByRole('button', { name: /^Configurações — Loja/ }))
+      const sheet = await screen.findByRole('dialog')
+      expect(within(sheet).getByText('Empresa')).toBeInTheDocument()
+    })
+
     it('keeps the create action out of the drawer (each page floats its own)', async () => {
       pathname = '/transacoes'
       renderSidebar()
@@ -238,20 +254,23 @@ describe('AppSidebar', () => {
       expect(drawer.queryByRole('button', { name: 'Nova transação' })).toBeNull()
     })
 
-    it('opens the settings from the initials, with the spaces and "Sair"', async () => {
+    it('opens the settings from the drawer card, with "Sair" and the space switcher', async () => {
       vi.mocked(switchSpaceAction).mockResolvedValue({ ok: true })
       renderSidebar()
       await userEvent.click(screen.getByRole('button', { name: 'Abrir menu' }))
-      await userEvent.click(await screen.findByRole('button', { name: 'Configurações' }))
+      await userEvent.click(await screen.findByRole('button', { name: /^Configurações — / }))
       expect(window.location.hash).toBe('#configuracoes/conta')
       const sheet = await screen.findByRole('dialog')
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Sair' }))
+      expect(signOut).toHaveBeenCalled()
+      // The space card opens the switcher (Oilio's business/unit card).
+      await userEvent.click(within(sheet).getByRole('button', { name: /Pessoal/ }))
+      expect(window.location.hash).toBe('#configuracoes/espacos')
       await userEvent.click(within(sheet).getByRole('button', { name: /Pessoal/ }))
       expect(switchSpaceAction).not.toHaveBeenCalled()
       await userEvent.click(within(sheet).getByRole('button', { name: 'Novo espaço' }))
       expect(await screen.findByRole('dialog', { name: 'Novo espaço' })).toBeInTheDocument()
       await userEvent.keyboard('{Escape}')
-      await userEvent.click(within(sheet).getByRole('button', { name: 'Sair' }))
-      expect(signOut).toHaveBeenCalled()
       // Switching spaces closes the settings: the change reads as applied.
       await userEvent.click(within(sheet).getByRole('button', { name: /Loja/ }))
       expect(switchSpaceAction).toHaveBeenCalledWith('s2')

@@ -266,12 +266,12 @@ function BaselineStrip({ base, version }: { base: Baseline; version: BudgetVersi
   return (
     <div className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
       {items.map(([label, value]) => (
-        <div key={label} className="grid">
+        <div key={label} className="grid content-start">
           <span className="text-muted-foreground text-xs">{label}</span>
           <span className="font-semibold tabular-nums">{brl(value)}</span>
         </div>
       ))}
-      <div className="grid">
+      <div className="grid content-start">
         <span className="text-muted-foreground text-xs">Base</span>
         <span className="text-sm">
           últimos {base.months} meses
@@ -308,7 +308,7 @@ function PotCard({
           {brl(pot.potCents)}/mês · {pct}% da renda no orçamento
         </CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-3">
+      <CardContent className="grid grid-cols-1 gap-3">
         <div className="bg-muted flex h-2.5 overflow-hidden rounded-full" aria-hidden>
           {pot.plans.map((p, i) => (
             <span
@@ -322,7 +322,7 @@ function PotCard({
         {pot.plans.length === 0 ? (
           <EmptyState title="Nenhum objetivo neste grupo." />
         ) : (
-          <ul className="grid gap-2">
+          <ul className="grid grid-cols-1 gap-2">
             {pot.plans.map((plan, i) => (
               <li key={plan.goal.id}>
                 <GoalRow
@@ -385,7 +385,7 @@ function GoalRow({
     <button
       type="button"
       onClick={() => onOpen(goal)}
-      className="hover:border-interactive/50 focus-visible:ring-ring grid w-full gap-1.5 rounded-lg border p-3 text-left outline-none focus-visible:ring-2"
+      className="hover:border-interactive/50 focus-visible:ring-ring grid w-full min-w-0 grid-cols-1 gap-1.5 rounded-lg border p-3 text-left outline-none focus-visible:ring-2"
     >
       <span className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2">

@@ -83,6 +83,9 @@ export async function seedDemoLedger(db: FluxiClient, scope: Scope, start: Month
   const base = (row: Omit<Row, 'user_id' | 'space_id' | 'id'> & { id?: string }): Row => ({
     id: row.id ?? id(),
     ...owner,
+    // A bulk insert sends the union of every row's keys, so a key missing from
+    // one row goes as null (not the column default): spell the default out.
+    tags: [],
     ...row,
   })
   const salaryNow = id()

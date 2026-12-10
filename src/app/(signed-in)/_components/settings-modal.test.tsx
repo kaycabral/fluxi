@@ -77,6 +77,11 @@ describe('SettingsModal', () => {
     expect(loadConnectionsAction).not.toHaveBeenCalled()
   })
 
+  it('says so when the spaces could not be read for the switcher', async () => {
+    openAt('#configuracoes/espacos')
+    expect(await screen.findByText('Não foi possível carregar os espaços.')).toBeInTheDocument()
+  })
+
   it('opens on #configuracoes/conexoes with the sections nav and the connections', async () => {
     loadConnectionsAction.mockResolvedValue({ ok: true, data: DATA })
     openAt(settingsHash('conexoes'))

@@ -3,6 +3,7 @@
 import { useLedgerUi } from '@/features/ledger/ui/ledger-shell'
 import type { Space } from '@/features/spaces/core/space'
 import { type MenuAccount, SpaceAccountMenu } from '@/features/spaces/ui/space-account-menu'
+import { SpaceIcon } from '@/features/spaces/ui/space-icon'
 import { useSignOut } from '@/hooks/use-sign-out'
 import { writeBrowserCookie } from '@/lib/browser-cookie'
 import {
@@ -17,8 +18,9 @@ import {
   SidebarMenu,
   SidebarMenuItem,
   useCommandShortcut,
+  useSidebar,
 } from '@cbrl/design'
-import { History, LogOut, Settings } from 'lucide-react'
+import { ChevronRight, History, LogOut, Settings } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
@@ -81,16 +83,9 @@ export function AppSidebar({
       open={open}
       onOpenChange={changeOpen}
       search={{ label: 'Procurar', shortcut: 'Ctrl+K', onSelect: () => setSearchOpen(true) }}
-      // Phones: the round initials open the settings straight away (Claude app).
-      mobileAccount={{
-        name: account.name,
-        secondary: account.email,
-        avatarUrl: account.avatarUrl,
-        label: 'Configurações',
-        onOpen: () => {
-          openSettings('conta')
-        },
-      }}
+      // Phones: the drawer's foot is the space + account card (as the sidebar's
+      // trigger); it opens Configurações, where the space switcher lives (Oilio).
+      drawerFooter={<DrawerAccountButton account={account} space={spaces?.current ?? null} />}
       footer={
         <SidebarMenu>
           <SidebarMenuItem>
@@ -152,6 +147,36 @@ function useNavSections(): NavSection[] {
       ),
     }))
   }, [openNew])
+}
+
+/**
+ * Phones: the drawer's account card — the current space over who is signed
+ * in — opening Configurações. Swap for the DS primitive once it ships.
+ */
+function DrawerAccountButton({ account, space }: { account: MenuAccount; space: Space | null }) {
+  const { setOpenMobile } = useSidebar()
+  const title = space?.name ?? account.name ?? 'Conta'
+  const subtitle = account.name ?? account.email
+  return (
+    <button
+      type="button"
+      aria-label={`Configurações — ${title}, ${subtitle}`}
+      className="active:bg-muted flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl p-1.5 text-left"
+      onClick={() => {
+        setOpenMobile(false)
+        openSettings('conta')
+      }}
+    >
+      <span className="bg-muted flex size-8 shrink-0 items-center justify-center rounded-md">
+        <SpaceIcon icon={space?.icon ?? 'user'} labelled />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-ui truncate font-medium">{title}</span>
+        <span className="text-muted-foreground truncate text-xs">{subtitle}</span>
+      </span>
+      <ChevronRight aria-hidden className="text-muted-foreground size-4 shrink-0" />
+    </button>
+  )
 }
 
 /** Ctrl/⌘+, opens the settings (as in the Claude app). */

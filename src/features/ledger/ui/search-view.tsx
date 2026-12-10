@@ -128,6 +128,8 @@ export function SearchView({ data, today }: Props) {
           icon: Plus,
           shortcut: 'N',
           onSelect: () => openNew(),
+          disabled: data.accounts.length === 0,
+          disabledReason: 'Crie uma conta primeiro',
         }}
         toolbar={
           <>
@@ -159,7 +161,7 @@ export function SearchView({ data, today }: Props) {
           </>
         }
       />
-      <Summary count={occurrences.length} totals={totals} />
+      {data.accounts.length > 0 && <Summary count={occurrences.length} totals={totals} />}
       <List<Occurrence>
         items={visible}
         getKey={({ landing }, index) =>

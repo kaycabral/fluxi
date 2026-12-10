@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LedgerShell } from '../ledger-shell'
 import { sampleData, sampleRefs } from '../test-fixtures'
-import { DashboardView } from './dashboard-view'
+import { DashboardView, deltaTrend } from './dashboard-view'
 import { initialTab } from './upcoming-bills'
 
 type Result = { ok: true } | { ok: false; error: string }
@@ -57,6 +57,12 @@ beforeEach(() => markPaidAction.mockResolvedValue({ ok: true }))
 afterEach(() => vi.clearAllMocks())
 
 describe('DashboardView', () => {
+  it('turns a balance change into the stat card trend', () => {
+    expect(deltaTrend(-1, 'x')).toMatchObject({ direction: 'down', tone: 'negative' })
+    expect(deltaTrend(1, 'x')).toMatchObject({ direction: 'up', tone: 'positive' })
+    expect(deltaTrend(0, 'x')).toMatchObject({ direction: 'flat', tone: 'neutral' })
+  })
+
   it('sums up balances over every account', () => {
     renderDashboard()
     expect(screen.getByRole('heading', { level: 1, name: 'Painel' })).toBeInTheDocument()
@@ -69,7 +75,12 @@ describe('DashboardView', () => {
     ]) {
       expect(within(summary).getByText(label)).toBeInTheDocument()
     }
-    expect(within(summary).getByText(/^Entradas R\$ .* · Saídas R\$/)).toBeInTheDocument()
+    expect(
+      within(summary).getByText(
+        (_, el) =>
+          el?.tagName === 'P' && /^Entradas R\$ .* · Saídas R\$/.test(el.textContent ?? ''),
+      ),
+    ).toBeInTheDocument()
     expect(within(summary).getByText(/até o fim do próximo mês$/)).toBeInTheDocument()
     expect(within(summary).queryByText('–')).not.toBeInTheDocument()
   })

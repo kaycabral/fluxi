@@ -12,7 +12,7 @@ import { paymentFor } from '@/features/ledger/core/payments'
 import { formatAmountFromCents } from '@cbrl/br/money'
 import { cn, Popover, PopoverContent, PopoverTrigger } from '@cbrl/design'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { QuickAddForm } from '../quick-add'
 import {
   calendarHref,
@@ -44,10 +44,18 @@ const MONTHS_SHORT = [
   'dez.',
 ]
 
-/** "1 nov." on the 1st of a month (like Google Calendar), else the day number. */
-function dayNumberLabel(date: string): string {
+/**
+ * "1 nov." on the 1st of a month (like Google Calendar), else the day number.
+ * Phones keep only the number: the month does not fit a seventh of the screen.
+ */
+function dayNumberLabel(date: string): ReactNode {
   const day = Number(date.slice(8, 10))
-  return day === 1 ? `1 ${MONTHS_SHORT[Number(date.slice(5, 7)) - 1] ?? ''}` : String(day)
+  if (day !== 1) return String(day)
+  return (
+    <>
+      1<span className="max-sm:hidden"> {MONTHS_SHORT[Number(date.slice(5, 7)) - 1] ?? ''}</span>
+    </>
+  )
 }
 
 /**
@@ -205,7 +213,7 @@ function MonthDay({
           >
             <span
               className={cn(
-                'grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-xs font-medium',
+                'grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-xs font-medium whitespace-nowrap',
                 inMonth ? 'text-foreground' : 'text-muted-foreground',
                 'group-hover/day:bg-muted',
                 isToday &&

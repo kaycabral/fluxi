@@ -33,17 +33,19 @@ import {
   CardTitle,
   cn,
   EmptyState,
+  StatCard,
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
   Typography,
+  type StatTrend,
 } from '@cbrl/design'
-import { ArrowRight, TrendingDown, TrendingUp } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import Link from 'next/link'
 import { useMemo } from 'react'
 import { BUDGET_WINDOW, TrafficLight, useBudgetMonth } from '../budget/traffic-light'
-import { Money, toneOf } from '../money'
+import { Money } from '../money'
 import { TransactionsLink } from '../transactions-link'
 import { BankAvatars } from './bank-avatars'
 import { UpcomingBills } from './upcoming-bills'
@@ -54,30 +56,33 @@ function Stat({
   hint,
   tone = false,
   alert = false,
+  trend,
 }: {
   label: string
   cents: number
   hint?: React.ReactNode
+  trend?: StatTrend
   tone?: boolean
   alert?: boolean
 }) {
   return (
-    <Card size="sm" className={cn(alert && 'border-destructive/50')}>
-      <CardHeader>
-        <CardDescription>{label}</CardDescription>
-        <CardTitle className="text-2xl">
-          <Money
-            cents={cents}
-            tone={tone}
-            className={cn(!tone && cents < 0 && 'text-destructive')}
-          />
-        </CardTitle>
-      </CardHeader>
-      {hint !== undefined && (
-        <CardContent className="text-muted-foreground -mt-2 text-xs">{hint}</CardContent>
-      )}
-    </Card>
+    <StatCard
+      label={label}
+      className={cn(alert && 'border-destructive/50')}
+      value={
+        <Money cents={cents} tone={tone} className={cn(!tone && cents < 0 && 'text-destructive')} />
+      }
+      trend={trend}
+      hint={hint}
+    />
   )
+}
+
+/** A balance change as the stat card's trend line: up and green, down and red. */
+export function deltaTrend(cents: number, label: string): StatTrend {
+  if (cents < 0) return { direction: 'down', tone: 'negative', label }
+  if (cents > 0) return { direction: 'up', tone: 'positive', label }
+  return { direction: 'flat', tone: 'neutral', label }
 }
 
 /** Month-end balance of the next 12 months as bars (red below zero). */
@@ -318,22 +323,23 @@ export function DashboardView({
         <Stat
           label={`Fim de ${monthLabel(month)}`}
           cents={snapshot.monthEndCents}
-          hint={
-            <span className={cn('inline-flex items-center gap-1', toneOf(monthEndDelta))}>
-              {monthEndDelta < 0 ? (
-                <TrendingDown className="size-3.5" />
-              ) : (
-                <TrendingUp className="size-3.5" />
-              )}
-              {formatMoney(monthEndDelta)} até o fim do mês
-            </span>
-          }
+          trend={deltaTrend(monthEndDelta, `${formatMoney(monthEndDelta)} até o fim do mês`)}
         />
         <Stat
           label="Resultado do mês"
           cents={thisMonth.netCents}
           tone
-          hint={`Entradas ${formatMoney(thisMonth.incomeCents)} · Saídas ${formatMoney(thisMonth.expenseCents)}`}
+          hint={
+            <>
+              <span className="whitespace-nowrap">
+                Entradas {formatMoney(thisMonth.incomeCents)}
+              </span>{' '}
+              ·{' '}
+              <span className="whitespace-nowrap">
+                Saídas {formatMoney(thisMonth.expenseCents)}
+              </span>
+            </>
+          }
         />
         <Stat
           label="Menor saldo previsto"
@@ -343,7 +349,7 @@ export function DashboardView({
         />
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <Card className="min-w-0">
           <CardHeader>
             <CardTitle asChild>

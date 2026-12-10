@@ -123,7 +123,7 @@ test.describe('spaces', () => {
     await page.getByRole('menuitem', { name: 'Configurações' }).click()
     await page
       .getByRole('navigation', { name: 'Seções de configuração' })
-      .getByRole('button', { name: 'Espaço' })
+      .getByRole('button', { name: 'Espaço', exact: true })
       .click()
     const edit = page.getByRole('region', { name: 'Espaço' })
     await edit.getByLabel('Nome').fill('Casa E2E')

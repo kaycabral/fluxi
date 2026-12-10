@@ -15,11 +15,14 @@ import {
 import { switcherSpaces, type Space } from '@/features/spaces/core/space'
 import { BankConnections } from '@/features/spaces/ui/bank-connections'
 import { SpaceDialog } from '@/features/spaces/ui/space-account-menu'
+import { SpaceIcon } from '@/features/spaces/ui/space-icon'
 import { SpaceSettings } from '@/features/spaces/ui/space-settings'
 import { useSignOut } from '@/hooks/use-sign-out'
 import {
   AccountSettings,
   Button,
+  GroupedList,
+  GroupedListItem,
   PullToRefresh,
   SettingsDialog,
   SettingsGroup,
@@ -30,7 +33,16 @@ import {
   useHashSection,
   type SettingsAccount,
 } from '@cbrl/design'
-import { CircleUser, Landmark, Layers, Link2, Palette, Wand2 } from 'lucide-react'
+import {
+  ArrowLeftRight,
+  CircleUser,
+  Landmark,
+  Layers,
+  Link2,
+  Palette,
+  Plus,
+  Wand2,
+} from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 /**
@@ -51,6 +63,16 @@ const SECTIONS = [
     icon: CircleUser,
     group: 'conta',
     keywords: ['perfil', 'nome', 'e-mail', 'email', 'sair', 'sessão', 'aparelhos', 'logout'],
+  },
+  {
+    // Phones: reached from the space card on top (not listed in the home),
+    // as Oilio's business/unit switcher.
+    key: 'espacos',
+    label: 'Trocar de espaço',
+    icon: ArrowLeftRight,
+    group: 'conta',
+    homeHidden: true,
+    keywords: ['espaço', 'trocar', 'empresa', 'pessoal', 'novo espaço'],
   },
   {
     key: 'aparencia',
@@ -99,10 +121,10 @@ const SECTIONS = [
 
 type SectionKey = (typeof SECTIONS)[number]['key']
 /** Sections drawn from what the client already has (no server load). */
-type LocalKey = Extract<SectionKey, 'aparencia' | 'conta' | 'espaco'>
+type LocalKey = Extract<SectionKey, 'aparencia' | 'conta' | 'espaco' | 'espacos'>
 type LoadedKey = Exclude<SectionKey, LocalKey>
 const isLocal = (key: SectionKey): key is LocalKey =>
-  key === 'aparencia' || key === 'conta' || key === 'espaco'
+  key === 'aparencia' || key === 'conta' || key === 'espaco' || key === 'espacos'
 
 const SECTION_KEYS: readonly SectionKey[] = SECTIONS.map((s) => s.key)
 
@@ -214,12 +236,54 @@ function LoadedSection({ loaded, reload }: { loaded: Loaded | null; reload: () =
   )
 }
 
+/**
+ * Phones: the space switcher inside Configurações (the drawer's account card
+ * opens the settings, not a menu), as Oilio's business/unit switcher.
+ */
+function SpacesSection({
+  spaces,
+  pending,
+  onSelect,
+  onAdd,
+}: {
+  spaces: { current: Space; all: readonly Space[] } | null
+  pending: boolean
+  onSelect: (space: Space) => void
+  onAdd: () => void
+}) {
+  if (spaces === null) {
+    return <p className="text-muted-foreground text-sm">Não foi possível carregar os espaços.</p>
+  }
+  return (
+    <GroupedList title="Espaços">
+      {switcherSpaces(spaces.all).map((s) => {
+        const current = s.id === spaces.current.id
+        return (
+          <GroupedListItem
+            key={s.id}
+            icon={<SpaceIcon icon={s.icon} />}
+            aria-current={current || undefined}
+            accessory={current ? 'check' : undefined}
+            disabled={pending}
+            onClick={() => onSelect(s)}
+          >
+            {s.name}
+          </GroupedListItem>
+        )
+      })}
+      <GroupedListItem icon={<Plus />} className="text-info" onClick={onAdd}>
+        Novo espaço
+      </GroupedListItem>
+    </GroupedList>
+  )
+}
+
 function LocalSection({
   section,
   account,
   space,
 }: {
-  section: LocalKey
+  section: Exclude<LocalKey, 'espacos'>
   account: SettingsAccount
   space: Space | null
 }) {
@@ -245,12 +309,12 @@ export function SettingsModal({
   account: SettingsAccount
   /** The current space (Configurações → Espaço); null when it could not be read. */
   space?: Space | null
-  /** Phones: the space switcher on top of the settings (Claude app). */
+  /** Phones: the space card on top of the settings and its switcher (Oilio). */
   spaces?: { current: Space; all: readonly Space[] } | null
   /** Phones: "Sair" at the end of the settings. */
   onSignOut?: () => void
 }) {
-  const [, run] = useAction()
+  const [pending, run] = useAction()
   const [creating, setCreating] = useState(false)
   const { section: key, open, close } = useHashSection(SETTINGS_HASH, SECTION_KEYS)
   const [loaded, setLoaded] = useState<Loaded | null>(null)
@@ -283,32 +347,41 @@ export function SettingsModal({
         appearance="aparencia"
         // Phones: the app's own sections sit under "App", as in the Claude app.
         groupLabels={{ conta: 'Conta', fluxi: 'App' }}
-        workspaces={
+        account={{
+          name: account.name,
+          secondary: account.email,
+          avatarUrl: account.avatarUrl,
+          section: 'conta',
+        }}
+        context={
           spaces === null
             ? undefined
             : {
-                items: switcherSpaces(spaces.all).map((s) => ({
-                  id: s.id,
-                  name: s.name,
-                  description: s.kind === 'personal' ? (account.email ?? undefined) : 'Empresa',
-                  avatarUrl: s.kind === 'personal' ? account.avatarUrl : null,
-                })),
-                current: spaces.current.id,
-                onSelect: (id) => {
-                  // Closing once the switch lands says the change was applied.
-                  if (id !== spaces.current.id) run(() => switchSpaceAction(id), undefined, close)
-                },
-                onAdd: () => setCreating(true),
-                addLabel: 'Novo espaço',
+                name: spaces.current.name,
+                secondary: spaces.current.kind === 'personal' ? 'Espaço pessoal' : 'Empresa',
+                shape: 'square',
+                colorSeed: spaces.current.id,
+                section: 'espacos',
               }
         }
         signOut={onSignOut ? { onSelect: onSignOut } : undefined}
       >
-        {isLocal(key) ? (
-          <LocalSection section={key} account={account} space={space} />
-        ) : (
-          <LoadedSection loaded={loaded} reload={load} />
+        {key === 'espacos' && (
+          <SpacesSection
+            spaces={spaces}
+            pending={pending}
+            // Closing once the switch lands says the change was applied.
+            onSelect={(s) => {
+              if (spaces !== null && s.id !== spaces.current.id)
+                run(() => switchSpaceAction(s.id), undefined, close)
+            }}
+            onAdd={() => setCreating(true)}
+          />
         )}
+        {key !== 'espacos' && isLocal(key) && (
+          <LocalSection section={key} account={account} space={space} />
+        )}
+        {!isLocal(key) && <LoadedSection loaded={loaded} reload={load} />}
       </SettingsDialog>
       {/* Outside the sheet: its phone home list does not render the children. */}
       <SpaceDialog open={creating} onOpenChange={setCreating} />

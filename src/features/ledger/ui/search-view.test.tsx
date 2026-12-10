@@ -312,6 +312,8 @@ describe('SearchView', () => {
   it('points to account creation when the space has no account', () => {
     renderSearch({}, { ...sampleData(), entries: [], accounts: [] })
     expect(screen.getByText('Nenhuma conta ainda')).toBeInTheDocument()
+    // Nothing to total and nowhere to post yet.
+    expect(screen.queryByText(/transações$/)).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Nova conta' })).toHaveAttribute(
       'href',
       '#configuracoes/contas',

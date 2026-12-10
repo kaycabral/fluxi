@@ -20,6 +20,7 @@ import { useSignOut } from '@/hooks/use-sign-out'
 import {
   AccountSettings,
   Button,
+  PullToRefresh,
   SettingsDialog,
   SettingsGroup,
   SettingsItem,
@@ -196,8 +197,15 @@ function AccountSection({ account }: { account: SettingsAccount }) {
   )
 }
 
-function LoadedSection({ loaded, reload }: { loaded: Loaded | null; reload: () => void }) {
-  if (loaded !== null) return <SectionBody loaded={loaded} reload={reload} />
+function LoadedSection({ loaded, reload }: { loaded: Loaded | null; reload: () => Promise<void> }) {
+  if (loaded !== null) {
+    return (
+      // Phones: pull down to read the section again (bank sync status, balances).
+      <PullToRefresh onRefresh={reload}>
+        <SectionBody loaded={loaded} reload={() => void reload()} />
+      </PullToRefresh>
+    )
+  }
   return (
     <div className="flex flex-col gap-4" aria-label="Carregando">
       <Skeleton className="h-4 w-full max-w-md" />
@@ -299,7 +307,7 @@ export function SettingsModal({
         {isLocal(key) ? (
           <LocalSection section={key} account={account} space={space} />
         ) : (
-          <LoadedSection loaded={loaded} reload={() => void load()} />
+          <LoadedSection loaded={loaded} reload={load} />
         )}
       </SettingsDialog>
       {/* Outside the sheet: its phone home list does not render the children. */}

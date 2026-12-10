@@ -287,7 +287,7 @@ function emptyList(
     return {
       title: 'Nenhuma conta ainda',
       description: 'Crie uma conta para lançar a primeira entrada ou saída.',
-      action: { label: 'Criar conta', href: '#configuracoes/contas' },
+      action: { label: 'Nova conta', href: '#configuracoes/contas' },
     }
   }
   return {

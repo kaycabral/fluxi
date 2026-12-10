@@ -312,7 +312,7 @@ describe('SearchView', () => {
   it('points to account creation when the space has no account', () => {
     renderSearch({}, { ...sampleData(), entries: [], accounts: [] })
     expect(screen.getByText('Nenhuma conta ainda')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Criar conta' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Nova conta' })).toHaveAttribute(
       'href',
       '#configuracoes/contas',
     )

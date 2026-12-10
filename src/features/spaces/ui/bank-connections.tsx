@@ -44,6 +44,7 @@ import {
   SettingsItem,
 } from '@cbrl/design'
 import { Building2 } from 'lucide-react'
+import type * as React from 'react'
 import { useState } from 'react'
 
 /** A bank feed account under its connection (see `FeedAccountView`). */
@@ -158,11 +159,14 @@ export function BankConnections({
   const [pending, run] = useAction()
   const [move, setMove] = useState<PendingMove | null>(null)
   const [remap, setRemap] = useState<PendingMap | null>(null)
-  const map = (feed: FeedAccount, target: MapTarget) =>
+  const map = (feed: FeedAccount, target: MapTarget, after?: () => void) =>
     run(
       () => mapFeedAccountAction({ feedAccountId: feed.id, target }),
       target.kind === 'none' ? 'Conta desvinculada.' : 'Conta vinculada.',
-      onChanged,
+      () => {
+        after?.()
+        onChanged?.()
+      },
     )
   const chooseAccount = (feed: FeedAccount, label: string, value: string, targetName: string) => {
     const target = targetOf(value)
@@ -171,11 +175,14 @@ export function BankConnections({
     } else map(feed, target)
   }
   const options = switcherSpaces(spaces)
-  const assign = (itemId: string, spaceId: string | null) =>
+  const assign = (itemId: string, spaceId: string | null, after?: () => void) =>
     run(
       () => assignFeedItemAction({ itemId, spaceId }),
       spaceId === null ? 'Conexão pausada.' : 'Espaço da conexão atualizado.',
-      onChanged,
+      () => {
+        after?.()
+        onChanged?.()
+      },
     )
   const createSpaceFor = (connection: BankConnection, spaceName: string) =>
     run(
@@ -222,21 +229,17 @@ export function BankConnections({
       {remap !== null && (
         <RemapDialog
           pending={remap}
+          busy={pending}
           onCancel={() => setRemap(null)}
-          onConfirm={() => {
-            map(remap.feed, remap.target)
-            setRemap(null)
-          }}
+          onConfirm={() => map(remap.feed, remap.target, () => setRemap(null))}
         />
       )}
       {move !== null && (
         <MoveDialog
           move={move}
+          busy={pending}
           onCancel={() => setMove(null)}
-          onConfirm={() => {
-            assign(move.connection.itemId, move.space.id)
-            setMove(null)
-          }}
+          onConfirm={() => assign(move.connection.itemId, move.space.id, () => setMove(null))}
         />
       )}
     </>
@@ -369,10 +372,13 @@ function ConnectionCard({
 /** "Mover “Nubank” para Loja?": how many accounts and transactions go along. */
 function MoveDialog({
   move,
+  busy,
   onCancel,
   onConfirm,
 }: {
   move: PendingMove
+  /** The move is in flight: the action spins and the dialog stays open. */
+  busy: boolean
   onCancel: () => void
   onConfirm: () => void
 }) {
@@ -393,7 +399,9 @@ function MoveDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancelar</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm}>Mover</AlertDialogAction>
+          <AlertDialogAction pending={busy} onClick={keepOpen(onConfirm)}>
+            Mover
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
@@ -493,10 +501,13 @@ function FeedAccountRow({
 /** Changing or removing a mapping deletes the entries this bank account created. */
 function RemapDialog({
   pending,
+  busy,
   onCancel,
   onConfirm,
 }: {
   pending: PendingMap
+  /** The change is in flight: the action spins and the dialog stays open. */
+  busy: boolean
   onCancel: () => void
   onConfirm: () => void
 }) {
@@ -519,11 +530,19 @@ function RemapDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancelar</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm}>
+          <AlertDialogAction pending={busy} onClick={keepOpen(onConfirm)}>
             {unmap ? 'Desvincular' : 'Vincular'}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   )
+}
+
+/** The confirm button runs `action` and leaves closing to it (once the write lands). */
+function keepOpen(action: () => void) {
+  return (event: React.MouseEvent) => {
+    event.preventDefault()
+    action()
+  }
 }

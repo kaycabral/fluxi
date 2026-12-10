@@ -35,7 +35,7 @@ import {
   PopoverTrigger,
   SwatchPicker,
 } from '@cbrl/design'
-import { Loader2, MoreHorizontal, Pencil, RotateCcw, Trash2 } from 'lucide-react'
+import { MoreHorizontal, Pencil, RotateCcw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { focusOnMount, useAction } from './shared'
@@ -253,8 +253,7 @@ export function NewBudgetGroupRow({
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => e.key === 'Escape' && onCancel()}
       />
-      <Button type="submit" size="sm" disabled={pending || name.trim() === ''}>
-        {pending && <Loader2 className="animate-spin" />}
+      <Button type="submit" size="sm" pending={pending} disabled={name.trim() === ''}>
         Criar grupo
       </Button>
       <Button type="button" size="sm" variant="ghost" onClick={onCancel}>

@@ -16,9 +16,10 @@ import {
   EmptyState,
   Input,
   Label,
+  Spinner,
   Switch,
 } from '@cbrl/design'
-import { Loader2, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { startTransition, useActionState, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Money } from './money'
@@ -102,9 +103,7 @@ function BankNameForm({ bank }: { bank: Bank }) {
       >
         Salvar
       </Button>
-      {pending && (
-        <Loader2 className="text-muted-foreground size-4 animate-spin" aria-label="Salvando" />
-      )}
+      {pending && <Spinner className="text-muted-foreground" aria-label="Salvando" />}
     </form>
   )
 }
@@ -213,9 +212,7 @@ function AccountRow({
         >
           Salvar
         </Button>
-        {pending && (
-          <Loader2 className="text-muted-foreground size-4 animate-spin" aria-label="Salvando" />
-        )}
+        {pending && <Spinner className="text-muted-foreground" aria-label="Salvando" />}
       </div>
     </form>
   )

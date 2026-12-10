@@ -14,7 +14,6 @@ import {
   DialogTitle,
   Label,
 } from '@cbrl/design'
-import { Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { MonthSelect } from '../selects'
 import { useAction } from './shared'
@@ -85,8 +84,7 @@ export function VersionStartDialog({
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>
-          <Button onClick={save} disabled={pending}>
-            {pending && <Loader2 className="animate-spin" />}
+          <Button onClick={save} pending={pending}>
             {mode === 'create' ? 'Criar versão' : 'Salvar'}
           </Button>
         </DialogFooter>

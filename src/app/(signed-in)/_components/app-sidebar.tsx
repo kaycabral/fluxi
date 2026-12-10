@@ -1,5 +1,6 @@
 'use client'
 
+import { useLedgerUi } from '@/features/ledger/ui/ledger-shell'
 import type { Space } from '@/features/spaces/core/space'
 import { type MenuAccount, SpaceAccountMenu } from '@/features/spaces/ui/space-account-menu'
 import { useSignOut } from '@/hooks/use-sign-out'
@@ -10,6 +11,9 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
+  InstallApp,
+  InstallAppMenuItem,
+  type NavSection,
   SidebarMenu,
   SidebarMenuItem,
   useCommandShortcut,
@@ -17,7 +21,7 @@ import {
 import { History, LogOut, Settings } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { CommandPalette } from './command-palette'
 import { NAV_LABEL, NAV_SECTIONS } from './nav'
 import { openSettings, settingsHash, SettingsModal } from './settings-modal'
@@ -64,11 +68,14 @@ export function AppSidebar({
   const signOut = useSignOut()
   useSettingsShortcut()
   const [searchOpen, setSearchOpen] = useCommandShortcut()
+  const sections = useNavSections()
 
   return (
     <AppShell
-      sections={NAV_SECTIONS}
+      sections={sections}
       navLabel={NAV_LABEL}
+      // Phones: the app name on top of the drawer, linking home (Claude app).
+      appName={{ label: 'Fluxi', href: '/painel' }}
       pathname={pathname}
       renderNavLink={renderNavLink}
       open={open}
@@ -95,6 +102,7 @@ export function AppSidebar({
                   <DropdownMenuShortcut aria-hidden>Ctrl+,</DropdownMenuShortcut>
                 </a>
               </DropdownMenuItem>
+              <InstallAppMenuItem />
               {legacyScreens && (
                 <DropdownMenuItem asChild>
                   <Link href="/linha-do-tempo">
@@ -115,6 +123,7 @@ export function AppSidebar({
     >
       {children}
       <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />
+      <InstallApp appName="Fluxi" storageKey="fluxi:install-app:snoozed-until" />
       <SettingsModal
         account={account}
         space={spaces?.current ?? null}
@@ -123,6 +132,26 @@ export function AppSidebar({
       />
     </AppShell>
   )
+}
+
+/**
+ * The pages with their sidebar quick actions: the "+" at the end of the
+ * Calendário and Transações rows opens the new-transaction sheet (desktop).
+ */
+function useNavSections(): NavSection[] {
+  const { openNew } = useLedgerUi()
+  return useMemo(() => {
+    const rowActions = {
+      label: 'Nova transação',
+      items: [{ label: 'Nova transação', onSelect: () => openNew() }],
+    }
+    return NAV_SECTIONS.map((section) => ({
+      ...section,
+      items: section.items.map((item) =>
+        item.href === '/calendario' || item.href === '/transacoes' ? { ...item, rowActions } : item,
+      ),
+    }))
+  }, [openNew])
 }
 
 /** Ctrl/⌘+, opens the settings (as in the Claude app). */

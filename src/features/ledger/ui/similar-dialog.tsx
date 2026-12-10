@@ -17,7 +17,6 @@ import {
   Label,
   ScrollArea,
 } from '@cbrl/design'
-import { Loader2 } from 'lucide-react'
 import { useState, useTransition } from 'react'
 
 export type SimilarOffer = SimilarResult & {
@@ -160,8 +159,7 @@ export function SimilarDialog({
           <Button variant="outline" onClick={() => onDone(0)} disabled={pending}>
             Agora não
           </Button>
-          <Button onClick={apply} disabled={pending || (checked.size === 0 && !rule)}>
-            {pending && <Loader2 className="animate-spin" />}
+          <Button onClick={apply} pending={pending} disabled={checked.size === 0 && !rule}>
             {checked.size > 0 ? `Aplicar a ${checked.size}` : 'Só criar a regra'}
           </Button>
         </DialogFooter>

@@ -38,7 +38,7 @@ AS $$
 $$;
 
 REVOKE EXECUTE ON FUNCTION public.default_category_emoji(text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.default_category_emoji(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.default_category_emoji(text) TO authenticated, service_role;
 
 -- A new category takes its group's emoji (or the default one for the name).
 CREATE FUNCTION public.categories_fill_emoji()

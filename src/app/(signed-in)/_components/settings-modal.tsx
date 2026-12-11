@@ -351,7 +351,6 @@ export function SettingsModal({
           name: account.name,
           secondary: account.email,
           avatarUrl: account.avatarUrl,
-          section: 'conta',
         }}
         context={
           spaces === null

@@ -16,7 +16,6 @@ import {
   SidebarMenuItem,
   Skeleton,
 } from '@cbrl/design'
-import { ChevronsUpDown } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 
 /** The skeleton of the screen at `pathname` (the legacy screens get the generic one). */
@@ -61,7 +60,6 @@ function FooterSkeleton() {
             <Skeleton className="h-3.5 w-20" />
             <Skeleton className="h-3 w-24" />
           </span>
-          <ChevronsUpDown className="text-muted-foreground ml-auto size-4" />
         </SidebarMenuButton>
       </SidebarMenuItem>
     </SidebarMenu>

@@ -7,7 +7,7 @@ import { accountBalancesOn, balanceSnapshot } from './dashboard'
 import { makeEntry, makeOverride } from './fixtures'
 import { monthRange } from './month'
 import { archivedFilter, dailyBalance, projectMonths, type MonthResult } from './projection'
-import { EMPTY_SEARCH_QUERY, searchOccurrences, searchTotals } from './search'
+import { EMPTY_SEARCH_QUERY, searchOccurrences } from './search'
 
 /**
  * An archived account has no influence anywhere: its opening balance, its
@@ -147,14 +147,16 @@ describe('archived accounts', () => {
     expect(balanceSnapshot(project(true), '2026-12-31')?.todayCents).toBe(375000)
   })
 
-  it('leave the search and its totals', () => {
+  it('leave the search', () => {
     const occurrences = searchOccurrences([december(true)], EMPTY_SEARCH_QUERY, {
       accounts: accounts(true).map((a) => ({ ...a, name: a.id, type: 'checking' as const })),
       banks: [{ id: 'b1', name: 'Banco' }],
       categories: [],
     })
     expect(occurrences.map((o) => o.landing.entry.id)).not.toContain('old-card')
-    expect(searchTotals(occurrences)).toMatchObject({ incomeCents: 500000, expenseCents: -200000 })
+    expect(occurrences.map((o) => o.valueCents).sort((a, b) => a - b)).toEqual([
+      -200000, 0, 0, 500000,
+    ])
   })
 
   it('count again in full once unarchived', () => {

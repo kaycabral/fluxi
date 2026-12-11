@@ -17,7 +17,6 @@ import {
   searchAccountIds,
   searchOccurrences,
   searchParamsOf,
-  searchTotals,
   searchWindow,
   type SearchContext,
   type SearchQuery,
@@ -228,11 +227,6 @@ describe('searchOccurrences', () => {
     expect(activeFilters({ ...base, sort: 'desc' }, ctx)).toEqual([
       { key: 'sort', label: 'Mais recentes primeiro' },
     ])
-    expect(searchTotals(desc)).toEqual({
-      incomeCents: 2400000,
-      expenseCents: -119000,
-      netCents: 2400000 - 119000,
-    })
   })
 
   it('filters by day and lists oldest first', () => {

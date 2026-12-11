@@ -408,19 +408,6 @@ export function activeFilters(query: SearchQuery, ctx: SearchContext): ActiveFil
   return out
 }
 
-export type SearchTotals = { incomeCents: number; expenseCents: number; netCents: number }
-
-/** Sum of the listed occurrences: money in, money out (negative) and the net. */
-export function searchTotals(occurrences: readonly Occurrence[]): SearchTotals {
-  let incomeCents = 0
-  let expenseCents = 0
-  for (const { valueCents } of occurrences) {
-    if (valueCents > 0) incomeCents += valueCents
-    else expenseCents += valueCents
-  }
-  return { incomeCents, expenseCents, netCents: incomeCents + expenseCents }
-}
-
 /** First and last day anything lands on within `span`; null for an empty ledger. */
 export function landingBounds(
   months: readonly MonthResult[],

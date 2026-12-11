@@ -1,6 +1,7 @@
 'use client'
 
 import { bankFilter } from '@/features/ledger/core/account-filter'
+import { groupEmoji } from '@/features/ledger/core/category-emoji'
 import { monthLabel } from '@/features/ledger/core/format'
 import { GROUP_DOT_CLASSES } from '@/features/ledger/core/labels'
 import type { Month } from '@/features/ledger/core/month'
@@ -124,7 +125,9 @@ export function CategorySelect({
         {emptyLabel !== undefined && <SelectItem value={EMPTY}>{emptyLabel}</SelectItem>}
         {groups.map((group) => (
           <SelectGroup key={group}>
-            <SelectLabel>{group}</SelectLabel>
+            <SelectLabel>
+              {[groupEmoji(group, categories), group].filter(Boolean).join(' ')}
+            </SelectLabel>
             {withGroups && <SelectItem value={`g:${group}`}>{group} (todas)</SelectItem>}
             {categories
               .filter((c) => c.groupName === group)

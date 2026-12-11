@@ -166,6 +166,7 @@ describe('default seeding (auth trigger)', () => {
         name,
         defaultBudgetGroup: g.defaultBudgetGroup,
         archived: false,
+        emoji: g.emoji,
       })),
     )
     const seeded = await listCategories(bia.scope)

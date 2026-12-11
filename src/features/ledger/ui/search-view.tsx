@@ -2,7 +2,7 @@
 
 import { accountLabel } from '@/features/ledger/core/account-filter'
 import { shortDate } from '@/features/ledger/core/format'
-import { budgetGroupDot, paidLabel, RECURRENCE_LABELS } from '@/features/ledger/core/labels'
+import { paidLabel, RECURRENCE_LABELS } from '@/features/ledger/core/labels'
 import { paymentFor } from '@/features/ledger/core/payments'
 import {
   activeFilters,
@@ -28,9 +28,7 @@ import {
   Badge,
   Button,
   Checkbox,
-  cn,
   List,
-  ListItemMedia,
   PageHeader,
   ToolbarSearch,
   type EmptyStateProps,
@@ -39,6 +37,7 @@ import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ListChecks, Plus } from 'l
 import { useSearchParams } from 'next/navigation'
 import { useDeferredValue, useMemo, useState } from 'react'
 import { BankMark } from './bank-mark'
+import { CategoryIcon } from './category-icon'
 import { useLedgerUi } from './ledger-shell'
 import { Money } from './money'
 import { SearchFiltersMenu } from './search-filters-menu'
@@ -190,7 +189,6 @@ export function SearchView({ data, today }: Props) {
               ? `${label(entry.accountId)} → ${label(entry.toAccountId)}`
               : label(entry.accountId)
           const isSelected = selected.has(entry.id)
-          const KindIcon = KIND_ICONS[entry.kind]
           return {
             leading: selecting ? (
               <Checkbox
@@ -199,19 +197,7 @@ export function SearchView({ data, today }: Props) {
                 onCheckedChange={() => toggleSelected(entry.id)}
               />
             ) : (
-              <>
-                {/* Phones: the Claude app's icon tile; larger screens keep the group dot. */}
-                <ListItemMedia aria-hidden className="md:hidden">
-                  <KindIcon />
-                </ListItemMedia>
-                <span
-                  aria-hidden
-                  className={cn(
-                    'size-2.5 shrink-0 rounded-xs max-md:hidden',
-                    budgetGroupDot(entry.budgetGroup, data.budgetGroups),
-                  )}
-                />
-              </>
+              <CategoryIcon categoryId={entry.categoryId} categories={data.categories} />
             ),
             title: entry.description,
             badge: (

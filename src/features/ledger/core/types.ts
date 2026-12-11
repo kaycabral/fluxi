@@ -40,6 +40,8 @@ export type Category = {
   name: string
   defaultBudgetGroup: BudgetGroupKey | null
   archived: boolean
+  /** Emoji of the main category (`groupName`), shared by the whole group; null = none. */
+  emoji: string | null
 }
 
 /** The 14 colors a budget group can take (Tailwind palette names). */

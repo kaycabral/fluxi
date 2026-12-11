@@ -283,14 +283,14 @@ isOneToOne: false
                   ]
                 },"categories": {
                   Row: {
-                    "archived_at": string | null,"created_at": string,"default_budget_group": string | null,"group_name": string,"id": string,"name": string,"sort": number,"space_id": string,"updated_at": string,"user_id": string
+                    "archived_at": string | null,"created_at": string,"default_budget_group": string | null,"emoji": string | null,"group_name": string,"id": string,"name": string,"sort": number,"space_id": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "archived_at"?: string | null,"created_at"?: string,"default_budget_group"?: string | null,"group_name": string,"id"?: string,"name": string,"sort"?: number,"space_id": string,"updated_at"?: string,"user_id": string
+                    "archived_at"?: string | null,"created_at"?: string,"default_budget_group"?: string | null,"emoji"?: string | null,"group_name": string,"id"?: string,"name": string,"sort"?: number,"space_id": string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "archived_at"?: string | null,"created_at"?: string,"default_budget_group"?: string | null,"group_name"?: string,"id"?: string,"name"?: string,"sort"?: number,"space_id"?: string,"updated_at"?: string,"user_id"?: string
+                    "archived_at"?: string | null,"created_at"?: string,"default_budget_group"?: string | null,"emoji"?: string | null,"group_name"?: string,"id"?: string,"name"?: string,"sort"?: number,"space_id"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -692,6 +692,9 @@ isOneToOne: false
                            },
 "create_space":
 { Args: { "p_icon": string,"p_id": string,"p_name": string }; Returns: boolean
+                           },
+"default_category_emoji":
+{ Args: { "p_group_name": string }; Returns: string
                            },
 "delete_budget_version":
 { Args: { "p_space_id": string,"p_version_id": string }; Returns: string

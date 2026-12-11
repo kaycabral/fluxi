@@ -297,6 +297,7 @@ export async function listCategories(scope: Scope): Promise<Category[]> {
     name: r.name,
     defaultBudgetGroup: r.default_budget_group,
     archived: r.archived_at !== null,
+    emoji: r.emoji,
   }))
 }
 

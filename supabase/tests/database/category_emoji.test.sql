@@ -1,0 +1,42 @@
+-- Category emoji (migration 20261211120000_category_emoji): default on seed,
+-- group inheritance on insert, owner-only column update.
+BEGIN;
+SELECT plan(5);
+
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-0000000000e1', 'emoji-a@test.local', '{"full_name":"A"}'),
+  ('00000000-0000-0000-0000-0000000000e2', 'emoji-b@test.local', '{"full_name":"B"}');
+
+SELECT is(
+  (SELECT emoji FROM public.categories
+   WHERE user_id = '00000000-0000-0000-0000-0000000000e1' AND name = 'Padaria'),
+  '🛒', 'seeded categories take their main category default emoji');
+
+UPDATE public.categories SET emoji = '🥖'
+WHERE user_id = '00000000-0000-0000-0000-0000000000e1' AND group_name = 'Mercado';
+INSERT INTO public.categories (user_id, space_id, group_name, name)
+SELECT user_id, space_id, 'Mercado', 'Açougue' FROM public.categories
+WHERE user_id = '00000000-0000-0000-0000-0000000000e1' AND name = 'Padaria';
+SELECT is(
+  (SELECT emoji FROM public.categories
+   WHERE user_id = '00000000-0000-0000-0000-0000000000e1' AND name = 'Açougue'),
+  '🥖', 'a new category inherits its group emoji');
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e2","role":"authenticated"}', true);
+UPDATE public.categories SET emoji = '💥' WHERE group_name = 'Mercado';
+SELECT is(
+  (SELECT count(*)::int FROM public.categories WHERE emoji = '💥'),
+  (SELECT count(*)::int FROM public.categories WHERE group_name = 'Mercado'),
+  'the owner sets the emoji of their own group');
+RESET ROLE;
+SELECT is(
+  (SELECT emoji FROM public.categories
+   WHERE user_id = '00000000-0000-0000-0000-0000000000e1' AND name = 'Padaria'),
+  '🥖', 'another user never reaches them');
+SELECT throws_ok(
+  $$UPDATE public.categories SET emoji = repeat('x', 17) WHERE name = 'Padaria'$$,
+  '23514', NULL, 'the emoji length is checked');
+
+SELECT * FROM finish();
+ROLLBACK;

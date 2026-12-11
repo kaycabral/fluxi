@@ -41,6 +41,7 @@ import {
 } from '@cbrl/design'
 import { Banknote, Copy, Hash, SplitSquareVertical, Tag, Trash2, Wallet, X } from 'lucide-react'
 import { useState, useTransition } from 'react'
+import { CategoryEmojiPicker } from './category-icon'
 import { KindToggle, PartsEditor, RefundCheckbox, TagsField, TitleInput } from './entry-fields'
 import { EntrySheetBar } from './entry-sheet-bar'
 import { MoneyInput } from './money-input'
@@ -111,6 +112,8 @@ export function EntryForm({
           : values.toAccountId,
     })
   }
+
+  const selectedGroup = refs.categories.find((c) => c.id === values.categoryId)?.groupName
 
   function changeCategory(categoryId: string) {
     const suggested = activeBudgetGroup(
@@ -448,7 +451,12 @@ export function EntryForm({
             <DetailRow icon={Tag}>
               <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0">
                 <div className="grid gap-1.5">
-                  <Label htmlFor="entry-category">Categoria</Label>
+                  <div className="flex h-5 items-center justify-between gap-2">
+                    <Label htmlFor="entry-category">Categoria</Label>
+                    {selectedGroup !== undefined && (
+                      <CategoryEmojiPicker groupName={selectedGroup} categories={refs.categories} />
+                    )}
+                  </div>
                   <CategorySelect
                     id="entry-category"
                     categories={refs.categories.filter(

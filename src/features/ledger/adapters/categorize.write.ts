@@ -195,6 +195,24 @@ export async function listRules(scope: Scope): Promise<CategorizationRule[]> {
   }))
 }
 
+/** Emoji of a main category: set on every category of the group; null clears it. */
+export async function setCategoryGroupEmoji(
+  scope: Scope,
+  groupName: string,
+  emoji: string | null,
+): Promise<WriteResult> {
+  const client = await db(scope)
+  const changed = rows(
+    await client
+      .from('categories')
+      .update({ emoji })
+      .eq('space_id', scope.spaceId)
+      .eq('group_name', groupName)
+      .select('id'),
+  )
+  return changed.length === 0 ? fail('not_found') : ok
+}
+
 export async function deleteRule(scope: Scope, id: string): Promise<WriteResult> {
   const client = await db(scope)
   const removed = rows(

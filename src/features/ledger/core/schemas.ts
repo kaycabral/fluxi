@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isEmoji } from './category-emoji'
 import { GROUP_COLORS } from './types'
 
 /**
@@ -277,3 +278,9 @@ export const categorizeEntriesSchema = z
 export const similarEntriesSchema = z.object({ entryId: idSchema })
 
 export const deleteRuleSchema = z.object({ id: idSchema })
+
+/** One emoji, or null to clear. */
+export const categoryEmojiSchema = z.object({
+  groupName: z.string().trim().min(1).max(120),
+  emoji: z.string().trim().max(16).refine(isEmoji, 'Escolha um emoji.').nullable(),
+})

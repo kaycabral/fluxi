@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CategoryEmojiPicker, CategoryIcon } from './category-icon'
 
-const setEmoji = vi.fn()
+const setEmoji = vi.fn<(input: unknown) => Promise<{ ok: boolean; error?: string }>>()
 vi.mock('@/features/ledger/adapters/actions/categorize', () => ({
   setCategoryEmojiAction: (input: unknown) => setEmoji(input),
 }))

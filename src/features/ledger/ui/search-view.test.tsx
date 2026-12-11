@@ -118,12 +118,9 @@ describe('SearchView', () => {
     expect(await screen.findByRole('dialog', { name: 'Nova transação' })).toBeInTheDocument()
   })
 
-  it('sums what the filters left under the title', () => {
+  it('shows no totals above the list', () => {
     renderSearch({ text: 'luz', from: '2026-12-01', to: '2026-12-31' })
-    const summary = screen.getByRole('status', { name: 'Resumo' })
-    expect(summary).toHaveTextContent('1 transação')
-    expect(summary).toHaveTextContent('Saídas-R$ 260,00')
-    expect(summary).toHaveTextContent('Saldo-R$ 260,00')
+    expect(screen.queryByRole('status', { name: 'Resumo' })).not.toBeInTheDocument()
   })
 
   it('sorts newest first when asked', async () => {

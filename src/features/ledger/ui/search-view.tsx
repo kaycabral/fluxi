@@ -14,11 +14,9 @@ import {
   pickerRange,
   searchAccountIds,
   searchOccurrences,
-  searchTotals,
   searchWindow,
   type Occurrence,
   type SearchQuery,
-  type SearchTotals,
 } from '@/features/ledger/core/search'
 import {
   installmentLabel,
@@ -110,7 +108,6 @@ export function SearchView({ data, today }: Props) {
   const current = Math.min(page, pageCount)
   const visible = occurrences.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)
   const anyFilter = query.text.trim() !== '' || chips.length > 0
-  const totals = useMemo(() => searchTotals(occurrences), [occurrences])
   const bounds = useMemo(() => landingBounds(results, span), [results, span])
 
   const label = (id: string | null) => accountLabel(id, data.accounts, data.banks)
@@ -161,7 +158,6 @@ export function SearchView({ data, today }: Props) {
           </>
         }
       />
-      {data.accounts.length > 0 && <Summary count={occurrences.length} totals={totals} />}
       <List<Occurrence>
         items={visible}
         getKey={({ landing }, index) =>
@@ -301,44 +297,4 @@ function emptyList(
       return { title, description, icon: <Icon aria-hidden />, onSelect: () => start(kind) }
     }),
   }
-}
-
-/**
- * Count and sum of what the filters left: the net first (what the selection
- * adds up to), then money in and out, right above the list.
- */
-function Summary({ count, totals }: { count: number; totals: SearchTotals }) {
-  return (
-    // A polite live region: screen readers hear the new count and sums as filters change.
-    <dl
-      role="status"
-      aria-label="Resumo"
-      className="text-muted-foreground flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm"
-    >
-      <div className="flex gap-1">
-        <dt className="sr-only">Quantidade</dt>
-        <dd>
-          {count} {count === 1 ? 'transação' : 'transações'}
-        </dd>
-      </div>
-      <div className="flex gap-1.5 whitespace-nowrap">
-        <dt>Saldo</dt>
-        <dd>
-          <Money cents={totals.netCents} tone className="font-semibold" />
-        </dd>
-      </div>
-      <div className="flex gap-1.5 whitespace-nowrap">
-        <dt>Entradas</dt>
-        <dd>
-          <Money cents={totals.incomeCents} tone />
-        </dd>
-      </div>
-      <div className="flex gap-1.5 whitespace-nowrap">
-        <dt>Saídas</dt>
-        <dd>
-          <Money cents={totals.expenseCents} tone />
-        </dd>
-      </div>
-    </dl>
-  )
 }

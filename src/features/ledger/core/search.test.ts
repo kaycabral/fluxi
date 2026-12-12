@@ -14,6 +14,7 @@ import {
   parseSearchParams,
   periodPresets,
   pickerRange,
+  quickResults,
   searchAccountIds,
   searchOccurrences,
   searchParamsOf,
@@ -449,5 +450,23 @@ describe('periodPresets', () => {
 
   it('crosses the year in January', () => {
     expect(periodPresets('2026-01-10')[1]).toMatchObject({ from: '2025-12-01', to: '2025-12-31' })
+  })
+})
+
+describe('quickResults', () => {
+  const at = (month: string, day: number) => ({
+    landing: { entry: makeEntry({}), month, competence: month, day, amountCents: 0, part: null },
+    valueCents: 0,
+  })
+  it('lists the latest up to today, then the soonest ahead, up to the limit', () => {
+    const list = [
+      at('2026-10', 5),
+      at('2026-12', 20),
+      at('2026-12', 1),
+      at('2027-01', 5),
+      at('2027-03', 1),
+    ]
+    const days = quickResults(list, '2026-12-15', 4).map((o) => landingDay(o.landing))
+    expect(days).toEqual(['2026-12-01', '2026-10-05', '2026-12-20', '2027-01-05'])
   })
 })

@@ -129,7 +129,7 @@ export const DEFAULT_CATEGORY_GROUPS: readonly DefaultCategoryGroup[] = [
   },
   {
     group: 'Entretenimento',
-    emoji: null,
+    emoji: '🎬',
     defaultBudgetGroup: 'guilt_free',
     names: ['Cinema', 'Ingressos e shows', 'Associações e clubes', 'Outros entretenimentos'],
   },

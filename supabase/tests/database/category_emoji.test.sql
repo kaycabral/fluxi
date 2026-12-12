@@ -1,7 +1,7 @@
 -- Category emoji (migration 20261211120000_category_emoji): default on seed,
 -- group inheritance on insert, owner-only column update.
 BEGIN;
-SELECT plan(7);
+SELECT plan(8);
 
 INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
   ('00000000-0000-0000-0000-0000000000e1', 'emoji-a@test.local', '{"full_name":"A"}'),
@@ -37,7 +37,8 @@ SELECT throws_ok(
   '23514', NULL, 'the emoji length is checked');
 
 SELECT is(public.default_category_emoji('Renda'), '💵', 'defaults are the Notion emoji');
-SELECT is(public.default_category_emoji('Esportes'), NULL, 'no Notion emoji, no default');
+SELECT is(public.default_category_emoji('Esportes'), '⚽', 'picked emoji for a group without one in Notion');
+SELECT is(public.default_category_emoji('Livre'), NULL, 'unknown group, no default');
 
 SELECT * FROM finish();
 ROLLBACK;

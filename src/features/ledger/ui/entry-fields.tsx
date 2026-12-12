@@ -75,29 +75,6 @@ export function KindToggle({
 }
 
 /**
- * The description as a big underlined title, like Google Calendar's event
- * title: the one field that leaves the standard input look, on purpose.
- */
-export function TitleInput({
-  size = 'lg',
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof Input>, 'size'> & { size?: 'md' | 'lg' }) {
-  return (
-    <Input
-      autoComplete="off"
-      placeholder="Adicionar descrição"
-      {...props}
-      className={cn(
-        'focus-visible:border-b-primary rounded-none border-0 border-b-2 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent',
-        size === 'lg' ? 'h-12 text-2xl md:text-2xl' : 'h-11 text-xl md:text-xl',
-        className,
-      )}
-    />
-  )
-}
-
-/**
  * Tag chips (Enter or comma adds what was typed) with an autocomplete of the
  * tags already in use: arrows move through it, Enter or a click picks one.
  */

@@ -14,6 +14,8 @@ import {
 import { monthLabel } from '@/features/ledger/core/format'
 import { BILLS_COUNT_CLASS, BILLS_PREVIEW, BILLS_TABS_CLASS } from '@/features/ledger/core/payments'
 import {
+  Button,
+  ButtonGroup,
   Card,
   CardAction,
   CardContent,
@@ -24,12 +26,13 @@ import {
   Main,
   PageHeaderSkeleton,
   Skeleton,
+  StatCard,
   Tabs,
   TabsCount,
   TabsList,
   TabsTrigger,
 } from '@cbrl/design'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown } from 'lucide-react'
 
 /** The dashboard's budget window (`BUDGET_WINDOW`). */
 const WINDOW = { span: 5, before: 0 }
@@ -55,18 +58,13 @@ function Stat({
   hint?: string
   twoLines?: boolean
 }) {
+  // The real `StatCard`, with the amount and the line under it blank.
   return (
-    <Card size="sm">
-      <CardHeader>
-        <CardDescription>
-          {typeof label === 'string' ? <VisualText text={label} /> : label}
-        </CardDescription>
-        <CardTitle className="text-2xl">
-          <MoneySkeleton sample="R$ 000.000,00" />
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="text-muted-foreground -mt-2 text-xs">
-        {twoLines ? (
+    <StatCard
+      label={typeof label === 'string' ? <VisualText text={label} /> : label}
+      value={<MoneySkeleton sample="R$ 000.000,00" />}
+      hint={
+        twoLines ? (
           // "Saldo hoje": the bank avatars, then the update status.
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Skeleton className="h-6 w-22 rounded-full" />
@@ -76,9 +74,9 @@ function Stat({
           </span>
         ) : (
           <TextSkeleton sample={hint} />
-        )}
-      </CardContent>
-    </Card>
+        )
+      }
+    />
   )
 }
 
@@ -115,7 +113,8 @@ function BillsSkeleton() {
               {Array.from({ length: BILLS_PREVIEW }, (_, i) => (
                 // Same boxes as the real row (`BillList`): date column, two text
                 // lines (account left, amount right), the pay button group.
-                <li key={i} className="flex items-center gap-2 py-2">
+                <li key={i} className="-mx-2 flex items-center gap-2 rounded-md px-2 py-2">
+                  <Skeleton className="size-7 shrink-0 rounded-md" />
                   <span className="w-14 shrink-0 text-xs tabular-nums">
                     <TextSkeleton sample="00/00/00" />
                   </span>
@@ -132,8 +131,30 @@ function BillsSkeleton() {
                       </span>
                     </span>
                   </span>
-                  {/* `PayButton`: compact (icon only) until the list is @sm wide. */}
-                  <Skeleton className="h-7 w-15 shrink-0 @sm:w-31" />
+                  {/* `PayButton`: the real outline group, disabled (icon only until @sm). */}
+                  <ButtonGroup className="ml-auto shrink-0">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="w-8 px-0 @sm:w-24 @sm:px-3"
+                      disabled
+                      tabIndex={-1}
+                    >
+                      <Check />
+                      <span className="hidden @sm:inline">
+                        <VisualText text="Pagar" />
+                      </span>
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="w-7 pl-2!"
+                      disabled
+                      tabIndex={-1}
+                    >
+                      <ChevronDown />
+                    </Button>
+                  </ButtonGroup>
                 </li>
               ))}
             </ul>
@@ -175,12 +196,13 @@ export function DashboardSkeleton() {
                   <VisualText text={`Fim de ${monthLabel(month)}`} />
                 )
               }
+              hint="R$ 0.000,00 até o fim do mês"
             />
             <Stat label="Resultado do mês" hint="Entradas R$ 0.000,00 · Saídas R$ 0.000,00" />
             <Stat label="Menor saldo previsto" hint="Em 00/00, até o fim do próximo mês" />
           </section>
 
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+          <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
             <Card className="min-w-0">
               <CardHeader>
                 <CardTitle asChild>

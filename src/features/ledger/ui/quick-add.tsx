@@ -9,10 +9,10 @@ import {
 import { dayLongLabel } from '@/features/ledger/core/format'
 import type { EntryKind } from '@/features/ledger/core/types'
 import { newId } from '@/lib/uuid'
-import { Button } from '@cbrl/design'
-import { Banknote, Clock, Repeat, Wallet, X } from 'lucide-react'
+import { Button, Input, Label } from '@cbrl/design'
+import { X } from 'lucide-react'
 import { useState, useTransition } from 'react'
-import { KindToggle, RefundCheckbox, TitleInput } from './entry-fields'
+import { KindToggle, RefundCheckbox } from './entry-fields'
 import { defaultAccountOf, useLedgerUi } from './ledger-shell'
 import { MoneyInput } from './money-input'
 import { RepeatField, type RepeatValue } from './repeat-field'
@@ -21,10 +21,10 @@ import { AccountSelect } from './selects'
 const QUICK_KINDS: readonly EntryKind[] = ['income', 'expense']
 
 /**
- * Quick add on a calendar day, laid out like Google Calendar's: a big
- * description, Entrada/Saída, the date and its repetition, then amount and
- * account, each row led by its icon. "Mais opções" carries what was typed to
- * the full sheet (installments, category, budget group, tags, parts, transfer).
+ * Quick add on a calendar day, with the labelled fields of the transaction
+ * dialog: description, Entrada/Saída, amount and repetition, account.
+ * "Mais opções" carries what was typed to the full dialog (installments,
+ * category, budget group, tags, parts, transfer).
  */
 export function QuickAddForm({ date, onDone }: { date: string; onDone: () => void }) {
   const { refs, openNew, offerUndo } = useLedgerUi()
@@ -88,57 +88,68 @@ export function QuickAddForm({ date, onDone }: { date: string; onDone: () => voi
   return (
     <form
       aria-label="Criar transação"
-      className="grid grid-cols-[1.25rem_1fr] items-center gap-x-4 gap-y-3"
+      className="grid grid-cols-[minmax(0,1fr)] gap-3"
       onSubmit={(e) => {
         e.preventDefault()
         save()
       }}
     >
-      <div className="col-span-2 -mt-1 -mr-1 flex justify-end">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-medium first-letter:uppercase">{dayLongLabel(date)}</h2>
         <Button type="button" variant="ghost" size="icon-sm" aria-label="Fechar" onClick={onDone}>
           <X />
         </Button>
       </div>
-      <span aria-hidden />
-      <TitleInput
-        id="quick-description"
-        aria-label="Descrição"
-        size="md"
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
-      />
-      <span aria-hidden />
+      <div className="grid gap-1.5">
+        <Label htmlFor="quick-description">Descrição</Label>
+        <Input
+          id="quick-description"
+          autoComplete="off"
+          placeholder="Mercado, aluguel, salário…"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+        />
+      </div>
       <KindToggle kinds={QUICK_KINDS} value={kind} onChange={setKind} />
-      <Clock className="text-muted-foreground size-5" aria-hidden />
-      <p className="text-sm first-letter:uppercase">{dayLongLabel(date)}</p>
-      <Repeat className="text-muted-foreground size-5" aria-hidden />
-      <RepeatField date={date} value={repeat} onChange={setRepeat} />
-      <Banknote className="text-muted-foreground size-5" aria-hidden />
-      <MoneyInput id="quick-amount" aria-label="Valor" value={amount} onValueChange={setAmount} />
+      <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
+        <div className="grid content-start gap-1.5">
+          <Label htmlFor="quick-amount">Valor</Label>
+          <MoneyInput id="quick-amount" value={amount} onValueChange={setAmount} />
+        </div>
+        <div className="grid content-start gap-1.5">
+          <Label htmlFor="quick-repeat">Repetição</Label>
+          <RepeatField
+            id="quick-repeat"
+            className="w-full"
+            date={date}
+            value={repeat}
+            onChange={setRepeat}
+          />
+        </div>
+      </div>
       {kind === 'expense' && (
-        <>
-          <span aria-hidden />
-          <RefundCheckbox id="quick-refund" checked={refund} onChange={setRefund} />
-        </>
+        <RefundCheckbox id="quick-refund" checked={refund} onChange={setRefund} />
       )}
-      <Wallet className="text-muted-foreground size-5" aria-hidden />
-      <AccountSelect
-        aria-label="Conta"
-        banks={refs.banks}
-        accounts={accounts}
-        value={accountId}
-        onValueChange={setAccountId}
-      />
+      <div className="grid gap-1.5">
+        <Label htmlFor="quick-account">Conta</Label>
+        <AccountSelect
+          id="quick-account"
+          banks={refs.banks}
+          accounts={accounts}
+          value={accountId}
+          onValueChange={setAccountId}
+        />
+      </div>
       {error !== null && (
-        <p role="alert" className="text-destructive col-span-2 text-sm">
+        <p role="alert" className="text-destructive text-sm">
           {error}
         </p>
       )}
-      <div className="col-span-2 flex items-center justify-end gap-2 pt-1">
+      <div className="flex items-center justify-end gap-2 pt-1">
         <Button type="button" variant="ghost" onClick={moreOptions}>
           Mais opções
         </Button>
-        <Button type="submit" className="rounded-full px-6" pending={pending}>
+        <Button type="submit" pending={pending}>
           Salvar
         </Button>
       </div>

@@ -7,7 +7,16 @@ import {
   SKELETON_ROOT,
   TextSkeleton,
 } from '@/app/(signed-in)/_components/skeletons/parts'
-import { List, ListItemMedia, Main, PageHeader, SearchInput, Skeleton } from '@cbrl/design'
+import {
+  AppBarActions,
+  AppBarButton,
+  List,
+  ListItemMedia,
+  Main,
+  PageHeader,
+  SearchInput,
+  Skeleton,
+} from '@cbrl/design'
 import { ListFilter, Plus, Search } from 'lucide-react'
 
 /** Rows shown while loading: a screenful, two per day (the real page lists 50 per page). */
@@ -23,6 +32,12 @@ export function TransactionsSkeleton() {
     <>
       <LoadingStatus />
       <Main {...SKELETON_ROOT}>
+        {/* Phones: the filters button the real menu portals to the app bar. */}
+        <AppBarActions>
+          <AppBarButton aria-label="Filtros" disabled tabIndex={-1}>
+            <ListFilter />
+          </AppBarButton>
+        </AppBarActions>
         <PageHeader
           title="Transações"
           primaryAction={{ label: 'Nova transação', icon: Plus, shortcut: 'N', disabled: true }}

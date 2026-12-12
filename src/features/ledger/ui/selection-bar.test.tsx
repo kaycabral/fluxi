@@ -95,7 +95,9 @@ describe('selection mode in Transações', () => {
     await userEvent.click(screen.getByRole('button', { name: /Filtros/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Selecionar' }))
     // Two rows of different entries (selection is per entry, not occurrence).
-    const items = within(screen.getByRole('list')).getAllByRole('listitem')
+    const items = within(screen.getByRole('list'))
+      .getAllByRole('listitem')
+      .filter((li) => li.dataset.slot !== 'list-section')
     const name = (item: HTMLElement) => item.textContent?.split(/\d/)[0]
     const firstItem = items[0]
     const secondItem = items.find(

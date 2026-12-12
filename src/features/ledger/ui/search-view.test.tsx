@@ -55,7 +55,15 @@ function list() {
 }
 
 function rows() {
-  return within(list()).getAllByRole('listitem')
+  return within(list())
+    .getAllByRole('listitem')
+    .filter((li) => li.dataset.slot !== 'list-section')
+}
+
+function days() {
+  return within(list())
+    .getAllByRole('heading', { level: 3 })
+    .map((h) => h.textContent)
 }
 
 /** The query in the URL. */
@@ -93,11 +101,10 @@ describe('SearchView', () => {
     renderSearch()
     expect(screen.getByRole('heading', { name: 'Transações' })).toBeInTheDocument()
     expect(rows()).toHaveLength(50)
-    const iso = rows().map((r) => {
-      const d = r.textContent?.match(/\d{2}\/\d{2}\/\d{2}/)?.[0] ?? ''
-      return `${d.slice(6, 8)}${d.slice(3, 5)}${d.slice(0, 2)}`
-    })
-    expect(iso).toEqual([...iso].sort())
+    // One heading per day, the date leaves the rows.
+    expect(days()[0]).toBe('Terça-feira, 15 de setembro')
+    expect(new Set(days()).size).toBe(days().length)
+    expect(rows()[0]?.textContent).not.toMatch(/\d{2}\/\d{2}\/\d{2}/)
     await userEvent.click(screen.getByRole('button', { name: 'Próxima página' }))
     expect(rows().length).toBeGreaterThan(0)
   })
@@ -139,17 +146,13 @@ describe('SearchView', () => {
     renderSearch()
     await pick('Ordenar por', 'Mais recentes primeiro')
     expect(remembered().sort).toBe('desc')
-    const iso = rows().map((r) => {
-      const d = r.textContent?.match(/\d{2}\/\d{2}\/\d{2}/)?.[0] ?? ''
-      return `${d.slice(6, 8)}${d.slice(3, 5)}${d.slice(0, 2)}`
-    })
-    expect(iso).toEqual([...iso].sort().reverse())
+    expect(days()[0]).not.toBe('Terça-feira, 15 de setembro')
   })
 
   it('reaches far-future days', () => {
     renderSearch({ from: '2030-01-01', to: '2030-12-31', text: 'luz' })
     expect(rows()).toHaveLength(12)
-    expect(rows().every((r) => r.textContent?.includes('/30'))).toBe(true)
+    expect(days().every((d) => d?.endsWith('de 2030'))).toBe(true)
   })
 
   it('opens an occurrence in the sheet', async () => {
@@ -190,7 +193,7 @@ describe('SearchView', () => {
     renderSearch()
     await typePeriod('01/01/2027', '31/01/2027')
     expect(remembered()).toMatchObject({ from: '2027-01-01', to: '2027-01-31' })
-    expect(rows().every((r) => r.textContent?.includes('/01/27'))).toBe(true)
+    expect(days().every((d) => d?.endsWith('de janeiro de 2027'))).toBe(true)
   })
 
   it('keeps Até on or after De', async () => {

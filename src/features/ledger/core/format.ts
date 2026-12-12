@@ -112,6 +112,26 @@ export function dayLongLabel(isoDay: string): string {
   return dayLong.format(new Date(`${isoDay}T12:00:00Z`))
 }
 
+/** One day of milliseconds. */
+const DAY_MS = 86_400_000
+
+/**
+ * Heading of a day in a list: `Hoje`, `Ontem`, `Amanhã`, else `Quinta-feira, 3
+ * de dezembro`, with the year when it is not `today`'s.
+ */
+export function dayHeading(isoDay: string, today: string): string {
+  const diff = Math.round(
+    (Date.parse(`${isoDay}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / DAY_MS,
+  )
+  if (diff === 0) return 'Hoje'
+  if (diff === -1) return 'Ontem'
+  if (diff === 1) return 'Amanhã'
+  const label = dayLongLabel(isoDay)
+  const full =
+    isoDay.slice(0, 4) === today.slice(0, 4) ? label : `${label} de ${isoDay.slice(0, 4)}`
+  return full.charAt(0).toLocaleUpperCase('pt-BR') + full.slice(1)
+}
+
 /** `2026-12-05` → `05/12/26`. */
 export function shortDate(month: Month, day: number): string {
   return `${String(day).padStart(2, '0')}/${month.slice(5, 7)}/${month.slice(2, 4)}`

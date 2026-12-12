@@ -1,13 +1,14 @@
 'use client'
 
 import { accountLabel } from '@/features/ledger/core/account-filter'
-import { shortDate } from '@/features/ledger/core/format'
+import { dayHeading } from '@/features/ledger/core/format'
 import { budgetGroupTint, paidLabel, RECURRENCE_LABELS } from '@/features/ledger/core/labels'
 import { paymentFor } from '@/features/ledger/core/payments'
 import {
   activeFilters,
   EMPTY_SEARCH_QUERY,
   landingBounds,
+  landingDay,
   ledgerSpan,
   orderedRange,
   parseSearchParams,
@@ -180,10 +181,13 @@ export function SearchView({ data, today }: Props) {
             page: (n) => `Página ${n}`,
           },
         }}
+        section={({ landing }) => {
+          const day = landingDay(landing)
+          return { key: day, label: dayHeading(day, today) }
+        }}
         renderItem={({ landing, valueCents }) => {
           const { entry } = landing
           const paid = paymentFor(landing, data.payments) !== undefined
-          const date = shortDate(landing.month, landing.day)
           const category = data.categories.find((c) => c.id === entry.categoryId)?.name
           const account =
             entry.kind === 'transfer'
@@ -211,17 +215,16 @@ export function SearchView({ data, today }: Props) {
                 )}
               </span>
             ),
+            // The day heads its section; the row keeps what tells it apart.
             description: (
               <>
-                {/* Phones: one short line, date · account (Claude's project list). */}
-                <span className="md:hidden">{[date, account].join(' · ')}</span>
-                <span className="max-md:hidden">
-                  {entry.fromBank && <BankMark className="mr-1" />}
-                  {[entry.merchantName, account, category].filter(Boolean).join(' · ')}
-                </span>
+                {entry.fromBank && <BankMark className="mr-1" />}
+                {[entry.merchantName, account, category].filter(Boolean).join(' · ')}
               </>
             ),
-            meta: date,
+            // Phones: the value takes its own line, so the title and the
+            // description use the whole width.
+            stackTrailing: true,
             trailing:
               entry.kind === 'transfer' && !filtered ? (
                 <span className="text-muted-foreground text-xs font-normal">interna</span>

@@ -2,6 +2,7 @@ import { formatAmountFromCents, maskBRLInput, parseBRLInput } from '@cbrl/br/mon
 import { describe, expect, it } from 'vitest'
 import {
   centsToInput,
+  dayHeading,
   dayLongLabel,
   dueDateLabel,
   formatMoney,
@@ -133,5 +134,15 @@ describe('dueDateLabel', () => {
     expect(dueDateLabel('2026-12-19', '2026-11-27')).toBe('19/12')
     expect(dueDateLabel('2025-12-19', '2026-11-27')).toBe('19/12/25')
     expect(dueDateLabel('2027-01-05', '2026-11-27')).toBe('05/01/27')
+  })
+})
+
+describe('dayHeading', () => {
+  it('names the nearby days and spells the others, with the year only when it differs', () => {
+    expect(dayHeading('2026-12-15', '2026-12-15')).toBe('Hoje')
+    expect(dayHeading('2026-12-14', '2026-12-15')).toBe('Ontem')
+    expect(dayHeading('2026-12-16', '2026-12-15')).toBe('Amanhã')
+    expect(dayHeading('2026-12-03', '2026-12-15')).toBe('Quinta-feira, 3 de dezembro')
+    expect(dayHeading('2027-01-04', '2026-12-15')).toBe('Segunda-feira, 4 de janeiro de 2027')
   })
 })

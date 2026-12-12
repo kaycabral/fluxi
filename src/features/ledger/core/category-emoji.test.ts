@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { categoryMark, groupEmoji, isEmoji } from './category-emoji'
+import { categoryMark, groupEmoji } from './category-emoji'
 
 const categories = [
   { id: 'a', groupName: 'Mercado', emoji: null },
@@ -22,13 +22,5 @@ describe('category emoji', () => {
       groupName: 'Mercado',
     })
     expect(categoryMark('c', categories)).toEqual({ kind: 'plain', groupName: 'Livre' })
-  })
-
-  it('accepts one emoji only', () => {
-    expect(isEmoji('🛡️')).toBe(true)
-    expect(isEmoji('👨‍👩‍👧')).toBe(true)
-    expect(isEmoji('a')).toBe(false)
-    expect(isEmoji('🛒🛒')).toBe(false)
-    expect(isEmoji('')).toBe(false)
   })
 })

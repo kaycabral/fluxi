@@ -9,7 +9,6 @@ import { Main, PageHeader } from '@cbrl/design'
 import { readBackend } from '@cbrl/next/server'
 import type { Metadata } from 'next'
 import { connection } from 'next/server'
-import { randomUUID } from 'node:crypto'
 
 export const metadata: Metadata = { title: 'Bancos e contas — Fluxi' }
 
@@ -26,17 +25,13 @@ export default async function AccountsPage() {
 
   return (
     <Main>
-      <PageHeader title="Bancos e contas" />
       {refs.ok && balances.ok ? (
-        <AccountsView
-          banks={refs.data.banks}
-          accounts={refs.data.accounts}
-          {...balances.data}
-          newBankId={randomUUID()}
-          newAccountId={randomUUID()}
-        />
+        <AccountsView banks={refs.data.banks} accounts={refs.data.accounts} {...balances.data} />
       ) : (
-        <Unavailable />
+        <>
+          <PageHeader title="Bancos e contas" />
+          <Unavailable />
+        </>
       )}
       {connections.ok && <BankConnections connections={connections.data} spaces={scope.spaces} />}
     </Main>

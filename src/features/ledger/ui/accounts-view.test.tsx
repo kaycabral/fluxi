@@ -16,8 +16,8 @@ vi.mock('sonner', () => ({
   toast: { success: (m: string) => toast.success(m), error: (m: string) => toast.error(m) },
 }))
 
-const NEW_BANK = '00000000-0000-4000-8000-00000000ff01'
-const NEW_ACCOUNT = '00000000-0000-4000-8000-00000000ff02'
+vi.mock('@/lib/uuid', () => ({ newId: () => NEW_ID }))
+const NEW_ID = '00000000-0000-4000-8000-00000000ff01'
 
 function props(overrides: Partial<AccountsViewProps> = {}): AccountsViewProps {
   const data = sampleData()
@@ -28,8 +28,6 @@ function props(overrides: Partial<AccountsViewProps> = {}): AccountsViewProps {
     laterMonth: '2027-12',
     firstClosing: { [IDS.cc]: 50000, [IDS.card]: -1000, [IDS.nucc]: 20000, [IDS.old]: 0 },
     laterClosing: null,
-    newBankId: NEW_BANK,
-    newAccountId: NEW_ACCOUNT,
     ...overrides,
   }
 }
@@ -42,16 +40,16 @@ beforeEach(() => {
 })
 afterEach(() => vi.clearAllMocks())
 
+const formOf = (mock: typeof saveBankAction) =>
+  Object.fromEntries(mock.mock.calls.at(-1)?.[1] ?? new FormData())
+
 describe('AccountsView', () => {
   it('lists banks with their accounts and balances', () => {
     render(<AccountsView {...props()} />)
-    const [btg, nubank] = screen.getAllByLabelText('Nome do banco')
-    expect(btg).toHaveValue('BTG')
-    expect(nubank).toHaveValue('Nubank')
-    expect(screen.getByDisplayValue('Cartão')).toBeInTheDocument()
-    expect(screen.getByText('-R$ 10,00')).toBeInTheDocument()
-    expect(screen.getAllByText('Fim de dez/27').length).toBeGreaterThan(0)
-    expect(screen.getByText(/no dia 1º de dez\/26/)).toBeInTheDocument()
+    const btg = screen.getByRole('region', { name: 'BTG' })
+    expect(within(btg).getByRole('button', { name: /Cartão/ })).toHaveTextContent('-R$ 10,00')
+    expect(screen.getByRole('region', { name: 'Nubank' })).toBeInTheDocument()
+    expect(screen.getAllByText('fim de dez/26').length).toBeGreaterThan(0)
   })
 
   it('totals every active account, benefits included', () => {
@@ -71,89 +69,97 @@ describe('AccountsView', () => {
         })}
       />,
     )
-    const cells = (label: string) =>
-      within(screen.getByRole('row', { name: new RegExp(`^${label}`) })).getAllByRole('cell')
     // Archived accounts stay out; benefit accounts count like any other.
-    expect(cells('Saldo total')[0]).toHaveTextContent('R$ 990,00')
-    expect(cells('Saldo total')[1]).toHaveTextContent('–')
-    expect(screen.queryByRole('row', { name: /^Total com benefícios/ })).not.toBeInTheDocument()
+    expect(screen.getByText('R$ 990,00')).toBeInTheDocument()
+    expect(screen.getByText('Saldo total no fim de dez/27')).toBeInTheDocument()
   })
 
-  it('saves a renamed bank on blur', async () => {
+  it('renames a bank in a dialog', async () => {
     render(<AccountsView {...props()} />)
-    const [btg] = screen.getAllByLabelText('Nome do banco')
-    if (btg === undefined) throw new Error('no bank input')
-    await userEvent.clear(btg)
-    await userEvent.type(btg, 'BTG Pactual')
-    await userEvent.tab()
+    await userEvent.click(screen.getByRole('button', { name: 'Renomear BTG' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Renomear banco' })
+    await userEvent.clear(within(dialog).getByLabelText('Nome'))
+    await userEvent.type(within(dialog).getByLabelText('Nome'), 'BTG Pactual')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
     await waitFor(() => expect(saveBankAction).toHaveBeenCalledOnce())
-    const data = saveBankAction.mock.calls[0]?.[1]
-    expect(data?.get('id')).toBe(IDS.btg)
-    expect(data?.get('name')).toBe('BTG Pactual')
+    expect(formOf(saveBankAction)).toEqual({ id: IDS.btg, name: 'BTG Pactual' })
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Banco salvo.'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('saves an account when a field changes and reports errors', async () => {
-    saveAccountAction.mockResolvedValue({ ...INITIAL_FORM_STATE, error: 'Saldo inicial inválido.' })
+  it('edits and archives an account, and reports errors', async () => {
+    saveAccountAction.mockResolvedValueOnce({
+      ...INITIAL_FORM_STATE,
+      error: 'Saldo inicial inválido.',
+    })
     render(<AccountsView {...props()} />)
-    const opening = screen.getByLabelText('Saldo inicial', { selector: `#acc-opening-${IDS.cc}` })
-    await userEvent.clear(opening)
-    await userEvent.type(opening, '-50')
-    await userEvent.tab()
-    await waitFor(() => expect(saveAccountAction).toHaveBeenCalledOnce())
-    const data = saveAccountAction.mock.calls[0]?.[1]
-    expect(data?.get('openingBalance')).toBe('-50')
-    expect(data?.get('active')).toBe('on')
+    await userEvent.click(screen.getByRole('button', { name: /Cartão/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Cartão' })
+    await userEvent.clear(within(dialog).getByLabelText('Saldo inicial'))
+    await userEvent.type(within(dialog).getByLabelText('Saldo inicial'), 'abc')
+    await userEvent.click(within(dialog).getByRole('switch', { name: 'Ativa' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Saldo inicial inválido.'))
+    expect(formOf(saveAccountAction)).toMatchObject({ id: IDS.card, openingBalance: 'abc' })
+    expect(formOf(saveAccountAction).active).toBeUndefined()
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Conta salva.'))
   })
 
-  it('archives an account and changes its type', async () => {
+  it('creates a bank and an account with fresh ids', async () => {
     render(<AccountsView {...props()} />)
-    await userEvent.click(screen.getByLabelText('Ativa', { selector: `#acc-active-${IDS.nucc}` }))
-    await waitFor(() => expect(saveAccountAction).toHaveBeenCalled())
-    expect(saveAccountAction.mock.calls.at(-1)?.[1].get('active')).toBeNull()
-
-    saveAccountAction.mockClear()
-    await userEvent.click(screen.getByLabelText('Tipo', { selector: `#acc-type-${IDS.cc}` }))
-    await userEvent.click(await screen.findByRole('option', { name: 'Investimento' }))
-    await waitFor(() => expect(saveAccountAction).toHaveBeenCalled())
-    expect(saveAccountAction.mock.calls.at(-1)?.[1].get('type')).toBe('investment')
-  })
-
-  it('creates a bank and an account with server-minted ids', async () => {
-    render(<AccountsView {...props()} />)
-    await userEvent.type(screen.getByLabelText('Novo banco'), 'Inter')
-    await userEvent.click(screen.getByRole('button', { name: 'Banco' }))
+    await userEvent.click(screen.getAllByRole('button', { name: 'Novo banco' })[0]!)
+    let dialog = await screen.findByRole('dialog', { name: 'Novo banco' })
+    await userEvent.type(within(dialog).getByLabelText('Nome'), 'Inter')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Criar' }))
     await waitFor(() => expect(saveBankAction).toHaveBeenCalledOnce())
-    expect(Object.fromEntries(saveBankAction.mock.calls[0]?.[1] ?? [])).toMatchObject({
-      intent: 'create',
-      id: NEW_BANK,
-      name: 'Inter',
-    })
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Banco criado.'))
+    expect(formOf(saveBankAction)).toEqual({ id: NEW_ID, name: 'Inter', intent: 'create' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
-    await userEvent.click(screen.getByLabelText('Banco'))
-    await userEvent.click(await screen.findByRole('option', { name: 'BTG' }))
-    await userEvent.click(screen.getByLabelText('Tipo', { selector: '#new-account-type' }))
-    await userEvent.click(await screen.findByRole('option', { name: 'Cartão de crédito' }))
-    await userEvent.type(screen.getByLabelText('Nova conta'), 'Black')
-    await userEvent.click(screen.getByRole('button', { name: 'Conta' }))
+    const nubank = screen.getByRole('region', { name: 'Nubank' })
+    await userEvent.click(within(nubank).getByRole('button', { name: 'Nova conta' }))
+    dialog = await screen.findByRole('dialog', { name: 'Nova conta' })
+    await userEvent.type(within(dialog).getByLabelText('Nome'), 'Poupança')
+    await userEvent.type(within(dialog).getByLabelText('Saldo inicial'), '100')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Criar' }))
     await waitFor(() => expect(saveAccountAction).toHaveBeenCalledOnce())
-    expect(Object.fromEntries(saveAccountAction.mock.calls[0]?.[1] ?? [])).toMatchObject({
+    expect(formOf(saveAccountAction)).toMatchObject({
+      id: NEW_ID,
       intent: 'create',
-      id: NEW_ACCOUNT,
-      bankId: IDS.btg,
-      type: 'credit',
-      name: 'Black',
+      bankId: IDS.nu,
+      name: 'Poupança',
+      type: 'checking',
+      openingBalance: '100',
     })
   })
 
-  it('hides the account form without banks', () => {
+  it('invites to create the first bank', async () => {
     render(<AccountsView {...props({ banks: [], accounts: [] })} />)
-    expect(screen.queryByLabelText('Nova conta')).not.toBeInTheDocument()
+    expect(screen.getByText('Nenhum banco ainda')).toBeInTheDocument()
+    await userEvent.click(screen.getAllByRole('button', { name: 'Novo banco' }).at(-1)!)
+    const dialog = await screen.findByRole('dialog', { name: 'Novo banco' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
-  it('says when a bank has no accounts', () => {
-    render(<AccountsView {...props({ accounts: [], firstClosing: null })} />)
-    expect(screen.getAllByText('Nenhuma conta neste banco ainda.')).toHaveLength(2)
+  it('picks another bank and type for a new account, and closes untouched', async () => {
+    render(<AccountsView {...props()} />)
+    const btg = screen.getByRole('region', { name: 'BTG' })
+    await userEvent.click(within(btg).getByRole('button', { name: 'Nova conta' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Nova conta' })
+    await userEvent.click(within(dialog).getByLabelText('Banco'))
+    await userEvent.click(await screen.findByRole('option', { name: 'Nubank' }))
+    await userEvent.click(within(dialog).getByLabelText('Tipo'))
+    await userEvent.click(await screen.findByRole('option', { name: 'Investimento' }))
+    await userEvent.type(within(dialog).getByLabelText('Nome'), 'Reserva')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Criar' }))
+    await waitFor(() => expect(saveAccountAction).toHaveBeenCalledOnce())
+    expect(formOf(saveAccountAction)).toMatchObject({ bankId: IDS.nu, type: 'investment' })
+
+    await userEvent.click(within(btg).getByRole('button', { name: /Cartão/ }))
+    const edit = await screen.findByRole('dialog', { name: 'Cartão' })
+    await userEvent.click(within(edit).getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 })

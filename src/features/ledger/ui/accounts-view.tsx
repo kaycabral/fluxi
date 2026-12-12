@@ -6,21 +6,21 @@ import { monthLabel, signedCentsToInput } from '@/features/ledger/core/format'
 import { ACCOUNT_TYPE_LABELS } from '@/features/ledger/core/labels'
 import type { Month } from '@/features/ledger/core/month'
 import type { Account, Bank } from '@/features/ledger/core/types'
+import { newId } from '@/lib/uuid'
 import {
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  cn,
+  CreateDialog,
   EmptyState,
+  GroupedList,
+  GroupedListItem,
   Input,
   Label,
-  Spinner,
+  PageHeader,
+  StatCard,
   Switch,
 } from '@cbrl/design'
-import { Plus } from 'lucide-react'
-import { startTransition, useActionState, useEffect, useRef, useState } from 'react'
+import { Landmark, Plus } from 'lucide-react'
+import { useState, useTransition } from 'react'
 import { toast } from 'sonner'
 import { Money } from './money'
 import { OptionSelect } from './selects'
@@ -34,362 +34,273 @@ export type AccountsViewProps = {
   laterMonth: Month
   firstClosing: Record<string, number> | null
   laterClosing: Record<string, number> | null
-  /** Fresh ids minted by the server render, so a resubmitted create is a no-op. */
-  newBankId: string
-  newAccountId: string
 }
 
-function useFeedback(state: FormState, success?: string) {
-  useEffect(() => {
-    if (state.error !== null) toast.error(state.error)
-    else if (state.savedAt > 0 && success !== undefined) toast.success(success)
-  }, [state, success])
+/** What the dialogs edit: a bank (new or renamed) or an account (new in a bank, or existing). */
+type Editing =
+  { kind: 'bank'; bank: Bank | null } | { kind: 'account'; bankId: string; account: Account | null }
+
+/** Runs a form action from a dialog: toast on error, close on success. */
+function useDialogSave(onSaved: () => void) {
+  const [pending, startTransition] = useTransition()
+  const save = (
+    action: (prev: FormState, data: FormData) => Promise<FormState>,
+    data: FormData,
+    success: string,
+  ) =>
+    startTransition(async () => {
+      const result = await action(INITIAL_FORM_STATE, data)
+      if (result.error !== null) {
+        toast.error(result.error)
+        return
+      }
+      toast.success(success)
+      onSaved()
+    })
+  return { pending, save }
 }
 
-/**
- * Submits the form when a field changed (blur for text, change for selects and
- * switches). The submit runs in an effect, after React committed the new
- * values to the form's inputs, and several requests in one render coalesce.
- */
-function useAutoSubmit() {
-  const ref = useRef<HTMLFormElement>(null)
-  const [requests, setRequests] = useState(0)
-  useEffect(() => {
-    if (requests > 0) ref.current?.requestSubmit()
-  }, [requests])
-  return { ref, submit: () => setRequests((n) => n + 1) }
-}
-
-/**
- * Submit handler that dispatches the form action without React's automatic
- * form reset (which would make the Radix switch/select revert to their initial
- * values and submit again). Before hydration the form posts natively.
- */
-function submitWithoutReset(action: (formData: FormData) => void) {
-  return (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const formData = new FormData(event.currentTarget)
-    startTransition(() => action(formData))
-  }
-}
-
-function BankNameForm({ bank }: { bank: Bank }) {
-  const [state, action, pending] = useActionState(saveBankAction, INITIAL_FORM_STATE)
-  const form = useAutoSubmit()
-  useFeedback(state)
+function BankDialog({ bank, onClose }: { bank: Bank | null; onClose: () => void }) {
+  const [id] = useState(() => bank?.id ?? newId())
+  const [name, setName] = useState(bank?.name ?? '')
+  const { pending, save } = useDialogSave(onClose)
   return (
-    <form
-      ref={form.ref}
-      action={action}
-      onSubmit={submitWithoutReset(action)}
-      className="flex items-center gap-2"
+    <CreateDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={bank === null ? 'Novo banco' : 'Renomear banco'}
+      submitLabel={bank === null ? 'Criar' : 'Salvar'}
+      canSubmit={name.trim() !== ''}
+      dirty={name !== (bank?.name ?? '')}
+      pending={pending}
+      onSubmit={(data) => {
+        if (bank === null) data.set('intent', 'create')
+        save(saveBankAction, data, bank === null ? 'Banco criado.' : 'Banco salvo.')
+      }}
     >
-      <input type="hidden" name="id" value={bank.id} />
-      <Input
-        name="name"
-        aria-label="Nome do banco"
-        defaultValue={bank.name}
-        className="h-9 max-w-56 font-semibold"
-        onBlur={(e) => {
-          if (e.target.value !== bank.name) form.submit()
-        }}
-      />
-      <Button
-        type="submit"
-        variant="ghost"
-        size="sm"
-        disabled={pending}
-        className="sr-only focus:not-sr-only"
-      >
-        Salvar
-      </Button>
-      {pending && <Spinner className="text-muted-foreground" aria-label="Salvando" />}
-    </form>
-  )
-}
-
-function AccountRow({
-  account,
-  firstCents,
-  laterCents,
-  labels,
-}: {
-  account: Account
-  firstCents: number | null
-  laterCents: number | null
-  labels: { first: string; later: string }
-}) {
-  const [state, action, pending] = useActionState(saveAccountAction, INITIAL_FORM_STATE)
-  const form = useAutoSubmit()
-  useFeedback(state)
-  const submitIfChanged = (value: string, initial: string) => {
-    if (value !== initial) form.submit()
-  }
-  const opening = signedCentsToInput(account.openingBalanceCents)
-  const [type, setType] = useState<string>(account.type)
-  const [active, setActive] = useState(!account.archived)
-  return (
-    <form
-      ref={form.ref}
-      action={action}
-      onSubmit={submitWithoutReset(action)}
-      className={cn(
-        'border-border grid grid-cols-2 items-end gap-3 border-t py-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto_auto_auto] [&>*]:min-w-0',
-        account.archived && 'opacity-60',
-      )}
-    >
-      <input type="hidden" name="id" value={account.id} />
-      <div className="col-span-2 grid gap-1 sm:col-span-1">
-        <Label htmlFor={`acc-name-${account.id}`} className="text-muted-foreground text-xs">
-          Conta
-        </Label>
+      <input type="hidden" name="id" value={id} />
+      <div className="grid gap-1.5">
+        <Label htmlFor="bank-name">Nome</Label>
         <Input
-          id={`acc-name-${account.id}`}
+          id="bank-name"
           name="name"
-          defaultValue={account.name}
-          onBlur={(e) => submitIfChanged(e.target.value, account.name)}
+          placeholder="Ex.: Nubank"
+          autoComplete="off"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
         />
       </div>
-      <div className="grid gap-1">
-        <Label htmlFor={`acc-type-${account.id}`} className="text-muted-foreground text-xs">
-          Tipo
-        </Label>
-        <input type="hidden" name="type" value={type} />
-        <OptionSelect
-          id={`acc-type-${account.id}`}
-          options={TYPE_OPTIONS}
-          value={type}
-          onValueChange={(next) => {
-            setType(next)
-            form.submit()
-          }}
-        />
-      </div>
-      <div className="grid gap-1">
-        <Label htmlFor={`acc-opening-${account.id}`} className="text-muted-foreground text-xs">
-          Saldo inicial
-        </Label>
-        <Input
-          id={`acc-opening-${account.id}`}
-          name="openingBalance"
-          inputMode="decimal"
-          className="text-right font-mono"
-          defaultValue={opening}
-          onBlur={(e) => submitIfChanged(e.target.value, opening)}
-        />
-      </div>
-      <div className="grid gap-1 text-right">
-        <span className="text-muted-foreground text-xs">Fim de {labels.first}</span>
-        <span className="py-2">
-          {firstCents === null ? '–' : <Money cents={firstCents} tone />}
-        </span>
-      </div>
-      <div className="grid gap-1 text-right">
-        <span className="text-muted-foreground text-xs">Fim de {labels.later}</span>
-        <span className="py-2">
-          {laterCents === null ? '–' : <Money cents={laterCents} tone />}
-        </span>
-      </div>
-      <div className="flex items-center gap-2 py-2">
-        {active && <input type="hidden" name="active" value="on" />}
-        <Switch
-          id={`acc-active-${account.id}`}
-          checked={active}
-          onCheckedChange={(checked) => {
-            setActive(checked)
-            form.submit()
-          }}
-        />
-        <Label htmlFor={`acc-active-${account.id}`} className="text-sm font-normal">
-          Ativa
-        </Label>
-        <Button
-          type="submit"
-          variant="ghost"
-          size="sm"
-          disabled={pending}
-          className="sr-only focus:not-sr-only"
-        >
-          Salvar
-        </Button>
-        {pending && <Spinner className="text-muted-foreground" aria-label="Salvando" />}
-      </div>
-    </form>
+    </CreateDialog>
   )
 }
 
-function NewBankForm({ id }: { id: string }) {
-  const [state, action, pending] = useActionState(saveBankAction, INITIAL_FORM_STATE)
-  useFeedback(state, 'Banco criado.')
+function AccountDialog({
+  banks,
+  bankId: initialBankId,
+  account,
+  onClose,
+}: {
+  banks: Bank[]
+  bankId: string
+  account: Account | null
+  onClose: () => void
+}) {
+  const [id] = useState(() => account?.id ?? newId())
+  // The select hands back a string; the action validates the type.
+  const type: string = account?.type ?? 'checking'
+  const initial = {
+    bankId: initialBankId,
+    name: account?.name ?? '',
+    type,
+    opening: account === null ? '' : signedCentsToInput(account.openingBalanceCents),
+    active: account === null ? true : !account.archived,
+  }
+  const [values, setValues] = useState(initial)
+  const set = (patch: Partial<typeof initial>) => setValues((v) => ({ ...v, ...patch }))
+  const { pending, save } = useDialogSave(onClose)
+  const creating = account === null
   return (
-    <form key={state.savedAt} action={action} className="flex flex-wrap items-end gap-2">
-      <input type="hidden" name="intent" value="create" />
+    <CreateDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={creating ? 'Nova conta' : account.name}
+      submitLabel={creating ? 'Criar' : 'Salvar'}
+      canSubmit={values.name.trim() !== ''}
+      dirty={JSON.stringify(values) !== JSON.stringify(initial)}
+      pending={pending}
+      onSubmit={(data) => {
+        if (creating) data.set('intent', 'create')
+        save(saveAccountAction, data, creating ? 'Conta criada.' : 'Conta salva.')
+      }}
+    >
       <input type="hidden" name="id" value={id} />
-      <div className="grid gap-1">
-        <Label htmlFor="new-bank-name">Novo banco</Label>
-        <Input id="new-bank-name" name="name" placeholder="Ex.: Nubank" className="w-48" required />
-      </div>
-      <Button type="submit" variant="outline" disabled={pending}>
-        <Plus /> Banco
-      </Button>
-    </form>
-  )
-}
-
-function NewAccountForm({ id, banks }: { id: string; banks: Bank[] }) {
-  const [state, action, pending] = useActionState(saveAccountAction, INITIAL_FORM_STATE)
-  useFeedback(state, 'Conta criada.')
-  const [bankId, setBankId] = useState(banks.at(-1)?.id ?? '')
-  const [type, setType] = useState('checking')
-  if (banks.length === 0) return null
-  return (
-    <form key={state.savedAt} action={action} className="flex flex-wrap items-end gap-2">
-      <input type="hidden" name="intent" value="create" />
-      <input type="hidden" name="id" value={id} />
-      <div className="grid gap-1">
-        <Label htmlFor="new-account-bank">Banco</Label>
-        <input type="hidden" name="bankId" value={bankId} />
-        <OptionSelect
-          id="new-account-bank"
-          className="w-40"
-          options={banks.map((b) => [b.id, b.name] as const)}
-          value={bankId}
-          onValueChange={setBankId}
-        />
-      </div>
-      <div className="grid gap-1">
-        <Label htmlFor="new-account-name">Nova conta</Label>
+      {creating && (
+        <div className="grid gap-1.5">
+          <Label htmlFor="account-bank">Banco</Label>
+          <input type="hidden" name="bankId" value={values.bankId} />
+          <OptionSelect
+            id="account-bank"
+            options={banks.map((b) => [b.id, b.name] as const)}
+            value={values.bankId}
+            onValueChange={(bankId) => set({ bankId })}
+          />
+        </div>
+      )}
+      <div className="grid gap-1.5">
+        <Label htmlFor="account-name">Nome</Label>
         <Input
-          id="new-account-name"
+          id="account-name"
           name="name"
           placeholder="Ex.: Conta corrente"
-          className="w-44"
-          required
+          autoComplete="off"
+          value={values.name}
+          onChange={(e) => set({ name: e.target.value })}
         />
       </div>
-      <div className="grid gap-1">
-        <Label htmlFor="new-account-type">Tipo</Label>
-        <input type="hidden" name="type" value={type} />
-        <OptionSelect
-          id="new-account-type"
-          className="w-40"
-          options={TYPE_OPTIONS}
-          value={type}
-          onValueChange={setType}
-        />
+      <div className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0">
+        <div className="grid gap-1.5">
+          <Label htmlFor="account-type">Tipo</Label>
+          <input type="hidden" name="type" value={values.type} />
+          <OptionSelect
+            id="account-type"
+            options={TYPE_OPTIONS}
+            value={values.type}
+            onValueChange={(type) => set({ type })}
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="account-opening">Saldo inicial</Label>
+          <Input
+            id="account-opening"
+            name="openingBalance"
+            inputMode="decimal"
+            placeholder="0,00"
+            className="font-mono"
+            value={values.opening}
+            onChange={(e) => set({ opening: e.target.value })}
+          />
+        </div>
       </div>
-      <div className="grid gap-1">
-        <Label htmlFor="new-account-opening">Saldo inicial</Label>
-        <Input
-          id="new-account-opening"
-          name="openingBalance"
-          inputMode="decimal"
-          placeholder="0"
-          className="w-28"
-        />
-      </div>
-      <Button type="submit" variant="outline" disabled={pending}>
-        <Plus /> Conta
-      </Button>
-    </form>
+      <p className="text-muted-foreground text-xs">
+        O que havia na conta quando a contagem começa. Cartão de crédito começa em zero e fica
+        negativo com as compras.
+      </p>
+      {!creating && (
+        <div className="flex items-center gap-2">
+          {values.active && <input type="hidden" name="active" value="on" />}
+          <Switch
+            id="account-active"
+            checked={values.active}
+            onCheckedChange={(active) => set({ active })}
+          />
+          <Label htmlFor="account-active" className="font-normal">
+            Ativa
+          </Label>
+        </div>
+      )}
+    </CreateDialog>
   )
 }
 
-/** "Bancos e contas": banks with nested accounts, edited in place. */
+/** "Bancos e contas": the projected totals, then each bank's accounts; edits open a dialog. */
 export function AccountsView(props: AccountsViewProps) {
   const { banks, accounts, firstClosing, laterClosing } = props
+  const [editing, setEditing] = useState<Editing | null>(null)
   const labels = { first: monthLabel(props.firstMonth), later: monthLabel(props.laterMonth) }
   const sum = (balances: Record<string, number> | null, ids: string[]) =>
     balances === null ? null : ids.reduce((total, id) => total + (balances[id] ?? 0), 0)
-  const active = accounts.filter((a) => !a.archived)
-  const totals = [{ label: 'Saldo total', ids: active.map((a) => a.id) }]
+  const money = (cents: number | null) => (cents === null ? '–' : <Money cents={cents} tone />)
+  const activeIds = accounts.filter((a) => !a.archived).map((a) => a.id)
+  const close = () => setEditing(null)
 
   return (
     <>
-      {active.length > 0 && (
-        <Card>
-          <CardContent className="grid gap-2">
-            <table className="w-full max-w-md text-sm">
-              <thead>
-                <tr className="text-muted-foreground text-xs">
-                  <th className="py-1 text-left font-normal">
-                    <span className="sr-only">Total</span>
-                  </th>
-                  <th className="py-1 text-right font-normal">Fim de {labels.first}</th>
-                  <th className="py-1 text-right font-normal">Fim de {labels.later}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {totals.map(({ label, ids }) => {
-                  const first = sum(firstClosing, ids)
-                  const later = sum(laterClosing, ids)
-                  return (
-                    <tr key={label}>
-                      <th scope="row" className="py-1 text-left font-medium">
-                        {label}
-                      </th>
-                      <td className="py-1 text-right">
-                        {first === null ? '–' : <Money cents={first} tone />}
-                      </td>
-                      <td className="py-1 text-right">
-                        {later === null ? '–' : <Money cents={later} tone />}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </CardContent>
-        </Card>
+      <PageHeader
+        title="Bancos e contas"
+        primaryAction={{
+          label: 'Novo banco',
+          icon: Plus,
+          onSelect: () => setEditing({ kind: 'bank', bank: null }),
+        }}
+      />
+      {activeIds.length > 0 && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <StatCard
+            label={`Saldo total no fim de ${labels.first}`}
+            value={money(sum(firstClosing, activeIds))}
+          />
+          <StatCard
+            label={`Saldo total no fim de ${labels.later}`}
+            value={money(sum(laterClosing, activeIds))}
+          />
+        </div>
+      )}
+      {banks.length === 0 && (
+        <EmptyState
+          icon={<Landmark />}
+          title="Nenhum banco ainda"
+          description="Cadastre um banco e as contas dele para começar a projetar o saldo."
+          action={{ label: 'Novo banco', onClick: () => setEditing({ kind: 'bank', bank: null }) }}
+        />
       )}
       {banks.map((bank) => {
         const own = accounts.filter((a) => a.bankId === bank.id)
-        const ids = own.map((a) => a.id)
-        const first = sum(firstClosing, ids)
-        const later = sum(laterClosing, ids)
         return (
-          <Card key={bank.id}>
-            <CardHeader className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle asChild>
-                <h2 className="sr-only">{bank.name}</h2>
-              </CardTitle>
-              <BankNameForm bank={bank} />
-              <div className="text-muted-foreground flex gap-4 text-xs">
-                <span>
-                  Fim de {labels.first}: {first === null ? '–' : <Money cents={first} tone />}
-                </span>
-                <span>
-                  Fim de {labels.later}: {later === null ? '–' : <Money cents={later} tone />}
-                </span>
-              </div>
-            </CardHeader>
-            <CardContent>
-              {own.length === 0 && <EmptyState title="Nenhuma conta neste banco ainda." />}
-              {own.map((account) => (
-                <AccountRow
-                  key={`${account.id}-${account.name}-${account.type}-${account.openingBalanceCents}-${account.archived}`}
-                  account={account}
-                  labels={labels}
-                  firstCents={firstClosing?.[account.id] ?? null}
-                  laterCents={laterClosing?.[account.id] ?? null}
-                />
-              ))}
-            </CardContent>
-          </Card>
+          <GroupedList
+            key={bank.id}
+            aria-label={bank.name}
+            title={bank.name}
+            footer={
+              <Button
+                variant="link"
+                size="sm"
+                className="h-auto p-0"
+                onClick={() => setEditing({ kind: 'bank', bank })}
+              >
+                Renomear {bank.name}
+              </Button>
+            }
+          >
+            {own.map((account) => (
+              <GroupedListItem
+                key={account.id}
+                className={account.archived ? 'opacity-60' : undefined}
+                description={[
+                  ACCOUNT_TYPE_LABELS[account.type],
+                  account.archived ? 'arquivada' : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                value={
+                  <span className="grid text-right">
+                    {money(firstClosing?.[account.id] ?? null)}
+                    <span className="text-muted-foreground text-xs">fim de {labels.first}</span>
+                  </span>
+                }
+                accessory="chevron"
+                onClick={() => setEditing({ kind: 'account', bankId: bank.id, account })}
+              >
+                {account.name}
+              </GroupedListItem>
+            ))}
+            <GroupedListItem
+              icon={<Plus />}
+              onClick={() => setEditing({ kind: 'account', bankId: bank.id, account: null })}
+            >
+              Nova conta
+            </GroupedListItem>
+          </GroupedList>
         )
       })}
-
-      <Card>
-        <CardContent className="grid gap-4">
-          <NewBankForm id={props.newBankId} />
-          <NewAccountForm id={props.newAccountId} banks={banks} />
-          <p className="text-muted-foreground text-xs">
-            Saldo inicial é o que havia em cada conta no dia 1º de {labels.first}, mês em que a
-            contagem começa. Preencha uma vez; zero se preferir começar do zero. Cartão de crédito
-            começa em zero e fica negativo com as compras.
-          </p>
-        </CardContent>
-      </Card>
+      {editing?.kind === 'bank' && <BankDialog bank={editing.bank} onClose={close} />}
+      {editing?.kind === 'account' && (
+        <AccountDialog
+          banks={banks}
+          bankId={editing.bankId}
+          account={editing.account}
+          onClose={close}
+        />
+      )}
     </>
   )
 }

@@ -343,6 +343,23 @@ describe('SearchView', () => {
     expect(list()).toHaveTextContent('Maria da Silva')
   })
 
+  it('keeps only the category once there is one, not the other side too', () => {
+    const data = sampleData()
+    renderSearch(
+      { text: 'avulso' },
+      {
+        ...data,
+        entries: data.entries.map((e) =>
+          e.id === IDS.once
+            ? { ...e, fromBank: true, counterpartyName: 'Maria da Silva', categoryId: IDS.gymCat }
+            : e,
+        ),
+      },
+    )
+    expect(list()).toHaveTextContent('Academia')
+    expect(list()).not.toHaveTextContent('Maria da Silva')
+  })
+
   it('marks the entries that come from the bank', async () => {
     const data = sampleData()
     renderSearch(

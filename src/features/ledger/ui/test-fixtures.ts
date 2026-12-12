@@ -85,7 +85,7 @@ export function sampleData(overrides: Partial<LedgerData> = {}): LedgerData {
         name: 'Salário',
         defaultBudgetGroup: null,
         archived: false,
-        emoji: '💰',
+        emoji: '💵',
       },
       {
         id: IDS.powerCat,
@@ -93,7 +93,7 @@ export function sampleData(overrides: Partial<LedgerData> = {}): LedgerData {
         name: 'Energia elétrica',
         defaultBudgetGroup: 'essential',
         archived: false,
-        emoji: '🧾',
+        emoji: '📩',
       },
       {
         id: IDS.gymCat,

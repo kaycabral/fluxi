@@ -26,8 +26,8 @@ export const DEFAULT_BUDGET_GROUPS: readonly {
 
 export type DefaultCategoryGroup = {
   group: string
-  /** Default emoji (mirrors `public.default_category_emoji`). */
-  emoji: string
+  /** Emoji the user had in Notion (mirrors `public.default_category_emoji`); null when none. */
+  emoji: string | null
   defaultBudgetGroup: BudgetGroupKey | null
   names: readonly string[]
 }
@@ -38,7 +38,7 @@ export const INCOME_CATEGORY_GROUP = 'Renda'
 export const DEFAULT_CATEGORY_GROUPS: readonly DefaultCategoryGroup[] = [
   {
     group: INCOME_CATEGORY_GROUP,
-    emoji: '💰',
+    emoji: '💵',
     defaultBudgetGroup: null,
     names: [
       'Salário',
@@ -79,7 +79,7 @@ export const DEFAULT_CATEGORY_GROUPS: readonly DefaultCategoryGroup[] = [
   },
   {
     group: 'Contas',
-    emoji: '🧾',
+    emoji: '📩',
     defaultBudgetGroup: 'essential',
     names: [
       'Energia elétrica',
@@ -93,19 +93,19 @@ export const DEFAULT_CATEGORY_GROUPS: readonly DefaultCategoryGroup[] = [
   },
   {
     group: 'Saúde',
-    emoji: '🩺',
+    emoji: '💊',
     defaultBudgetGroup: 'essential',
     names: ['Farmácia', 'Médico', 'Dentista', 'Psicólogo'],
   },
   {
     group: 'Seguros',
-    emoji: '🛡️',
+    emoji: '🛡',
     defaultBudgetGroup: 'essential',
     names: ['Plano de saúde', 'Seguro de automóvel', 'Seguro de vida'],
   },
   {
     group: 'Transporte',
-    emoji: '🚗',
+    emoji: '🚐',
     defaultBudgetGroup: 'essential',
     names: [
       'Combustível',
@@ -117,31 +117,31 @@ export const DEFAULT_CATEGORY_GROUPS: readonly DefaultCategoryGroup[] = [
   },
   {
     group: 'Impostos',
-    emoji: '🏛️',
+    emoji: '📓',
     defaultBudgetGroup: 'essential',
     names: ['Imposto de renda', 'Outros impostos'],
   },
   {
     group: 'Comida e bebida',
-    emoji: '🍽️',
+    emoji: '🍽',
     defaultBudgetGroup: 'guilt_free',
     names: ['Restaurantes', 'Entrega', 'Cafeteria', 'Bares e álcool'],
   },
   {
     group: 'Entretenimento',
-    emoji: '🎬',
+    emoji: null,
     defaultBudgetGroup: 'guilt_free',
     names: ['Cinema', 'Ingressos e shows', 'Associações e clubes', 'Outros entretenimentos'],
   },
   {
     group: 'Viagem',
-    emoji: '✈️',
+    emoji: null,
     defaultBudgetGroup: 'guilt_free',
     names: ['Hospedagem', 'Passagem aérea e taxas', 'Outros gastos com viagem'],
   },
   {
     group: 'Compras',
-    emoji: '🛍️',
+    emoji: '🛍',
     defaultBudgetGroup: 'comfort',
     names: [
       'Vestuário e acessórios',
@@ -153,39 +153,39 @@ export const DEFAULT_CATEGORY_GROUPS: readonly DefaultCategoryGroup[] = [
   },
   {
     group: 'Esportes',
-    emoji: '⚽',
+    emoji: null,
     defaultBudgetGroup: 'comfort',
     names: ['Academia', 'Outros esportes'],
   },
   {
     group: 'Cuidados pessoais',
-    emoji: '💅',
+    emoji: '💆',
     defaultBudgetGroup: 'comfort',
     names: ['Salão ou barbearia', 'Outros cuidados pessoais'],
   },
   {
     group: 'Educação',
-    emoji: '🎓',
+    emoji: null,
     defaultBudgetGroup: 'education',
     names: ['Cursos de idiomas', 'Mensalidade escolar', 'Outros gastos com educação'],
   },
   {
     group: 'Investimentos',
-    emoji: '📈',
+    emoji: '💰',
     defaultBudgetGroup: 'investment',
     names: ['Renda fixa', 'Renda variável', 'Previdência privada', 'Tesouro direto'],
   },
   {
     // Bills paid by card or boleto: obligations until categorized better.
     group: 'Gastos diversos',
-    emoji: '📦',
+    emoji: '📅',
     defaultBudgetGroup: 'essential',
     names: ['Cartão de crédito', 'Boleto', 'Outros gastos'],
   },
   {
     // Food and vet of a dependent, like the household's own.
     group: 'Animais de estimação',
-    emoji: '🐾',
+    emoji: null,
     defaultBudgetGroup: 'essential',
     names: ['Petshop', 'Veterinário'],
   },

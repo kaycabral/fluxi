@@ -5,7 +5,6 @@ import {
   deleteRule,
   findSimilarBankEntries,
   listRules,
-  setCategoryGroupEmoji,
   type CategorizationRule,
   type SimilarResult,
 } from '@/features/ledger/adapters/categorize.write'
@@ -16,7 +15,6 @@ import {
 } from '@/features/ledger/core/action-result'
 import {
   categorizeEntriesSchema,
-  categoryEmojiSchema,
   deleteRuleSchema,
   firstIssue,
   similarEntriesSchema,
@@ -68,16 +66,4 @@ export async function deleteRuleAction(input: unknown): Promise<ActionResult> {
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) }
   const result = await deleteRule(scope, parsed.data.id)
   return result.ok ? { ok: true } : failureResult(result.reason)
-}
-
-/** Emoji of a main category (every category of the group). */
-export async function setCategoryEmojiAction(input: unknown): Promise<ActionResult> {
-  const scope = await getServerScope()
-  if (!scope) return { ok: false, error: SESSION_EXPIRED }
-  const parsed = categoryEmojiSchema.safeParse(input)
-  if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) }
-  const result = await setCategoryGroupEmoji(scope, parsed.data.groupName, parsed.data.emoji)
-  if (!result.ok) return failureResult(result.reason)
-  revalidatePath('/(signed-in)', 'layout')
-  return { ok: true }
 }

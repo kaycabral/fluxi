@@ -1,7 +1,7 @@
 -- Category emoji (migration 20261211120000_category_emoji): default on seed,
 -- group inheritance on insert, owner-only column update.
 BEGIN;
-SELECT plan(5);
+SELECT plan(7);
 
 INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
   ('00000000-0000-0000-0000-0000000000e1', 'emoji-a@test.local', '{"full_name":"A"}'),
@@ -24,11 +24,9 @@ SELECT is(
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e2","role":"authenticated"}', true);
-UPDATE public.categories SET emoji = '💥' WHERE group_name = 'Mercado';
-SELECT is(
-  (SELECT count(*)::int FROM public.categories WHERE emoji = '💥'),
-  (SELECT count(*)::int FROM public.categories WHERE group_name = 'Mercado'),
-  'the owner sets the emoji of their own group');
+SELECT throws_ok(
+  $$UPDATE public.categories SET emoji = '💥' WHERE group_name = 'Mercado'$$,
+  '42501', NULL, 'the emoji is not user-editable');
 RESET ROLE;
 SELECT is(
   (SELECT emoji FROM public.categories
@@ -37,6 +35,9 @@ SELECT is(
 SELECT throws_ok(
   $$UPDATE public.categories SET emoji = repeat('x', 17) WHERE name = 'Padaria'$$,
   '23514', NULL, 'the emoji length is checked');
+
+SELECT is(public.default_category_emoji('Renda'), '💵', 'defaults are the Notion emoji');
+SELECT is(public.default_category_emoji('Esportes'), NULL, 'no Notion emoji, no default');
 
 SELECT * FROM finish();
 ROLLBACK;

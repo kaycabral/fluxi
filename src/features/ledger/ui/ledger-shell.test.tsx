@@ -290,8 +290,8 @@ describe('new entry', () => {
     expect(split()).not.toBeInTheDocument()
     await chooseOption('Categoria', 'Energia elétrica')
     expect(split()).not.toBeInTheDocument()
-    // The main category's emoji is edited right beside the field.
-    expect(within(sheet).getByRole('button', { name: 'Emoji de Contas' })).toHaveTextContent('🧾')
+    // The emoji comes with the category: nothing to choose.
+    expect(within(sheet).queryByRole('button', { name: /^Emoji de/ })).not.toBeInTheDocument()
     await chooseOption('Categoria', 'Salário')
     await chooseOption('Repetição', 'Parcelado…')
     expect(within(sheet).getByLabelText('Parcelas')).toHaveValue(12)

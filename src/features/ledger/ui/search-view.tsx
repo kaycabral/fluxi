@@ -244,15 +244,17 @@ export function SearchView({ data, today, filtersOwner }: Props) {
             // Phones: the value takes its own line, so the title and the
             // description use the whole width.
             stackTrailing: true,
-            trailing:
-              entry.kind === 'transfer' && !filtered ? (
-                <span className="text-muted-foreground text-xs font-normal">interna</span>
-              ) : (
-                // Wider screens: a fixed-width value keeps the account column aligned.
-                <span className="sm:inline-block sm:min-w-28 sm:text-right">
+            // Wider screens: the value takes a fixed width, "interna" included,
+            // so the account column lines up on every row.
+            trailing: (
+              <span className="sm:inline-block sm:min-w-28 sm:text-right">
+                {entry.kind === 'transfer' && !filtered ? (
+                  <span className="text-muted-foreground text-xs font-normal">interna</span>
+                ) : (
                   <Money cents={valueCents} tone />
-                </span>
-              ),
+                )}
+              </span>
+            ),
             trailingHint: paid ? (
               <span className="max-md:hidden">{paidLabel(landing.amountCents)}</span>
             ) : undefined,

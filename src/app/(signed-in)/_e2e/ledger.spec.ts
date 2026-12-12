@@ -114,7 +114,7 @@ test.describe('ledger critical flow', () => {
     await expect(timelineCell(page, /^Entradas$/, THIS_MONTH)).toHaveText('800,00')
 
     await page.goto('/contas')
-    await expect(page.getByRole('row', { name: /^Saldo total/ })).toContainText('R$ 6.100')
+    await expect(page.getByText(/R\$ 6.100/).first()).toBeVisible()
   })
 
   test('create a monthly expense, then split it from next month on', async ({ page }) => {

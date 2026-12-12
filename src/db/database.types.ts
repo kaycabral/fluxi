@@ -135,14 +135,14 @@ isOneToOne: false
                   ]
                 },"bank_transactions": {
                   Row: {
-                    "amount_cents": number,"bill_month": string | null,"category": string | null,"counterparty_name": string | null,"created_at": string,"date": string,"description": string,"external_id": string,"feed_account_id": string,"id": string,"installment_number": number | null,"merchant_category": string | null,"merchant_name": string | null,"operation_type": string | null,"party_key": string | null,"space_id": string,"status": string,"synced_at": string,"total_installments": number | null,"updated_at": string,"user_id": string
+                    "amount_cents": number,"bill_month": string | null,"category": string | null,"counterparty_name": string | null,"created_at": string,"date": string,"description": string,"external_id": string,"feed_account_id": string,"id": string,"installment_number": number | null,"merchant_category": string | null,"merchant_name": string | null,"operation_type": string | null,"party_key": string | null,"sign_flipped": boolean,"space_id": string,"status": string,"synced_at": string,"total_installments": number | null,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_cents": number,"bill_month"?: string | null,"category"?: string | null,"counterparty_name"?: string | null,"created_at"?: string,"date": string,"description": string,"external_id": string,"feed_account_id": string,"id"?: string,"installment_number"?: number | null,"merchant_category"?: string | null,"merchant_name"?: string | null,"operation_type"?: string | null,"party_key"?: string | null,"space_id": string,"status": string,"synced_at": string,"total_installments"?: number | null,"updated_at"?: string,"user_id": string
+                    "amount_cents": number,"bill_month"?: string | null,"category"?: string | null,"counterparty_name"?: string | null,"created_at"?: string,"date": string,"description": string,"external_id": string,"feed_account_id": string,"id"?: string,"installment_number"?: number | null,"merchant_category"?: string | null,"merchant_name"?: string | null,"operation_type"?: string | null,"party_key"?: string | null,"sign_flipped"?: boolean,"space_id": string,"status": string,"synced_at": string,"total_installments"?: number | null,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "amount_cents"?: number,"bill_month"?: string | null,"category"?: string | null,"counterparty_name"?: string | null,"created_at"?: string,"date"?: string,"description"?: string,"external_id"?: string,"feed_account_id"?: string,"id"?: string,"installment_number"?: number | null,"merchant_category"?: string | null,"merchant_name"?: string | null,"operation_type"?: string | null,"party_key"?: string | null,"space_id"?: string,"status"?: string,"synced_at"?: string,"total_installments"?: number | null,"updated_at"?: string,"user_id"?: string
+                    "amount_cents"?: number,"bill_month"?: string | null,"category"?: string | null,"counterparty_name"?: string | null,"created_at"?: string,"date"?: string,"description"?: string,"external_id"?: string,"feed_account_id"?: string,"id"?: string,"installment_number"?: number | null,"merchant_category"?: string | null,"merchant_name"?: string | null,"operation_type"?: string | null,"party_key"?: string | null,"sign_flipped"?: boolean,"space_id"?: string,"status"?: string,"synced_at"?: string,"total_installments"?: number | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -774,6 +774,9 @@ isOneToOne: false
                            },
 "ensure_personal_space":
 { Args: { "uid": string }; Returns: string
+                           },
+"flip_bank_entry_sign":
+{ Args: { "p_entry_id": string,"p_today": string }; Returns: string
                            },
 "health_check":
 { Args: Record<PropertyKey, never>; Returns: boolean

@@ -4,6 +4,7 @@ import { findSimilarAction } from '@/features/ledger/adapters/actions/categorize
 import {
   createEntryAction,
   deleteEntryAction,
+  flipBankSignAction,
   updateEntryAction,
 } from '@/features/ledger/adapters/actions/entries'
 import { findSamePartyAction } from '@/features/ledger/adapters/actions/rename'
@@ -37,7 +38,7 @@ import {
   FieldLabel,
   Input,
 } from '@cbrl/design'
-import { Copy } from 'lucide-react'
+import { ArrowDownUp, Copy } from 'lucide-react'
 import { useState, useTransition } from 'react'
 import { KindToggle, PartsEditor, RefundCheckbox, TagsField } from './entry-fields'
 import { MoneyInput } from './money-input'
@@ -250,6 +251,19 @@ export function EntryForm({
         return
       }
       offerUndo(result, 'Transação excluída.')
+      onDone()
+    })
+  }
+
+  /** The bank reported this entry in the wrong direction (e.g. a Pix refund sent shown as received). */
+  function flipSign(target: EditTarget) {
+    startTransition(async () => {
+      const result = await flipBankSignAction({ entryId: target.entry.id })
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+      offerUndo(result, 'Entrada/saída invertida.')
       onDone()
     })
   }
@@ -479,6 +493,18 @@ export function EntryForm({
           <Copy aria-hidden />
           Duplicar
         </Button>
+      )}
+      {target !== null && locked && !isTransfer && (
+        <div className="grid justify-items-start gap-1">
+          <Button type="button" variant="ghost" onClick={() => flipSign(target)} disabled={pending}>
+            <ArrowDownUp aria-hidden />
+            Inverter entrada/saída
+          </Button>
+          <p className="text-muted-foreground text-xs">
+            Use se o banco mostrou esta transação no sentido errado. Vale também para as próximas
+            sincronizações.
+          </p>
+        </div>
       )}
       {children}
     </CreateDialog>

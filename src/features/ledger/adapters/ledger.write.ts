@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { rows } from '@/db'
 import { changesBankFields } from '@/features/ledger/core/bank-lock'
 import { monthToDate, type Month } from '@/features/ledger/core/month'
 import { amountFor, dayFor, occursIn } from '@/features/ledger/core/occurrence'
@@ -553,4 +554,25 @@ export async function setAccountArchived(
 ): Promise<WriteResult> {
   if (input.archived && (await isConnected(scope, input.id))) return fail('account_connected')
   return (await writeAccount(scope, input.id, input.archived, {})) ? ok : fail('not_found')
+}
+
+/**
+ * "Inverter entrada/saída" on a bank-owned single entry: flips its direction
+ * and its feed transaction's, which keeps the flip through every later sync
+ * (`bank_transactions.sign_flipped`). Toggle: flipping again undoes it.
+ * Workaround for a source reporting an outflow as an inflow (BTG "devolução
+ * de Pix enviada" via Pluggy); remove once the source is fixed.
+ */
+export async function flipBankEntrySign(
+  scope: Scope,
+  entryId: string,
+  today: string,
+): Promise<WriteResult> {
+  return guarded(async () => {
+    const client = await db(scope)
+    const outcome = rows(
+      await client.rpc('flip_bank_entry_sign', { p_entry_id: entryId, p_today: today }),
+    )
+    return outcome === 'ok' ? ok : fail('not_found')
+  })
 }

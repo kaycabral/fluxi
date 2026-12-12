@@ -78,7 +78,11 @@ export function PaletteResults({
               openEdit(targetFor(data, landing))
             }}
           >
-            <CategoryIcon categoryId={entry.categoryId} categories={data.categories} />
+            <CategoryIcon
+              categoryId={entry.categoryId}
+              kind={entry.kind}
+              categories={data.categories}
+            />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate">{entry.description}</span>
               <span className="text-muted-foreground truncate text-xs">

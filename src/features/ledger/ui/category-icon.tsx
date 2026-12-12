@@ -1,27 +1,40 @@
 'use client'
 
 import { categoryMark } from '@/features/ledger/core/category-emoji'
-import type { Category } from '@/features/ledger/core/types'
+import type { Category, EntryKind } from '@/features/ledger/core/types'
 import { cn, ListItemMedia } from '@cbrl/design'
-import { CircleDashed } from 'lucide-react'
+import { ArrowLeftRight, CircleDashed } from 'lucide-react'
 
 /** Accessible name of the uncategorized mark. */
 export const UNCATEGORIZED_LABEL = 'Sem categoria'
+/** Accessible name of a transfer's mark. */
+export const TRANSFER_LABEL = 'Transferência'
 
 /**
  * The leading tile of a transaction row: the emoji of its main category (never
  * a subcategory's; its initial when the main category has none), or a dashed
  * circle when it has no category yet, so what is left to categorize stands out.
+ * A transfer never has a category (it only moves money between the user's own
+ * accounts, e.g. paying the card bill): it shows the transfer arrows instead.
  */
 export function CategoryIcon({
   categoryId,
   categories,
+  kind,
   className,
 }: {
   categoryId: string | null
   categories: readonly Pick<Category, 'id' | 'groupName' | 'emoji'>[]
+  kind?: EntryKind
   className?: string
 }) {
+  if (kind === 'transfer') {
+    return (
+      <ListItemMedia role="img" aria-label={TRANSFER_LABEL} className={className}>
+        <ArrowLeftRight aria-hidden />
+      </ListItemMedia>
+    )
+  }
   const mark = categoryMark(categoryId, categories)
   if (mark.kind === 'emoji') {
     return (

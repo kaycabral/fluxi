@@ -31,6 +31,9 @@ const views = {
 const connectedBanks = vi.fn<() => Promise<{ ok: true; data: string[] } | { ok: false }>>(() =>
   Promise.resolve({ ok: true, data: ['Nubank'] }),
 )
+vi.mock('@/features/ledger/adapters/actions/search', () => ({
+  searchLedgerAction: vi.fn(() => Promise.resolve({ ok: false, error: 'n/a' })),
+}))
 vi.mock('@/features/ledger/adapters/views', () => ({
   loadRefs: () => views.loadRefs(),
   loadLedgerData: (u: unknown, w: unknown, t: string) => views.loadLedgerData(u, w, t),

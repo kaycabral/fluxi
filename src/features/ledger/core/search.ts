@@ -514,3 +514,21 @@ export function landingMatches(landing: Landing, query: SearchQuery, ctx: Search
 export function calendarFilterParams(query: SearchQuery): string {
   return searchParamsOf({ ...query, text: '', sort: 'asc', from: '', to: '' })
 }
+
+/**
+ * A quick search's few results (the ⌘K palette): the latest up to today first,
+ * newest first, then the next ones ahead, soonest first; `limit` in all.
+ */
+export function quickResults(
+  occurrences: readonly Occurrence[],
+  today: string,
+  limit: number,
+): Occurrence[] {
+  const past = occurrences
+    .filter((o) => landingDay(o.landing) <= today)
+    .sort((a, b) => landingDay(b.landing).localeCompare(landingDay(a.landing)))
+  const ahead = occurrences
+    .filter((o) => landingDay(o.landing) > today)
+    .sort((a, b) => landingDay(a.landing).localeCompare(landingDay(b.landing)))
+  return [...past, ...ahead].slice(0, limit)
+}

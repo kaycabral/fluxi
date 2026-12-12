@@ -257,12 +257,20 @@ function categoryOf(categoryId: string | null, ctx: SearchContext) {
   return ctx.categories.find((c) => c.id === categoryId)
 }
 
-/** The description or, on a bank entry, the merchant the bank identified. */
+/** Text compared loosely: case and accents ignored ("acucar" finds "Açúcar"). */
+export function searchKey(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLocaleLowerCase('pt-BR')
+}
+
+/** The description or, on a bank entry, the merchant or the transfer's other side. */
 function matchesText(entry: Entry, text: string): boolean {
-  const needle = text.trim().toLocaleLowerCase('pt-BR')
+  const needle = searchKey(text.trim())
   if (needle === '') return true
   return [entry.description, entry.merchantName ?? '', entry.counterpartyName ?? ''].some((value) =>
-    value.toLocaleLowerCase('pt-BR').includes(needle),
+    searchKey(value).includes(needle),
   )
 }
 

@@ -206,6 +206,10 @@ describe('searchOccurrences', () => {
     const count = (q: Partial<typeof base>) =>
       searchOccurrences(months, { ...base, ...q }, ctx).length
     expect(count({ text: 'LUZ' })).toBe(3)
+    // Accents and case don't matter, either way round.
+    expect(count({ text: 'salario' })).toBe(count({ text: 'Salário' }))
+    expect(count({ text: 'SALÁRIO' })).toBeGreaterThan(0)
+    expect(count({ text: 'lúz' })).toBe(3)
     // The bank's merchant is searchable too.
     expect(count({ text: 'veneza' })).toBe(1)
     expect(count({ kind: 'transfer' })).toBe(3)

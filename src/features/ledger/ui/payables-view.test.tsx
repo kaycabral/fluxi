@@ -45,7 +45,7 @@ function renderPayables(data = sampleData()) {
 }
 
 function group(name: RegExp) {
-  return screen.getByRole('table', { name })
+  return screen.getByRole('list', { name })
 }
 
 beforeEach(() => {
@@ -66,9 +66,9 @@ describe('PayablesView', () => {
     const overdue = group(/Atrasadas/)
     expect(
       within(overdue)
-        .getAllByRole('row')
-        .map((r) => r.textContent?.slice(0, 8)),
-    ).toEqual(['DataDesc', '03/12/26', '05/12/26', '06/12/26'])
+        .getAllByText(/^\d\d\/12\/26$/)
+        .map((date) => date.textContent),
+    ).toEqual(['03/12/26', '05/12/26', '06/12/26'])
     expect(within(overdue).getByText('03/12/26')).toHaveClass('text-destructive')
     // Avulso 7000 out, the rest of November's salary (60%) in, a transfer of 400.
     expect(

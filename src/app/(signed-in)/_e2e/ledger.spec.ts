@@ -229,19 +229,17 @@ test.describe('ledger critical flow', () => {
 
     await page.goto('/a-pagar')
     await expect(page.getByRole('heading', { level: 1, name: 'A pagar' })).toBeVisible()
-    const soon = page.getByRole('table', { name: /Próximos 7 dias/ })
-    await expect(soon.getByRole('row', { name: /Conta de luz E2E/ })).toContainText('R$ 230')
+    const soon = page.getByRole('list', { name: /Próximos 7 dias/ })
+    const bill = (list: typeof soon) =>
+      list.getByRole('listitem').filter({ hasText: 'Conta de luz E2E' })
+    await expect(bill(soon)).toContainText('R$ 230')
     await soon.getByRole('button', { name: 'Marcar como pago: Conta de luz E2E' }).click()
 
     // It leaves the list (other tests of this worker's user may still have bills due)…
-    await expect(page.getByRole('row', { name: /Conta de luz E2E/ })).toHaveCount(0)
+    await expect(bill(page.getByRole('list', { name: /Próximos 7 dias/ }))).toHaveCount(0)
     // …and shows as paid among this month's paid items.
     await page.getByLabel('Mostrar também os pagos deste mês').click()
-    await expect(
-      page.getByRole('table', { name: /Pagos neste mês/ }).getByRole('row', {
-        name: /Conta de luz E2E/,
-      }),
-    ).toBeVisible()
+    await expect(bill(page.getByRole('list', { name: /Pagos neste mês/ }))).toBeVisible()
 
     // The day by day shows it checked.
     await page.goto('/linha-do-tempo')

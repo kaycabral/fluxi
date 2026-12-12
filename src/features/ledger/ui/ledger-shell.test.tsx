@@ -11,6 +11,7 @@ const actions = {
   updateEntryAction: vi.fn<(input: unknown) => Promise<Result>>(),
   deleteEntryAction: vi.fn<(input: unknown) => Promise<Result>>(),
   changeDayAction: vi.fn<(input: unknown) => Promise<Result>>(),
+  flipBankSignAction: vi.fn<(input: unknown) => Promise<Result>>(),
 }
 vi.mock('@/features/ledger/adapters/actions/payments', () => ({
   markPaidAction: vi.fn(() => Promise.resolve({ ok: true })),
@@ -38,6 +39,7 @@ vi.mock('@/features/ledger/adapters/actions/entries', () => ({
   updateEntryAction: (i: unknown) => actions.updateEntryAction(i),
   deleteEntryAction: (i: unknown) => actions.deleteEntryAction(i),
   changeDayAction: (i: unknown) => actions.changeDayAction(i),
+  flipBankSignAction: (i: unknown) => actions.flipBankSignAction(i),
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -477,6 +479,34 @@ describe('editing', () => {
       entryId: IDS.once,
       fields: { description: 'Farmácia', amountCents: -700000, day: 3 },
     })
+  })
+
+  it('flips the direction of a bank entry, and reports a refusal', async () => {
+    renderShell()
+    await userEvent.click(screen.getByRole('button', { name: 'editar avulso' }))
+    const manual = await screen.findByRole('dialog', { name: 'Editar transação' })
+    expect(
+      within(manual).queryByRole('button', { name: 'Inverter entrada/saída' }),
+    ).not.toBeInTheDocument()
+    await userEvent.click(within(manual).getByRole('button', { name: 'Cancelar' }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'editar do banco' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Editar transação' })
+    actions.flipBankSignAction.mockResolvedValueOnce({ ok: false, error: 'Não encontrado.' })
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Inverter entrada/saída' }))
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent('Não encontrado.')
+    expect(actions.flipBankSignAction).toHaveBeenCalledWith({ entryId: IDS.once })
+
+    const flip = within(sheet).getByRole('button', { name: 'Inverter entrada/saída' })
+    await waitFor(() => expect(flip).toBeEnabled())
+    await userEvent.click(flip)
+    await waitFor(() => expect(actions.flipBankSignAction).toHaveBeenCalledTimes(2))
+    await waitFor(
+      () =>
+        expect(screen.queryByRole('dialog', { name: 'Editar transação' })).not.toBeInTheDocument(),
+      { timeout: 5000 },
+    )
+    expect(actions.flipBankSignAction).toHaveBeenCalledTimes(2)
   })
 })
 

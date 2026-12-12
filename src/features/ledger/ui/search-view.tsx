@@ -30,12 +30,13 @@ import {
   Badge,
   Button,
   Checkbox,
+  cn,
   List,
   PageHeader,
   ToolbarSearch,
   type EmptyStateProps,
 } from '@cbrl/design'
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ListChecks, Plus } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ListChecks, Plus, Repeat } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { BankMark } from './bank-mark'
@@ -218,7 +219,15 @@ export function SearchView({ data, today, filtersOwner }: Props) {
             ) : (
               <CategoryIcon categoryId={entry.categoryId} categories={data.categories} />
             ),
-            title: entry.description,
+            // Phones hide the badges: a discreet mark after the title says it
+            // repeats (the installment number for an installment).
+            title: (
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="min-w-0 truncate">{entry.description}</span>
+                <RecurrenceMark landing={landing} />
+              </span>
+            ),
+            linkLabel: entry.description,
             badge: (
               <span className="hidden gap-1 sm:flex">
                 {landing.part !== null && <Badge variant="outline">{landing.part.label}</Badge>}
@@ -229,9 +238,9 @@ export function SearchView({ data, today, filtersOwner }: Props) {
                 )}
               </span>
             ),
-            // The day heads its section; the row keeps what tells it apart,
-            // most telling first (who, what for), so a long line loses the
-            // account, which wider screens show in its own column.
+            // The day heads its section. Phones stack the account (with the
+            // bank mark) and the who/what-for on lines of their own; wider
+            // screens show the account in its own column.
             description: (
               <MetaLine
                 fromBank={entry.fromBank}
@@ -239,19 +248,21 @@ export function SearchView({ data, today, filtersOwner }: Props) {
                 account={account}
               />
             ),
-            meta: <span className="block w-44 truncate">{account}</span>,
+            meta: <AccountLabel fromBank={entry.fromBank} account={account} className="w-44" />,
             // Phones: the value takes its own line, so the title and the
             // description use the whole width.
             stackTrailing: true,
-            trailing:
-              entry.kind === 'transfer' && !filtered ? (
-                <span className="text-muted-foreground text-xs font-normal">interna</span>
-              ) : (
-                // Wider screens: a fixed-width value keeps the account column aligned.
-                <span className="sm:inline-block sm:min-w-28 sm:text-right">
+            // Wider screens: the value takes a fixed width, "interna" included,
+            // so the account column lines up on every row.
+            trailing: (
+              <span className="sm:inline-block sm:min-w-28 sm:text-right">
+                {entry.kind === 'transfer' && !filtered ? (
+                  <span className="text-muted-foreground text-xs font-normal">interna</span>
+                ) : (
                   <Money cents={valueCents} tone />
-                </span>
-              ),
+                )}
+              </span>
+            ),
             trailingHint: paid ? (
               <span className="max-md:hidden">{paidLabel(landing.amountCents)}</span>
             ) : undefined,
@@ -289,18 +300,49 @@ function MetaLine({
 }) {
   const shown = parts.filter((p): p is string => typeof p === 'string' && p !== '')
   return (
-    <span className="flex min-w-0 items-center gap-1">
-      {fromBank && <BankMark />}
-      <span className="min-w-0 truncate">
-        {shown.length === 0 ? (
-          account
-        ) : (
-          <>
-            {shown.join(' · ')}
-            <span className="sm:hidden"> · {account}</span>
-          </>
-        )}
-      </span>
+    <span className="flex min-w-0 flex-col gap-0.5">
+      <AccountLabel fromBank={fromBank} account={account} className="md:hidden" />
+      {shown.length > 0 && <span className="min-w-0 truncate">{shown.join(' · ')}</span>}
+    </span>
+  )
+}
+
+/**
+ * Phones only (wider screens show the badge): a repeating entry's mark after
+ * its title, a small repeat icon, or the installment number ("3/10").
+ */
+function RecurrenceMark({ landing }: { landing: Occurrence['landing'] }) {
+  const { recurrence } = landing.entry
+  if (recurrence === 'none') return null
+  const installment = installmentLabel(landing)
+  const label = installment === null ? RECURRENCE_LABELS[recurrence] : `Parcela ${installment}`
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      className="text-muted-foreground inline-flex shrink-0 items-center text-xs font-normal tabular-nums md:hidden"
+    >
+      {installment ?? <Repeat aria-hidden className="size-3.5" />}
+    </span>
+  )
+}
+
+/** The account a row lands on, led by the bank mark when it came from the bank feed. */
+function AccountLabel({
+  fromBank,
+  account,
+  className,
+}: {
+  fromBank: boolean
+  account: string
+  className?: string
+}) {
+  return (
+    // Inline, so the mark sits on the text's baseline rather than the line box.
+    <span className={cn('block min-w-0 truncate', className)}>
+      {fromBank && <BankMark className="mr-1" />}
+      {account}
     </span>
   )
 }

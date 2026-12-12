@@ -219,8 +219,15 @@ describe('SearchView', () => {
 
   it('shows installments and parts on each row', () => {
     renderSearch({ to: '2026-12-31' })
-    expect(screen.getByText('1/12')).toBeInTheDocument()
+    // The badge (wider screens) and the mark after the title (phones).
+    expect(screen.getAllByText('1/12')).toHaveLength(2)
+    expect(screen.getByRole('img', { name: 'Parcela 1/12' })).toBeInTheDocument()
     expect(screen.getAllByText('Adiantamento').length).toBeGreaterThan(0)
+  })
+
+  it('marks a monthly entry as repeating after its title', () => {
+    renderSearch({ text: 'luz' })
+    expect(screen.getAllByRole('img', { name: 'Todo mês' }).length).toBeGreaterThan(0)
   })
 
   it('filters on Enter and remembers the search', async () => {
@@ -342,8 +349,11 @@ describe('SearchView', () => {
         ),
       },
     )
-    expect(list()).toHaveTextContent('Padaria Veneza ·')
-    const mark = within(list()).getByRole('img', { name: 'Vem do banco' })
+    expect(list()).toHaveTextContent('Padaria Veneza')
+    // Beside the account: on its own line on phones, in the column on wider screens.
+    const marks = within(list()).getAllByRole('img', { name: 'Vem do banco' })
+    expect(marks).toHaveLength(2)
+    const mark = marks[0]!
     await userEvent.hover(mark)
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Vem do banco')
   })

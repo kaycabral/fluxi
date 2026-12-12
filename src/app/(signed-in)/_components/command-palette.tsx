@@ -8,7 +8,6 @@ import { PaletteResults } from '@/features/ledger/ui/palette-results'
 import { transactionsHref } from '@/features/ledger/ui/transactions-link'
 import {
   CommandDialog,
-  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
@@ -93,7 +92,6 @@ export function CommandPalette({
         onValueChange={setText}
       />
       <CommandList>
-        <CommandEmpty>Digite para procurar.</CommandEmpty>
         <CommandGroup heading="Ações">
           <CommandItem onSelect={() => run(() => openNew())}>
             <Plus aria-hidden />

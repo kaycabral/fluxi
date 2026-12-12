@@ -7,6 +7,7 @@ import { DEFAULT_BUDGET_GROUPS } from '@/features/ledger/core/defaults'
 import type { BudgetVersion } from '@/features/ledger/core/types'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type * as NextNavigation from 'next/navigation'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LedgerShell } from '../ledger-shell'
 import { sampleData, sampleRefs } from '../test-fixtures'
@@ -37,6 +38,12 @@ vi.mock('@/features/ledger/adapters/actions/entries', () => ({
   deleteEntryAction: vi.fn(),
   changeDayAction: vi.fn(),
 }))
+const refreshBankBalancesAction = vi.hoisted(() => vi.fn())
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof NextNavigation>()),
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+}))
+vi.mock('@/features/bank-feed/adapters/actions/refresh', () => ({ refreshBankBalancesAction }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const PLAN: BudgetVersion = {
@@ -264,6 +271,43 @@ describe('DashboardView', () => {
     expect(within(summary).getByText('Aguardando a 1ª atualização')).toBeInTheDocument()
     rerender(view({}))
     expect(within(summary).queryByText(/^Atualizado|^Aguardando/)).toBeNull()
+  })
+
+  it("refreshes today's balance on demand, then waits out the cooldown", async () => {
+    const health = connectionHealth(
+      {
+        ...NEVER_CHECKED,
+        itemStatus: 'UPDATED',
+        lastUpdatedAt: '2020-01-01T09:00:00.000Z',
+        checkedAt: '2020-01-01T09:00:00.000Z',
+      },
+      new Date('2026-12-15T12:00:00.000Z'),
+    )
+    const view = (refreshAvailableAt: string | null) => (
+      <LedgerShell refs={sampleRefs()}>
+        <DashboardView
+          data={sampleData()}
+          versions={[PLAN]}
+          today="2026-12-15"
+          connectedBanks={['Nubank Empresas']}
+          bankHealth={{ [connectionBankKey('Nubank Empresas')]: health }}
+          refreshAvailableAt={refreshAvailableAt}
+        />
+      </LedgerShell>
+    )
+    refreshBankBalancesAction.mockResolvedValue({
+      ok: true,
+      availableAt: new Date(Date.now() + 3_600_000).toISOString(),
+    })
+    const { unmount } = render(view(null))
+    await userEvent.click(screen.getByRole('button', { name: 'Atualizar saldo de hoje' }))
+    expect(refreshBankBalancesAction).toHaveBeenCalledOnce()
+    // Spinning while the sync runs: the last check has not moved yet.
+    expect(await screen.findByRole('button', { name: 'Atualizando saldo de hoje' })).toBeDisabled()
+    unmount()
+    // Still cooling down on a later visit: disabled, no text about it.
+    render(view(new Date(Date.now() + 600_000).toISOString()))
+    expect(screen.getByRole('button', { name: 'Atualizar saldo de hoje' })).toBeDisabled()
   })
 
   it('shows a bank connected in the space with no linked account at R$ 0,00', async () => {

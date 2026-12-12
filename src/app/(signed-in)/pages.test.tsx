@@ -48,6 +48,15 @@ const PERSONAL = {
   archived: false,
 } as const
 const SCOPE = { userId: 'u1', spaceId: 's1', space: PERSONAL, spaces: [PERSONAL] }
+const refreshAvailableAt = vi.hoisted(() =>
+  vi.fn<(userId: string) => Promise<string | null>>(() => Promise.resolve(null)),
+)
+vi.mock('@/features/bank-feed/adapters/refresh.repo', () => ({
+  bankRefreshAvailableAt: (userId: string) => refreshAvailableAt(userId),
+}))
+vi.mock('@/features/bank-feed/adapters/actions/refresh', () => ({
+  refreshBankBalancesAction: vi.fn(),
+}))
 vi.mock('@/app/(signed-in)/_lib/session', () => ({
   requirePainelScope: () => Promise.resolve(SCOPE),
   todayIso: () => '2026-12-15',
@@ -257,6 +266,12 @@ describe('painel pages', () => {
     connectedBanks.mockResolvedValueOnce({ ok: false })
     render(await DashboardPage())
     expect(screen.getByText('dashboard 2@2026-12-15 []')).toBeInTheDocument()
+  })
+
+  it('dashboard still renders when the refresh cooldown cannot be read', async () => {
+    refreshAvailableAt.mockRejectedValueOnce(new Error('db down'))
+    render(await DashboardPage())
+    expect(screen.getByText('dashboard 2@2026-12-15 [Nubank]')).toBeInTheDocument()
   })
 
   it('calendar reads view, date and account from the URL and loads what the view needs', async () => {

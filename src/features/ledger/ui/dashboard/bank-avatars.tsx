@@ -17,6 +17,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@cbrl/design'
+import type { ReactNode } from 'react'
 import { Money } from '../money'
 
 /** Avatars shown before the "+N" overflow. */
@@ -34,8 +35,11 @@ export function BankAvatars({
   banks,
   health = {},
   today,
+  refresh,
 }: {
   banks: readonly BankBalance[]
+  /** Renders the refresh control beside the last-sync label (connected banks only). */
+  refresh?: (checkedAt: string | null) => ReactNode
   /** Connection health by bank id: connected banks show a dot, manual ones none. */
   health?: Readonly<Record<string, ConnectionHealth>>
   /** `YYYY-MM-DD` in São Paulo, for "hoje"/"ontem" in the last-sync label. */
@@ -60,6 +64,7 @@ export function BankAvatars({
           {sync}
         </span>
       )}
+      {sync !== null && refresh?.(checkedAt)}
     </span>
   )
 }

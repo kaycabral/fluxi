@@ -48,6 +48,7 @@ import { BUDGET_WINDOW, TrafficLight, useBudgetMonth } from '../budget/traffic-l
 import { Money } from '../money'
 import { TransactionsLink } from '../transactions-link'
 import { BankAvatars } from './bank-avatars'
+import { RefreshBalanceButton } from './refresh-balance-button'
 import { UpcomingBills } from './upcoming-bills'
 
 function Stat({
@@ -254,6 +255,7 @@ export function DashboardView({
   today,
   connectedBanks = [],
   bankHealth = {},
+  refreshAvailableAt = null,
 }: {
   data: LedgerData
   versions: readonly BudgetVersion[]
@@ -263,6 +265,8 @@ export function DashboardView({
   connectedBanks?: readonly string[]
   /** Connection health per bank id (connected banks only; see `healthByBank`). */
   bankHealth?: Readonly<Record<string, ConnectionHealth>>
+  /** When "Atualizar saldo de hoje" may run again (ISO); null = now. */
+  refreshAvailableAt?: string | null
 }) {
   const month = today.slice(0, 7)
   const results = useMemo(() => projectWindow(data, month, addMonths(month, 11)), [data, month])
@@ -315,7 +319,14 @@ export function DashboardView({
           cents={snapshot.todayCents}
           hint={
             banks.length > 0 ? (
-              <BankAvatars banks={banks} health={bankHealth} today={today} />
+              <BankAvatars
+                banks={banks}
+                health={bankHealth}
+                today={today}
+                refresh={(checkedAt) => (
+                  <RefreshBalanceButton availableAt={refreshAvailableAt} checkedAt={checkedAt} />
+                )}
+              />
             ) : undefined
           }
         />

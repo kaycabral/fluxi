@@ -1,26 +1,17 @@
 'use client'
 
 import {
+  ButtonSkeleton,
   LoadingStatus,
   MoneySkeleton,
   SKELETON_ROOT,
   TextSkeleton,
 } from '@/app/(signed-in)/_components/skeletons/parts'
-import {
-  FilterMenu,
-  List,
-  ListItemMedia,
-  Main,
-  PageHeader,
-  Skeleton,
-  ToolbarSearch,
-} from '@cbrl/design'
-import { Plus } from 'lucide-react'
+import { List, ListItemMedia, Main, PageHeader, SearchInput, Skeleton } from '@cbrl/design'
+import { ListFilter, Plus, Search } from 'lucide-react'
 
 /** Rows shown while loading: a screenful, two per day (the real page lists 50 per page). */
 const ROWS = Array.from({ length: 12 }, (_, i) => i)
-
-const noop = () => {}
 
 /**
  * `/transacoes` loading: the real header (title, search, filters and the
@@ -37,14 +28,18 @@ export function TransactionsSkeleton() {
           primaryAction={{ label: 'Nova transação', icon: Plus, shortcut: 'N', disabled: true }}
           toolbar={
             <>
-              <ToolbarSearch
-                value=""
-                onSearch={noop}
+              {/* Phones: the search is a field; larger screens: its icon. */}
+              <SearchInput
+                readOnly
+                tabIndex={-1}
                 placeholder="Buscar por descrição"
-                label="Buscar transações"
+                containerClassName="md:hidden"
               />
+              <span className="max-md:hidden">
+                <ButtonSkeleton variant="ghost" size="icon" icon={<Search />} label="" />
+              </span>
               <div className="flex items-center gap-2 max-md:hidden">
-                <FilterMenu filters={[]} activeCount={0} onClear={noop} />
+                <ButtonSkeleton variant="ghost" size="icon" icon={<ListFilter />} label="" />
               </div>
             </>
           }

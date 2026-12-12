@@ -15,7 +15,7 @@ import {
 } from '@/features/ledger/core/calendar-views'
 import { centeredScrollTop } from '@/features/ledger/ui/calendar/skeleton-state'
 import { Button, cn, SegmentedControl, SegmentedControlItem, Skeleton } from '@cbrl/design'
-import { CalendarDays, ChevronLeft, ListFilter, ChevronRight, Plus, Settings2 } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, ListFilter, Plus, Settings2 } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
 
 /*

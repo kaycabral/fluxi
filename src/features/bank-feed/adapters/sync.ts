@@ -457,6 +457,55 @@ export async function runPluggySync(run: SyncRun): Promise<SyncSummary> {
   return summary
 }
 
+/** Item statuses of a fetch still running at Pluggy. */
+const BUSY_STATUSES = new Set(['UPDATING', 'LOGIN_IN_PROGRESS'])
+
+/** How long an on-demand refresh waits for Pluggy before syncing what it has. */
+export const REFRESH_WAIT_MS = 90_000
+const REFRESH_POLL_MS = 5_000
+
+/**
+ * The on-demand refresh ("Atualizar saldo de hoje"): asks Pluggy to fetch
+ * every item now, then waits (up to {@link REFRESH_WAIT_MS}) for the ones it
+ * accepted to leave the busy statuses, so the sync that follows reads fresh
+ * data. Items Pluggy refuses (too soon, Meu Pluggy proxies, user action) are
+ * synced with what Pluggy already has. Returns how many were accepted.
+ */
+export async function refreshItems(
+  pluggy: PluggyClient,
+  itemIds: readonly string[],
+  wait: { sleep: (ms: number) => Promise<void>; maxMs?: number } = {
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  },
+): Promise<number> {
+  const accepted: string[] = []
+  for (const itemId of itemIds) {
+    if (await pluggy.updateItem(itemId)) accepted.push(itemId)
+  }
+  let pending = accepted
+  for (let waited = 0; pending.length > 0 && waited < (wait.maxMs ?? REFRESH_WAIT_MS);) {
+    await wait.sleep(REFRESH_POLL_MS)
+    waited += REFRESH_POLL_MS
+    const still: string[] = []
+    for (const itemId of pending) {
+      const item = await pluggy.getItem(itemId).catch(() => null)
+      if (item !== null && BUSY_STATUSES.has(item.status)) still.push(itemId)
+    }
+    pending = still
+  }
+  return accepted.length
+}
+
+/** Whether the request asks for the on-demand refresh (`{"refresh": true}`). */
+async function wantsRefresh(request: Request): Promise<boolean> {
+  try {
+    const body: unknown = await request.json()
+    return typeof body === 'object' && body !== null && 'refresh' in body && body.refresh === true
+  } catch {
+    return false
+  }
+}
+
 /** `YYYY-MM-DD` of `date` in America/Sao_Paulo (no per-user time zone yet). */
 export function saoPauloDay(date: Date): string {
   return new Intl.DateTimeFormat('en-CA', {
@@ -543,6 +592,10 @@ export async function handleSyncRequest(
       clientId: env.pluggyClientId,
       clientSecret: env.pluggyClientSecret,
     })
+    if (await wantsRefresh(request)) {
+      const accepted = await refreshItems(pluggy, env.itemIds)
+      log(`pluggy-sync: on-demand refresh, ${accepted}/${env.itemIds.length} items accepted`)
+    }
     const summary = await runPluggySync({
       db,
       pluggy,

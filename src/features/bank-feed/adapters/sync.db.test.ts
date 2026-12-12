@@ -77,6 +77,7 @@ const pluggy: PluggyClient = {
       })),
     ),
   getIdentity: (itemId) => Promise.resolve(fixtures[itemId]?.identity ?? null),
+  updateItem: () => Promise.resolve(false),
   listTransactions: (accountId) =>
     Promise.resolve([
       {

@@ -1,5 +1,6 @@
 import { Unavailable } from '@/app/(signed-in)/_components/unavailable'
 import { requirePainelScope, todayIso } from '@/app/(signed-in)/_lib/session'
+import { bankRefreshAvailableAt } from '@/features/bank-feed/adapters/refresh.repo'
 import {
   loadBankHealth,
   loadBudgetVersions,
@@ -8,6 +9,7 @@ import {
 } from '@/features/ledger/adapters/views'
 import { DashboardView } from '@/features/ledger/ui/dashboard/dashboard-view'
 import { Main } from '@cbrl/design'
+import { readBackend } from '@cbrl/next/server'
 import type { Metadata } from 'next'
 import { connection } from 'next/server'
 
@@ -23,11 +25,12 @@ const ALL_TIME = { from: '1900-01', to: '9999-12' }
 export default async function DashboardPage() {
   await connection()
   const scope = await requirePainelScope()
-  const [data, versions, connected, health] = await Promise.all([
+  const [data, versions, connected, health, refreshAt] = await Promise.all([
     loadLedgerData(scope, ALL_TIME, todayIso()),
     loadBudgetVersions(scope),
     loadConnectedBanks(scope),
     loadBankHealth(scope, new Date()),
+    readBackend(() => bankRefreshAvailableAt(scope.userId), { label: 'bank refresh' }),
   ])
 
   return (
@@ -40,6 +43,7 @@ export default async function DashboardPage() {
           // Optional extra: the dashboard still renders without it.
           connectedBanks={connected.ok ? connected.data : []}
           bankHealth={health.ok ? health.data : {}}
+          refreshAvailableAt={refreshAt.ok ? refreshAt.data : null}
         />
       ) : (
         <Unavailable />

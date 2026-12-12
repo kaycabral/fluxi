@@ -176,17 +176,21 @@ export function MonthSelect({ months, ...props }: BaseProps & { months: readonly
  */
 export function BudgetGroupSelect({
   budgetGroups,
-  allLabel,
+  emptyLabel,
   placeholder = '–',
   ...props
-}: BaseProps & { budgetGroups: readonly BudgetGroup[]; allLabel?: string; placeholder?: string }) {
+}: BaseProps & {
+  budgetGroups: readonly BudgetGroup[]
+  emptyLabel?: string
+  placeholder?: string
+}) {
   const options = [...budgetGroups]
     .filter((p) => !p.archived || p.key === props.value)
     .sort((a, b) => a.sort - b.sort)
   return (
     <Select
       name={props.name}
-      value={allLabel === undefined && props.value === '' ? '' : toSelect(props.value)}
+      value={emptyLabel === undefined && props.value === '' ? '' : toSelect(props.value)}
       onValueChange={(v) => props.onValueChange(fromSelect(v))}
       disabled={props.disabled}
     >
@@ -199,7 +203,7 @@ export function BudgetGroupSelect({
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
-        {allLabel !== undefined && <SelectItem value={EMPTY}>{allLabel}</SelectItem>}
+        {emptyLabel !== undefined && <SelectItem value={EMPTY}>{emptyLabel}</SelectItem>}
         {options.map((budgetGroup) => (
           <SelectItem key={budgetGroup.key} value={budgetGroup.key}>
             <span

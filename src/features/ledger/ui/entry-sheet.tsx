@@ -456,6 +456,7 @@ export function EntryForm({
               <FieldLabel htmlFor="entry-budget-group">Grupo</FieldLabel>
               <BudgetGroupSelect
                 id="entry-budget-group"
+                emptyLabel="Sem grupo"
                 budgetGroups={refs.budgetGroups}
                 value={values.budgetGroup}
                 onValueChange={(budgetGroup) => set({ budgetGroup })}

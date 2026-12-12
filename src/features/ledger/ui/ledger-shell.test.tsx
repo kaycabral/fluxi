@@ -446,6 +446,20 @@ describe('editing', () => {
     })
   })
 
+  it('takes an expense out of its budget group', async () => {
+    renderShell()
+    await userEvent.click(screen.getByRole('button', { name: 'editar avulso' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Editar transação' })
+    await chooseOption('Grupo', 'Conforto')
+    await chooseOption('Grupo', 'Sem grupo')
+    expect(within(sheet).getByLabelText('Grupo')).toHaveTextContent('Sem grupo')
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(actions.updateEntryAction).toHaveBeenCalled())
+    expect(actions.updateEntryAction.mock.calls.at(-1)?.[0]).toMatchObject({
+      fields: { budgetGroup: null },
+    })
+  })
+
   it('duplicates into a new entry', async () => {
     renderShell()
     await userEvent.click(screen.getByRole('button', { name: 'editar avulso' }))

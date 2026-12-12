@@ -342,8 +342,11 @@ describe('SearchView', () => {
         ),
       },
     )
-    expect(list()).toHaveTextContent('Padaria Veneza ·')
-    const mark = within(list()).getByRole('img', { name: 'Vem do banco' })
+    expect(list()).toHaveTextContent('Padaria Veneza')
+    // Beside the account: on its own line on phones, in the column on wider screens.
+    const marks = within(list()).getAllByRole('img', { name: 'Vem do banco' })
+    expect(marks).toHaveLength(2)
+    const mark = marks[0]!
     await userEvent.hover(mark)
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Vem do banco')
   })

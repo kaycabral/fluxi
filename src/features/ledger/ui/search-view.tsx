@@ -30,6 +30,7 @@ import {
   Badge,
   Button,
   Checkbox,
+  cn,
   List,
   PageHeader,
   ToolbarSearch,
@@ -229,9 +230,9 @@ export function SearchView({ data, today, filtersOwner }: Props) {
                 )}
               </span>
             ),
-            // The day heads its section; the row keeps what tells it apart,
-            // most telling first (who, what for), so a long line loses the
-            // account, which wider screens show in its own column.
+            // The day heads its section. Phones stack the account (with the
+            // bank mark) and the who/what-for on lines of their own; wider
+            // screens show the account in its own column.
             description: (
               <MetaLine
                 fromBank={entry.fromBank}
@@ -239,7 +240,7 @@ export function SearchView({ data, today, filtersOwner }: Props) {
                 account={account}
               />
             ),
-            meta: <span className="block w-44 truncate">{account}</span>,
+            meta: <AccountLabel fromBank={entry.fromBank} account={account} className="w-44" />,
             // Phones: the value takes its own line, so the title and the
             // description use the whole width.
             stackTrailing: true,
@@ -289,18 +290,27 @@ function MetaLine({
 }) {
   const shown = parts.filter((p): p is string => typeof p === 'string' && p !== '')
   return (
-    <span className="flex min-w-0 items-center gap-1">
+    <span className="flex min-w-0 flex-col gap-0.5">
+      <AccountLabel fromBank={fromBank} account={account} className="md:hidden" />
+      {shown.length > 0 && <span className="min-w-0 truncate">{shown.join(' · ')}</span>}
+    </span>
+  )
+}
+
+/** The account a row lands on, led by the bank mark when it came from the bank feed. */
+function AccountLabel({
+  fromBank,
+  account,
+  className,
+}: {
+  fromBank: boolean
+  account: string
+  className?: string
+}) {
+  return (
+    <span className={cn('flex min-w-0 items-center gap-1', className)}>
       {fromBank && <BankMark />}
-      <span className="min-w-0 truncate">
-        {shown.length === 0 ? (
-          account
-        ) : (
-          <>
-            {shown.join(' · ')}
-            <span className="sm:hidden"> · {account}</span>
-          </>
-        )}
-      </span>
+      <span className="min-w-0 truncate">{account}</span>
     </span>
   )
 }

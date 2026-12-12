@@ -1,7 +1,6 @@
 'use client'
 
 import {
-  ButtonSkeleton,
   GroupName,
   LoadingStatus,
   SKELETON_ROOT,
@@ -17,9 +16,10 @@ import {
   CardTitle,
   cn,
   Main,
+  PageHeader,
   Skeleton,
-  Typography,
 } from '@cbrl/design'
+import { Plus } from 'lucide-react'
 
 const BASELINE = ['Renda média', 'Essencial médio', 'Padrão de vida'] as const
 
@@ -31,13 +31,11 @@ export function GoalsSkeleton() {
       <LoadingStatus />
       <Main {...SKELETON_ROOT}>
         <>
-          {/* Phones: the app bar shows the title and the drawer holds the create action. */}
-          <div className="flex items-start justify-between gap-3 max-md:sr-only">
-            <Typography variant="pageTitle" as="h1">
-              <VisualText text="Objetivos" />
-            </Typography>
-            <ButtonSkeleton label="Novo objetivo" />
-          </div>
+          {/* The real header (title + create action), inert. */}
+          <PageHeader
+            title="Objetivos"
+            primaryAction={{ label: 'Novo objetivo', icon: Plus, disabled: true }}
+          />
           <div className="text-muted-foreground text-sm">
             <TextSkeleton sample="Os 0 objetivos estão no trilho." />
           </div>

@@ -6,66 +6,69 @@ import {
   MoneySkeleton,
   SKELETON_ROOT,
   TextSkeleton,
-  VisualText,
 } from '@/app/(signed-in)/_components/skeletons/parts'
-import { List, Main, Skeleton, Typography } from '@cbrl/design'
-import { ListFilter, Search } from 'lucide-react'
+import { List, ListItemMedia, Main, PageHeader, SearchInput, Skeleton } from '@cbrl/design'
+import { ListFilter, Plus, Search } from 'lucide-react'
 
-/** Rows shown while loading: a screenful (the real page lists 50 per page). */
+/** Rows shown while loading: a screenful, two per day (the real page lists 50 per page). */
 const ROWS = Array.from({ length: 12 }, (_, i) => i)
 
-/** `/transacoes` loading: the header, the search bar and the list rows blank. */
+/**
+ * `/transacoes` loading: the real header (title, search, filters and the
+ * create action, inert) over the list as it lands — day headings, the
+ * category mark, description, value and the paid toggle blank.
+ */
 export function TransactionsSkeleton() {
   return (
     <>
       <LoadingStatus />
       <Main {...SKELETON_ROOT}>
-        <>
-          {/* Phones: the app bar shows the title and the create action floats. */}
-          <div className="grid gap-3 max-md:sr-only">
-            <Typography variant="pageTitle" as="h1">
-              <VisualText text="Transações" />
-            </Typography>
-            <div className="flex items-center justify-end gap-2">
-              <ButtonSkeleton variant="ghost" size="icon" icon={<Search />} label="" />
-              <ButtonSkeleton variant="ghost" size="icon" icon={<ListFilter />} label="" />
-              <ButtonSkeleton label="Nova transação" />
-            </div>
-          </div>
-          <div className="text-muted-foreground flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
-            <TextSkeleton sample="0000 transações" />
-            <span className="flex gap-1.5 whitespace-nowrap">
-              <VisualText text="Saldo" /> <MoneySkeleton sample="R$ 000.000,00" />
-            </span>
-            <span className="flex gap-1.5 whitespace-nowrap">
-              <VisualText text="Entradas" /> <MoneySkeleton sample="R$ 0.000.000,00" />
-            </span>
-            <span className="flex gap-1.5 whitespace-nowrap">
-              <VisualText text="Saídas" /> <MoneySkeleton sample="-R$ 000.000,00" />
-            </span>
-          </div>
-          <List
-            items={ROWS}
-            getKey={(i) => String(i)}
-            renderItem={() => ({
-              leading: (
-                <>
-                  <Skeleton className="size-9 shrink-0 rounded-lg md:hidden" />
-                  <Skeleton className="size-2.5 shrink-0 rounded-xs max-md:hidden" />
-                </>
-              ),
-              title: <TextSkeleton sample="Descrição da transação" />,
-              badge: (
-                <span className="hidden gap-1 sm:flex">
-                  <Skeleton className="h-5 w-16 rounded-4xl" />
-                </span>
-              ),
-              description: <TextSkeleton sample="Banco · Conta · Categoria" />,
-              meta: <TextSkeleton sample="00/00/00" />,
-              trailing: <MoneySkeleton sample="-R$ 000,00" />,
-            })}
-          />
-        </>
+        <PageHeader
+          title="Transações"
+          primaryAction={{ label: 'Nova transação', icon: Plus, shortcut: 'N', disabled: true }}
+          toolbar={
+            <>
+              {/* Phones: the search is a field; larger screens: its icon. */}
+              <SearchInput
+                readOnly
+                tabIndex={-1}
+                placeholder="Buscar por descrição"
+                containerClassName="md:hidden"
+              />
+              <span className="max-md:hidden">
+                <ButtonSkeleton variant="ghost" size="icon" icon={<Search />} label="" />
+              </span>
+              <div className="flex items-center gap-2 max-md:hidden">
+                <ButtonSkeleton variant="ghost" size="icon" icon={<ListFilter />} label="" />
+              </div>
+            </>
+          }
+        />
+        <List
+          items={ROWS}
+          getKey={(i) => String(i)}
+          section={(i) => {
+            const day = String(Math.floor(i / 2))
+            return { key: day, label: <TextSkeleton sample="Quinta-feira, 00 de setembro" /> }
+          }}
+          renderItem={() => ({
+            leading: (
+              <ListItemMedia>
+                <Skeleton className="size-5 rounded-md" />
+              </ListItemMedia>
+            ),
+            title: <TextSkeleton sample="Descrição da transação" />,
+            badge: (
+              <span className="hidden gap-1 sm:flex">
+                <Skeleton className="h-5 w-16 rounded-4xl" />
+              </span>
+            ),
+            description: <TextSkeleton sample="Banco · Conta · Categoria" />,
+            stackTrailing: true,
+            trailing: <MoneySkeleton sample="-R$ 000,00" />,
+            actions: <Skeleton className="m-1.5 size-5 rounded-full" />,
+          })}
+        />
       </Main>
     </>
   )

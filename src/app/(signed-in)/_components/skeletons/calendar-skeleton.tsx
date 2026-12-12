@@ -15,7 +15,7 @@ import {
 } from '@/features/ledger/core/calendar-views'
 import { centeredScrollTop } from '@/features/ledger/ui/calendar/skeleton-state'
 import { Button, cn, SegmentedControl, SegmentedControlItem, Skeleton } from '@cbrl/design'
-import { CalendarDays, ChevronLeft, ChevronRight, Plus, Settings2 } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, ListFilter, Plus, Settings2 } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
 
 /*
@@ -232,6 +232,10 @@ export function CalendarSkeleton() {
             </SegmentedControl>
             <Button variant="ghost" size="icon-lg" disabled tabIndex={-1} className="max-md:hidden">
               <CalendarDays />
+            </Button>
+            {/* The bank/account filter. */}
+            <Button variant="ghost" size="icon-lg" disabled tabIndex={-1} className="max-md:hidden">
+              <ListFilter />
             </Button>
             <Button variant="ghost" size="icon-lg" disabled tabIndex={-1} className="max-md:hidden">
               <Settings2 />

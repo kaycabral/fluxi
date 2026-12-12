@@ -36,7 +36,7 @@ import {
   ToolbarSearch,
   type EmptyStateProps,
 } from '@cbrl/design'
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ListChecks, Plus } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ListChecks, Plus, Repeat } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { BankMark } from './bank-mark'
@@ -219,7 +219,15 @@ export function SearchView({ data, today, filtersOwner }: Props) {
             ) : (
               <CategoryIcon categoryId={entry.categoryId} categories={data.categories} />
             ),
-            title: entry.description,
+            // Phones hide the badges: a discreet mark after the title says it
+            // repeats (the installment number for an installment).
+            title: (
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="min-w-0 truncate">{entry.description}</span>
+                <RecurrenceMark landing={landing} />
+              </span>
+            ),
+            linkLabel: entry.description,
             badge: (
               <span className="hidden gap-1 sm:flex">
                 {landing.part !== null && <Badge variant="outline">{landing.part.label}</Badge>}
@@ -295,6 +303,27 @@ function MetaLine({
     <span className="flex min-w-0 flex-col gap-0.5">
       <AccountLabel fromBank={fromBank} account={account} className="md:hidden" />
       {shown.length > 0 && <span className="min-w-0 truncate">{shown.join(' · ')}</span>}
+    </span>
+  )
+}
+
+/**
+ * Phones only (wider screens show the badge): a repeating entry's mark after
+ * its title, a small repeat icon, or the installment number ("3/10").
+ */
+function RecurrenceMark({ landing }: { landing: Occurrence['landing'] }) {
+  const { recurrence } = landing.entry
+  if (recurrence === 'none') return null
+  const installment = installmentLabel(landing)
+  const label = installment === null ? RECURRENCE_LABELS[recurrence] : `Parcela ${installment}`
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      className="text-muted-foreground inline-flex shrink-0 items-center text-xs font-normal tabular-nums md:hidden"
+    >
+      {installment ?? <Repeat aria-hidden className="size-3.5" />}
     </span>
   )
 }

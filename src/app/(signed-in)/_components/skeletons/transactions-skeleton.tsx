@@ -25,7 +25,8 @@ const ROWS = Array.from({ length: 12 }, (_, i) => i)
 /**
  * `/transacoes` loading: the real header (title, search, filters and the
  * create action, inert) over the list as it lands — day headings, the
- * category mark, description, value and the paid toggle blank.
+ * category mark, description, account column and value blank, in the
+ * real row's places.
  */
 export function TransactionsSkeleton() {
   return (
@@ -78,10 +79,29 @@ export function TransactionsSkeleton() {
                 <Skeleton className="h-5 w-16 rounded-4xl" />
               </span>
             ),
-            description: <TextSkeleton sample="Banco · Conta · Categoria" />,
+            // Like the real row: phones stack the account over the category
+            // (the value on the category's line); wider screens show the
+            // account, bank mark included, in its column.
+            description: (
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="md:hidden">
+                  <TextSkeleton sample="Banco · Conta corrente" />
+                </span>
+                <TextSkeleton sample="Categoria da transação" />
+              </span>
+            ),
+            meta: (
+              <span className="flex w-44 items-center gap-1">
+                <Skeleton className="size-3 shrink-0 rounded-sm" />
+                <TextSkeleton sample="Banco · Conta corrente" />
+              </span>
+            ),
             stackTrailing: true,
-            trailing: <MoneySkeleton sample="-R$ 000,00" />,
-            actions: <Skeleton className="m-1.5 size-5 rounded-full" />,
+            trailing: (
+              <span className="sm:inline-block sm:min-w-28 sm:text-right">
+                <MoneySkeleton sample="-R$ 000,00" />
+              </span>
+            ),
           })}
         />
       </Main>

@@ -3,7 +3,7 @@ import { z } from 'zod'
 /**
  * Pure mapping of Pluggy API payloads (accounts-list, transactions-list-by-
  * cursor, items-retrieve) onto bank-feed rows. Only the fields the feed keeps
- * are parsed: counterparty documents (`paymentData`), holder tax ids (only
+ * are parsed: of the counterparty (`paymentData`) only the name,, holder tax ids (only
  * the holder kind and a company's keyed hash leave) and the
  * merchant's CNPJ/CNAE never leave this module (only its name and category); of the account number only the last 4 digits do
  * ({@link numberHintOf}).
@@ -110,6 +110,16 @@ export const pluggyTransactionSchema = z.object({
       name: z.string().nullish(),
       businessName: z.string().nullish(),
       category: z.string().nullish(),
+    })
+    .nullish(),
+  /**
+   * Transfer details (Pix, TED, boleto). Only each side's `name` is parsed:
+   * documents and account numbers never leave this module.
+   */
+  paymentData: z
+    .object({
+      payer: z.object({ name: z.string().nullish() }).nullish(),
+      receiver: z.object({ name: z.string().nullish() }).nullish(),
     })
     .nullish(),
 })
@@ -278,6 +288,8 @@ export type FeedTransactionRow = {
   /** The merchant's trade name, else its legal name. */
   merchantName: string | null
   merchantCategory: string | null
+  /** The other side of a transfer: who received an outgoing one, who paid an incoming one. */
+  counterpartyName: string | null
 }
 
 const BILL_MONTH = /^(\d{4})-(\d{2})$/
@@ -285,6 +297,17 @@ const BILL_MONTH = /^(\d{4})-(\d{2})$/
 function billMonthOf(forecast: string | null | undefined): string | null {
   const match = forecast ? BILL_MONTH.exec(forecast) : null
   return match ? `${match[1]}-${match[2]}-01` : null
+}
+
+const personName = (value: string | null | undefined): string | null => {
+  const name = value?.replace(/\s+/g, ' ').trim() ?? ''
+  return name === '' ? null : name.slice(0, 120)
+}
+
+/** Outgoing → the receiver's name; incoming → the payer's (never the holder's own side). */
+export function counterpartyOf(tx: PluggyTransaction): string | null {
+  const side = tx.type === 'DEBIT' ? tx.paymentData?.receiver : tx.paymentData?.payer
+  return personName(side?.name)
 }
 
 /**
@@ -307,6 +330,7 @@ export function toFeedTransaction(tx: PluggyTransaction): FeedTransactionRow {
     billMonth: billMonthOf(card?.billForecastDate),
     merchantName: tx.merchant?.name?.trim() || tx.merchant?.businessName?.trim() || null,
     merchantCategory: tx.merchant?.category?.trim() || null,
+    counterpartyName: counterpartyOf(tx),
   }
 }
 

@@ -16,7 +16,10 @@ export function BankMark({ className, tooltip = true }: { className?: string; to
     <span
       role="img"
       aria-label={BANK_MARK_LABEL}
-      className={cn('text-muted-foreground inline-flex shrink-0 align-middle', className)}
+      className={cn(
+        'text-muted-foreground inline-flex shrink-0 items-center self-center align-middle',
+        className,
+      )}
     >
       <Landmark aria-hidden className="size-3" />
     </span>

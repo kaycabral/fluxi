@@ -4,7 +4,7 @@ import { saveBudgetVersionAction } from '@/features/ledger/adapters/actions/budg
 import type { Targets } from '@/features/ledger/core/budget'
 import { addMonths, monthRange, type Month } from '@/features/ledger/core/month'
 import type { BudgetVersion } from '@/features/ledger/core/types'
-import { CreateDialog, Label } from '@cbrl/design'
+import { CreateDialog, Field, FieldLabel } from '@cbrl/design'
 import { useState } from 'react'
 import { MonthSelect } from '../selects'
 import { useAction } from './shared'
@@ -68,10 +68,10 @@ export function VersionStartDialog({
       pending={pending}
       onSubmit={save}
     >
-      <div className="grid gap-1.5">
-        <Label htmlFor="version-start">Vale a partir de</Label>
+      <Field>
+        <FieldLabel htmlFor="version-start">Vale a partir de</FieldLabel>
         <MonthSelect id="version-start" months={options} value={month} onValueChange={setMonth} />
-      </div>
+      </Field>
     </CreateDialog>
   )
 }

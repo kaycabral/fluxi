@@ -11,6 +11,8 @@ import {
   Button,
   CreateDialog,
   EmptyState,
+  Field,
+  FieldLabel,
   GroupedList,
   GroupedListItem,
   Input,
@@ -79,8 +81,8 @@ function BankDialog({ bank, onClose }: { bank: Bank | null; onClose: () => void 
       }}
     >
       <input type="hidden" name="id" value={id} />
-      <div className="grid gap-1.5">
-        <Label htmlFor="bank-name">Nome</Label>
+      <Field>
+        <FieldLabel htmlFor="bank-name">Nome</FieldLabel>
         <Input
           id="bank-name"
           name="name"
@@ -89,7 +91,7 @@ function BankDialog({ bank, onClose }: { bank: Bank | null; onClose: () => void 
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
-      </div>
+      </Field>
     </CreateDialog>
   )
 }
@@ -135,8 +137,8 @@ function AccountDialog({
     >
       <input type="hidden" name="id" value={id} />
       {creating && (
-        <div className="grid gap-1.5">
-          <Label htmlFor="account-bank">Banco</Label>
+        <Field>
+          <FieldLabel htmlFor="account-bank">Banco</FieldLabel>
           <input type="hidden" name="bankId" value={values.bankId} />
           <OptionSelect
             id="account-bank"
@@ -144,10 +146,10 @@ function AccountDialog({
             value={values.bankId}
             onValueChange={(bankId) => set({ bankId })}
           />
-        </div>
+        </Field>
       )}
-      <div className="grid gap-1.5">
-        <Label htmlFor="account-name">Nome</Label>
+      <Field>
+        <FieldLabel htmlFor="account-name">Nome</FieldLabel>
         <Input
           id="account-name"
           name="name"
@@ -156,10 +158,10 @@ function AccountDialog({
           value={values.name}
           onChange={(e) => set({ name: e.target.value })}
         />
-      </div>
+      </Field>
       <div className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0">
-        <div className="grid gap-1.5">
-          <Label htmlFor="account-type">Tipo</Label>
+        <Field>
+          <FieldLabel htmlFor="account-type">Tipo</FieldLabel>
           <input type="hidden" name="type" value={values.type} />
           <OptionSelect
             id="account-type"
@@ -167,9 +169,9 @@ function AccountDialog({
             value={values.type}
             onValueChange={(type) => set({ type })}
           />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="account-opening">Saldo inicial</Label>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="account-opening">Saldo inicial</FieldLabel>
           <Input
             id="account-opening"
             name="openingBalance"
@@ -179,7 +181,7 @@ function AccountDialog({
             value={values.opening}
             onChange={(e) => set({ opening: e.target.value })}
           />
-        </div>
+        </Field>
       </div>
       <p className="text-muted-foreground text-xs">
         O que havia na conta quando a contagem começa. Cartão de crédito começa em zero e fica

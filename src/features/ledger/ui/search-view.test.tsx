@@ -1,4 +1,4 @@
-import { markPaidAction } from '@/features/ledger/adapters/actions/payments'
+import { markPaidAction, unmarkPaidAction } from '@/features/ledger/adapters/actions/payments'
 import {
   EMPTY_SEARCH_QUERY,
   parseSearchParams,
@@ -41,11 +41,15 @@ vi.mock('@/features/ledger/adapters/actions/entries', () => ({
 
 const TODAY = '2026-12-15'
 
-function renderSearch(query: Partial<SearchQuery> = {}, data = sampleData()) {
+function renderSearch(
+  query: Partial<SearchQuery> = {},
+  data = sampleData(),
+  filtersOwner?: string,
+) {
   history.replaceState(null, '', transactionsHref({ ...EMPTY_SEARCH_QUERY, ...query }))
   return render(
     <LedgerShell refs={sampleRefs()}>
-      <SearchView data={data} today={TODAY} />
+      <SearchView data={data} today={TODAY} filtersOwner={filtersOwner} />
     </LedgerShell>,
   )
 }
@@ -130,11 +134,54 @@ describe('SearchView', () => {
     expect(await screen.findByRole('dialog', { name: 'Nova transação' })).toBeInTheDocument()
   })
 
-  it('marks a row paid from the list', async () => {
+  it('marks paid in the sheet, never from a shortcut on the row', async () => {
     renderSearch({ text: 'luz' })
-    const pay = within(list()).getAllByRole('button', { name: /^Marcar como pago: Luz/ })[0]
-    await userEvent.click(pay ?? document.body)
+    expect(within(list()).queryByRole('button', { name: /^Marcar como pago/ })).toBeNull()
+    await userEvent.click(
+      within(list()).getAllByRole('button', { name: /Luz/ })[0] ?? document.body,
+    )
+    const sheet = await screen.findByRole('dialog', { name: 'Editar transação' })
+    const paid = within(sheet).getByRole('switch', { name: 'Pago' })
+    expect(paid).not.toBeChecked()
+    await userEvent.click(paid)
+    expect(paid).toBeChecked()
     await vi.waitFor(() => expect(markPaidAction).toHaveBeenCalled())
+  })
+
+  it('puts the paid switch back when marking fails, and unmarks a paid one', async () => {
+    vi.mocked(markPaidAction).mockResolvedValueOnce({ ok: false, error: 'Falhou.' })
+    renderSearch({ text: 'luz' })
+    await userEvent.click(
+      within(list()).getAllByRole('button', { name: /Luz/ })[0] ?? document.body,
+    )
+    const sheet = await screen.findByRole('dialog', { name: 'Editar transação' })
+    const paid = within(sheet).getByRole('switch', { name: 'Pago' })
+    await userEvent.click(paid)
+    await vi.waitFor(() => expect(paid).not.toBeChecked())
+    await userEvent.click(paid)
+    await vi.waitFor(() => expect(paid).toBeChecked())
+    expect(within(sheet).getByText(/^Em \d{2}\/\d{2}\.$/)).toBeInTheDocument()
+    await userEvent.click(paid)
+    await vi.waitFor(() => expect(unmarkPaidAction).toHaveBeenCalled())
+    expect(paid).not.toBeChecked()
+  })
+
+  it('keeps the filters per owner and brings them back to a bare URL', async () => {
+    localStorage.clear()
+    const { unmount } = renderSearch({}, sampleData(), 'u1:s1')
+    await pick('Tipo', 'Saídas')
+    unmount()
+    // Back from another page: no query in the URL, the saved one returns.
+    history.replaceState(null, '', '/transacoes')
+    render(
+      <LedgerShell refs={sampleRefs()}>
+        <SearchView data={sampleData()} today={TODAY} filtersOwner="u1:s1" />
+      </LedgerShell>,
+    )
+    await vi.waitFor(() => expect(remembered().kind).toBe('expense'))
+    // Another owner (user or space) starts clean.
+    history.replaceState(null, '', '/transacoes')
+    expect(localStorage.getItem('fluxi:transacoes:filtros:u2:s1')).toBeNull()
   })
 
   it('shows no totals above the list', () => {
@@ -159,7 +206,7 @@ describe('SearchView', () => {
     renderSearch({ kind: 'transfer' })
     expect(within(list()).getAllByText('interna').length).toBeGreaterThan(0)
     await userEvent.click(
-      within(list()).getAllByRole('button', { name: 'Para o Nubank' })[0] ?? document.body,
+      within(list()).getAllByRole('button', { name: /Para o Nubank/ })[0] ?? document.body,
     )
     expect(await screen.findByRole('dialog', { name: 'Editar transação' })).toBeInTheDocument()
   })
@@ -268,6 +315,20 @@ describe('SearchView', () => {
     )
     expect(within(list()).getByText('Pago')).toBeInTheDocument()
     expect(within(list()).getByText('Recebido')).toBeInTheDocument()
+  })
+
+  it("names a Pix's other side on the row", () => {
+    const data = sampleData()
+    renderSearch(
+      { text: 'avulso' },
+      {
+        ...data,
+        entries: data.entries.map((e) =>
+          e.id === IDS.once ? { ...e, fromBank: true, counterpartyName: 'Maria da Silva' } : e,
+        ),
+      },
+    )
+    expect(list()).toHaveTextContent('Maria da Silva')
   })
 
   it('marks the entries that come from the bank', async () => {

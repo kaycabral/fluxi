@@ -288,6 +288,13 @@ describe('CalendarView · event popup', () => {
     expect(details).toHaveTextContent(/\+R\$ /)
   })
 
+  it('toggles paid from the quick toggle beside an event', async () => {
+    renderCalendar({ view: 'schedule' })
+    const [toggle] = screen.getAllByRole('button', { name: /^Marcar como pago: / })
+    await userEvent.click(toggle ?? document.body)
+    await waitFor(() => expect(markPaidAction).toHaveBeenCalled())
+  })
+
   it('marks an occurrence paid and unmarks a paid one', async () => {
     renderCalendar({
       data: sampleData({

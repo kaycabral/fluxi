@@ -13,6 +13,10 @@ const actions = {
   categorizeEntriesAction: vi.fn<(input: unknown) => Promise<Result>>(),
   updateEntryAction: vi.fn<(input: unknown) => Promise<Result>>(),
 }
+vi.mock('@/features/ledger/adapters/actions/payments', () => ({
+  markPaidAction: vi.fn(() => Promise.resolve({ ok: true })),
+  unmarkPaidAction: vi.fn(() => Promise.resolve({ ok: true })),
+}))
 vi.mock('@/features/ledger/adapters/actions/categorize', () => ({
   findSimilarAction: (i: unknown) => actions.findSimilarAction(i),
   categorizeEntriesAction: (i: unknown) => actions.categorizeEntriesAction(i),

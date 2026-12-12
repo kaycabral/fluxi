@@ -63,8 +63,26 @@ describe('toFeedTransaction', () => {
       billMonth: null,
       merchantName: null,
       merchantCategory: null,
+      counterpartyName: null,
     })
     expect(JSON.stringify(row)).not.toContain('CPF')
+  })
+
+  it("keeps only the other side's name of a transfer, never its documents", () => {
+    const paymentData = {
+      payer: { name: 'Eu Mesmo', documentNumber: { type: 'CPF', value: '111.222.333-44' } },
+      receiver: {
+        name: '  Maria   da Silva ',
+        documentNumber: { type: 'CPF', value: '555.666.777-88' },
+        accountNumber: '12345',
+      },
+    }
+    const out = toFeedTransaction(tx({ paymentData }))
+    expect(out.counterpartyName).toBe('Maria da Silva')
+    expect(JSON.stringify(out)).not.toContain('555.666')
+    const incoming = toFeedTransaction(tx({ type: 'CREDIT', amount: 10, paymentData }))
+    expect(incoming.counterpartyName).toBe('Eu Mesmo')
+    expect(toFeedTransaction(tx({ paymentData: null })).counterpartyName).toBeNull()
   })
 
   it('treats a positive card purchase as an outflow and keeps installments', () => {

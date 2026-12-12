@@ -12,6 +12,10 @@ const actions = {
   deleteEntryAction: vi.fn<(input: unknown) => Promise<Result>>(),
   changeDayAction: vi.fn<(input: unknown) => Promise<Result>>(),
 }
+vi.mock('@/features/ledger/adapters/actions/payments', () => ({
+  markPaidAction: vi.fn(() => Promise.resolve({ ok: true })),
+  unmarkPaidAction: vi.fn(() => Promise.resolve({ ok: true })),
+}))
 vi.mock('@/features/ledger/adapters/actions/categorize', () => ({
   findSimilarAction: vi.fn(() =>
     Promise.resolve({ ok: true, data: { reference: null, candidates: [] } }),
@@ -292,6 +296,23 @@ describe('new entry', () => {
     await userEvent.click(save)
     await waitFor(() => expect(actions.createEntryAction).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('picks both transfer accounts, the budget group and the installments', async () => {
+    renderShell()
+    await userEvent.click(screen.getByRole('button', { name: 'novo' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Nova transação' })
+    await chooseOption('Grupo', 'Conforto')
+    expect(within(sheet).getByLabelText('Grupo')).toHaveTextContent('Conforto')
+    await chooseOption('Repetição', 'Parcelado…')
+    await userEvent.clear(within(sheet).getByLabelText('Parcelas'))
+    await userEvent.type(within(sheet).getByLabelText('Parcelas'), '3')
+    expect(within(sheet).getByLabelText('Parcelas')).toHaveValue(3)
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'Transferência' }))
+    await chooseOption('Da conta', 'Nubank · Conta Nu')
+    expect(within(sheet).getByLabelText('Da conta')).toHaveTextContent('Nubank · Conta Nu')
+    await chooseOption('Para a conta', 'BTG · Conta')
+    expect(within(sheet).getByLabelText('Para a conta')).toHaveTextContent('BTG · Conta')
   })
 
   it('builds transfers and split entries', async () => {

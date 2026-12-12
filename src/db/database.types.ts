@@ -135,14 +135,14 @@ isOneToOne: false
                   ]
                 },"bank_transactions": {
                   Row: {
-                    "amount_cents": number,"bill_month": string | null,"category": string | null,"created_at": string,"date": string,"description": string,"external_id": string,"feed_account_id": string,"id": string,"installment_number": number | null,"merchant_category": string | null,"merchant_name": string | null,"operation_type": string | null,"space_id": string,"status": string,"synced_at": string,"total_installments": number | null,"updated_at": string,"user_id": string
+                    "amount_cents": number,"bill_month": string | null,"category": string | null,"counterparty_name": string | null,"created_at": string,"date": string,"description": string,"external_id": string,"feed_account_id": string,"id": string,"installment_number": number | null,"merchant_category": string | null,"merchant_name": string | null,"operation_type": string | null,"space_id": string,"status": string,"synced_at": string,"total_installments": number | null,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_cents": number,"bill_month"?: string | null,"category"?: string | null,"created_at"?: string,"date": string,"description": string,"external_id": string,"feed_account_id": string,"id"?: string,"installment_number"?: number | null,"merchant_category"?: string | null,"merchant_name"?: string | null,"operation_type"?: string | null,"space_id": string,"status": string,"synced_at": string,"total_installments"?: number | null,"updated_at"?: string,"user_id": string
+                    "amount_cents": number,"bill_month"?: string | null,"category"?: string | null,"counterparty_name"?: string | null,"created_at"?: string,"date": string,"description": string,"external_id": string,"feed_account_id": string,"id"?: string,"installment_number"?: number | null,"merchant_category"?: string | null,"merchant_name"?: string | null,"operation_type"?: string | null,"space_id": string,"status": string,"synced_at": string,"total_installments"?: number | null,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "amount_cents"?: number,"bill_month"?: string | null,"category"?: string | null,"created_at"?: string,"date"?: string,"description"?: string,"external_id"?: string,"feed_account_id"?: string,"id"?: string,"installment_number"?: number | null,"merchant_category"?: string | null,"merchant_name"?: string | null,"operation_type"?: string | null,"space_id"?: string,"status"?: string,"synced_at"?: string,"total_installments"?: number | null,"updated_at"?: string,"user_id"?: string
+                    "amount_cents"?: number,"bill_month"?: string | null,"category"?: string | null,"counterparty_name"?: string | null,"created_at"?: string,"date"?: string,"description"?: string,"external_id"?: string,"feed_account_id"?: string,"id"?: string,"installment_number"?: number | null,"merchant_category"?: string | null,"merchant_name"?: string | null,"operation_type"?: string | null,"space_id"?: string,"status"?: string,"synced_at"?: string,"total_installments"?: number | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -632,7 +632,7 @@ isOneToOne: false
           Views: {
             "entry_bank_info": {
                   Row: {
-                    "entry_id": string | null,"merchant_name": string | null,"space_id": string
+                    "counterparty_name": string | null,"entry_id": string | null,"merchant_name": string | null,"space_id": string
                   }
                   ComputedFields: never
                   Relationships: [

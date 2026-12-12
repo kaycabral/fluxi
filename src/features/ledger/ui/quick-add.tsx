@@ -9,7 +9,7 @@ import {
 import { dayLongLabel } from '@/features/ledger/core/format'
 import type { EntryKind } from '@/features/ledger/core/types'
 import { newId } from '@/lib/uuid'
-import { Button, Input, Label } from '@cbrl/design'
+import { Button, Field, FieldLabel, Input } from '@cbrl/design'
 import { X } from 'lucide-react'
 import { useState, useTransition } from 'react'
 import { KindToggle, RefundCheckbox } from './entry-fields'
@@ -100,8 +100,8 @@ export function QuickAddForm({ date, onDone }: { date: string; onDone: () => voi
           <X />
         </Button>
       </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="quick-description">Descrição</Label>
+      <Field>
+        <FieldLabel htmlFor="quick-description">Descrição</FieldLabel>
         <Input
           id="quick-description"
           autoComplete="off"
@@ -109,15 +109,15 @@ export function QuickAddForm({ date, onDone }: { date: string; onDone: () => voi
           value={description}
           onChange={(e) => setDescription(e.target.value)}
         />
-      </div>
+      </Field>
       <KindToggle kinds={QUICK_KINDS} value={kind} onChange={setKind} />
       <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
-        <div className="grid content-start gap-1.5">
-          <Label htmlFor="quick-amount">Valor</Label>
+        <Field>
+          <FieldLabel htmlFor="quick-amount">Valor</FieldLabel>
           <MoneyInput id="quick-amount" value={amount} onValueChange={setAmount} />
-        </div>
-        <div className="grid content-start gap-1.5">
-          <Label htmlFor="quick-repeat">Repetição</Label>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="quick-repeat">Repetição</FieldLabel>
           <RepeatField
             id="quick-repeat"
             className="w-full"
@@ -125,13 +125,13 @@ export function QuickAddForm({ date, onDone }: { date: string; onDone: () => voi
             value={repeat}
             onChange={setRepeat}
           />
-        </div>
+        </Field>
       </div>
       {kind === 'expense' && (
         <RefundCheckbox id="quick-refund" checked={refund} onChange={setRefund} />
       )}
-      <div className="grid gap-1.5">
-        <Label htmlFor="quick-account">Conta</Label>
+      <Field>
+        <FieldLabel htmlFor="quick-account">Conta</FieldLabel>
         <AccountSelect
           id="quick-account"
           banks={refs.banks}
@@ -139,7 +139,7 @@ export function QuickAddForm({ date, onDone }: { date: string; onDone: () => voi
           value={accountId}
           onValueChange={setAccountId}
         />
-      </div>
+      </Field>
       {error !== null && (
         <p role="alert" className="text-destructive text-sm">
           {error}

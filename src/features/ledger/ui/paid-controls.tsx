@@ -17,9 +17,14 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldLabel,
   Popover,
   PopoverContent,
   PopoverTrigger,
+  Switch,
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -104,6 +109,59 @@ function EditablePaidCheckbox({ landing, paid }: { landing: Landing; paid: boole
         })
       }}
     />
+  )
+}
+
+/**
+ * "Pago"/"Recebido" of the occurrence being edited, in the entry form: a
+ * switch with its own label that applies at once (with "Desfazer"), apart
+ * from the form's "Salvar". Bank entries show the bank's fixed status.
+ */
+export function PaidField(props: { landing: Landing; paidOn: string | null; today: string }) {
+  if (props.landing.entry.fromBank) return <BankPaidBadge landing={props.landing} />
+  return <EditablePaidField {...props} />
+}
+
+function EditablePaidField({
+  landing,
+  paidOn: initialPaidOn,
+  today,
+}: {
+  landing: Landing
+  paidOn: string | null
+  today: string
+}) {
+  const { pending, run } = usePaymentWrite(landing)
+  // Local: the form's target is a snapshot, so the switch keeps its own state.
+  const [paidOn, setPaidOn] = useState(initialPaidOn)
+  const checked = paidOn !== null
+  const label = paidLabel(landing.amountCents)
+  const key = paymentKeyOf(landing)
+  return (
+    <Field orientation="horizontal" className="rounded-lg border px-3 py-2.5">
+      <FieldContent>
+        <FieldLabel htmlFor="entry-paid">{label}</FieldLabel>
+        <FieldDescription>
+          {paidOn !== null
+            ? `Em ${dayMonth(paidOn)}.`
+            : `Marque quando ${landing.amountCents < 0 ? 'pagar' : 'receber'}.`}
+        </FieldDescription>
+      </FieldContent>
+      <Switch
+        id="entry-paid"
+        checked={checked}
+        disabled={pending}
+        onCheckedChange={(next) => {
+          const before = paidOn
+          setPaidOn(next ? today : null)
+          run(next, async () => {
+            const result = next ? await markPaidAction(key) : await unmarkPaidAction(key)
+            if (!result.ok) setPaidOn(before)
+            return result
+          })
+        }}
+      />
+    </Field>
   )
 }
 

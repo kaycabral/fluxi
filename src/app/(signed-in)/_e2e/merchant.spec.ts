@@ -111,11 +111,19 @@ test.describe('merchant as extra information', () => {
               daysAgo: 2,
             },
             { external_id: 'm3', amount_cents: -990, merchant_name: null, daysAgo: 3 },
+            {
+              external_id: 'm4',
+              amount_cents: -15000,
+              merchant_name: null,
+              counterparty_name: 'Maria da Silva',
+              description: 'Pix enviado',
+              daysAgo: 4,
+            },
           ].map(({ daysAgo, ...t }) => ({
             ...owner,
+            description: GENERIC,
             ...t,
             feed_account_id: feed.id,
-            description: GENERIC,
             date: addDays(today, -daysAgo),
             status: 'POSTED',
             category: 'Shopping',
@@ -131,13 +139,17 @@ test.describe('merchant as extra information', () => {
     const own = rows(
       await db.from('entries').select('description').eq('user_id', user.id).in('id', linkedIds),
     )
-    expect(own.map((e) => e.description)).toEqual([GENERIC, GENERIC, GENERIC])
+    expect(own.map((e) => e.description).sort()).toEqual([GENERIC, GENERIC, GENERIC, 'Pix enviado'])
 
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/transacoes')
     const row = page.getByRole('listitem').filter({ hasText: 'Padaria Veneza', visible: true })
     await expect(row).toContainText(GENERIC)
-    await expect(row).toContainText(`Padaria Veneza · ${BANK}`)
+    await expect(row).toContainText('Padaria Veneza')
+    await expect(row).toContainText(BANK)
+    // A Pix shows who received it (the bank's description stays).
+    const pix = page.getByRole('listitem').filter({ hasText: 'Maria da Silva', visible: true })
+    await expect(pix).toContainText('Pix enviado')
     // Search finds the merchant.
     // The DS search opens from its icon, then applies on Enter.
     await page.getByRole('button', { name: 'Buscar transações' }).click()
@@ -154,12 +166,26 @@ test.describe('merchant as extra information', () => {
     await page
       .getByRole('listitem')
       .filter({ hasText: /Padaria Veneza ·/, visible: true })
-      .getByRole('button', { name: GENERIC, exact: true })
+      .getByRole('button', { name: new RegExp(GENERIC) })
       .click()
     const sheet = page.getByRole('dialog', { name: 'Editar transação' })
     await expect(sheet.getByText('Estabelecimento:')).toBeVisible()
     await expect(sheet.getByText('Padaria Veneza')).toBeVisible()
     await expect(sheet.getByLabel('Descrição')).toHaveValue(GENERIC)
     await snap(page, 'ui10-sheet')
+    await page.keyboard.press('Escape')
+    await expect(sheet).toBeHidden()
+
+    await page
+      .getByRole('listitem')
+      .filter({ hasText: 'Maria da Silva', visible: true })
+      .getByRole('button', { name: /Pix enviado/ })
+      .click()
+    const pixSheet = page.getByRole('dialog', { name: 'Editar transação' })
+    await expect(pixSheet.getByText('Para:')).toBeVisible()
+    await expect(pixSheet.getByText('Maria da Silva')).toBeVisible()
+    // The bank says it was paid: a fixed status, no switch.
+    await expect(pixSheet.getByText('Pago · banco')).toBeVisible()
+    await snap(page, 'ui10-sheet-pix')
   })
 })

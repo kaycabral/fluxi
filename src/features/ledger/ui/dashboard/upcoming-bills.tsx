@@ -83,7 +83,7 @@ function BillList({
             <li
               key={`${entry.id}:${landing.competence}:${landing.part?.id ?? ''}`}
               className={cn(
-                '-mx-2 flex items-center gap-2 rounded-md px-2 py-2',
+                '-mx-2 flex items-center gap-2 px-2 py-2',
                 budgetGroupTint(entry.budgetGroup, data.budgetGroups),
               )}
             >

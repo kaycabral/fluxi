@@ -150,7 +150,7 @@ test.describe('categorize once, replicate', () => {
     await page.goto('/transacoes')
     // Visible copy only: Cache Components keeps a hidden one (<Activity>).
     await page
-      .getByRole('button', { name: 'ATM VENEZA 0001', exact: true })
+      .getByRole('button', { name: /ATM VENEZA 0001/ })
       .filter({ visible: true })
       .click()
     const sheet = page.getByRole('dialog', { name: 'Editar transação' })

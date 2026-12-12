@@ -229,6 +229,8 @@ describe('the entry form, on a bank entry of a known party', () => {
       await screen.findByText('Usar em outras transações de Maria da Silva?'),
     ).toBeInTheDocument()
     expect(actions.findSimilarAction).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Agora não' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull())
   })
 
   it('goes back to the bank name when cleared, offering nothing', async () => {

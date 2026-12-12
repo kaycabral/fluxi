@@ -12,7 +12,7 @@ describe('ScopeDialog', () => {
         onResolve={onResolve}
       />,
     )
-    await userEvent.click(screen.getByLabelText(/Só este mês/))
+    await userEvent.click(screen.getByRole('radio', { name: /Só este mês/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Aplicar' }))
     expect(onResolve).toHaveBeenCalledWith('one')
   })
@@ -29,7 +29,7 @@ describe('ScopeDialog', () => {
     const { rerender } = render(
       <ScopeDialog request={{ kind: 'edit', description: 'Luz' }} onResolve={onResolve} />,
     )
-    await userEvent.click(screen.getByLabelText(/Só este mês/))
+    await userEvent.click(screen.getByRole('radio', { name: /Só este mês/ }))
     rerender(
       <ScopeDialog
         request={{ kind: 'edit', description: 'Salário', seriesOnly: true }}
@@ -37,7 +37,7 @@ describe('ScopeDialog', () => {
       />,
     )
     expect(screen.queryByLabelText(/Só este mês/)).toBeNull()
-    expect(screen.getByLabelText(/Este e os próximos/)).toBeChecked()
+    expect(screen.getByRole('radio', { name: /Este e os próximos/ })).toBeChecked()
     await userEvent.click(screen.getByRole('button', { name: 'Aplicar' }))
     expect(onResolve).toHaveBeenCalledWith('future')
   })

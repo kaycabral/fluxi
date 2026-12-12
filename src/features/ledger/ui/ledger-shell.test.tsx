@@ -368,7 +368,7 @@ describe('editing', () => {
 
     await userEvent.click(within(sheet).getByRole('button', { name: 'Salvar' }))
     const again = await screen.findByRole('dialog', { name: 'Aplicar a mudança em…' })
-    await userEvent.click(within(again).getByLabelText(/Só este mês/))
+    await userEvent.click(within(again).getByRole('radio', { name: /Só este mês/ }))
     await userEvent.click(within(again).getByRole('button', { name: 'Aplicar' }))
     await waitFor(() =>
       expect(actions.updateEntryAction).toHaveBeenCalledWith(

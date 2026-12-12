@@ -160,7 +160,7 @@ test.describe('ledger critical flow', () => {
 
     const scope = page.getByRole('dialog', { name: 'Aplicar a mudança em…' })
     await expect(scope).toContainText('Aluguel E2E')
-    await scope.getByLabel(/Este e os próximos/).check()
+    await scope.getByRole('radio', { name: /Este e os próximos/ }).click()
     await scope.getByRole('button', { name: 'Aplicar' }).click()
     await expect(edit).toBeHidden()
 

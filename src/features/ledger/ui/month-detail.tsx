@@ -86,7 +86,13 @@ export function MonthDetail({ result, data }: { result: MonthResult; data: Ledge
           const category = data.categories.find((c) => c.id === entry.categoryId)
           const status = paymentStatus(landing, data.payments, refs.today)
           return {
-            leading: <CategoryIcon categoryId={entry.categoryId} categories={data.categories} />,
+            leading: (
+              <CategoryIcon
+                categoryId={entry.categoryId}
+                kind={entry.kind}
+                categories={data.categories}
+              />
+            ),
             title: entry.description,
             badge: (
               <span className="flex gap-1">

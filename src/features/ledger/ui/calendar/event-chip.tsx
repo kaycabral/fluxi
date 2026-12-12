@@ -134,6 +134,7 @@ export function EventChip({
           {variant === 'row' && (
             <CategoryIcon
               categoryId={landing.entry.categoryId}
+              kind={landing.entry.kind}
               categories={data.categories}
               className="size-7 rounded-md text-sm [&_svg]:size-3.5"
             />

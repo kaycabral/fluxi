@@ -89,6 +89,7 @@ function BillList({
             >
               <CategoryIcon
                 categoryId={entry.categoryId}
+                kind={entry.kind}
                 categories={data.categories}
                 className="size-7 rounded-md text-sm [&_svg]:size-3.5"
               />

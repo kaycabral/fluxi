@@ -20,4 +20,10 @@ describe('CategoryIcon', () => {
     expect(screen.getByRole('img', { name: 'Livre' })).toHaveTextContent('L')
     expect(screen.getByRole('img', { name: 'Sem categoria' })).toBeInTheDocument()
   })
+
+  it('marks a transfer (e.g. the card bill payment) instead of asking for a category', () => {
+    render(<CategoryIcon categoryId={null} categories={categories} kind="transfer" />)
+    expect(screen.getByRole('img', { name: 'Transferência' })).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'Sem categoria' })).not.toBeInTheDocument()
+  })
 })

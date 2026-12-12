@@ -217,7 +217,11 @@ export function SearchView({ data, today, filtersOwner }: Props) {
                 onCheckedChange={() => toggleSelected(entry.id)}
               />
             ) : (
-              <CategoryIcon categoryId={entry.categoryId} categories={data.categories} />
+              <CategoryIcon
+                categoryId={entry.categoryId}
+                kind={entry.kind}
+                categories={data.categories}
+              />
             ),
             // Phones hide the badges: a discreet mark after the title says it
             // repeats (the installment number for an installment).

@@ -62,7 +62,13 @@ function GroupSection({ group, data }: { group: PayableGroup; data: LedgerData }
           const installment = installmentLabel(landing)
           const isTransfer = entry.kind === 'transfer'
           return {
-            leading: <CategoryIcon categoryId={entry.categoryId} categories={data.categories} />,
+            leading: (
+              <CategoryIcon
+                categoryId={entry.categoryId}
+                kind={entry.kind}
+                categories={data.categories}
+              />
+            ),
             title: entry.description,
             badge: (
               <span className="hidden gap-1 sm:flex">

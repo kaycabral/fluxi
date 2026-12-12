@@ -308,9 +308,10 @@ function AccountLabel({
   className?: string
 }) {
   return (
-    <span className={cn('flex min-w-0 items-center gap-1', className)}>
-      {fromBank && <BankMark />}
-      <span className="min-w-0 truncate">{account}</span>
+    // Inline, so the mark sits on the text's baseline rather than the line box.
+    <span className={cn('block min-w-0 truncate', className)}>
+      {fromBank && <BankMark className="mr-1" />}
+      {account}
     </span>
   )
 }

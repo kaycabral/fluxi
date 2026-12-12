@@ -128,6 +128,18 @@ describe('new entry', () => {
     expect(await screen.findByRole('dialog', { name: 'Nova transação' })).toBeInTheDocument()
   })
 
+  it('asks before discarding what was typed, and labels both transfer accounts', async () => {
+    renderShell()
+    await userEvent.click(screen.getByRole('button', { name: 'novo' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Nova transação' })
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'Transferência' }))
+    expect(within(sheet).getByLabelText('Da conta')).toBeInTheDocument()
+    expect(within(sheet).getByLabelText('Para a conta')).toBeInTheDocument()
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Cancelar' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Continuar editando' }))
+    expect(screen.getByRole('dialog', { name: 'Nova transação' })).toBeInTheDocument()
+  })
+
   it('closes the dialog with Cancelar', async () => {
     renderShell()
     await userEvent.click(screen.getByRole('button', { name: 'novo' }))

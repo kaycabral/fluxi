@@ -124,7 +124,7 @@ export function TagsField({
   useEffect(() => {
     if (!expanded) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || document.activeElement?.id !== 'entry-tags') return
+      if (event.key !== 'Escape') return
       event.stopPropagation()
       setOpen(false)
     }

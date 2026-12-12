@@ -244,7 +244,9 @@ export function SearchView({ data, today, filtersOwner }: Props) {
             description: (
               <MetaLine
                 fromBank={entry.fromBank}
-                parts={[counterpartyOf(entry), category]}
+                // A category says enough: the company or person only fills
+                // the line while there is none (no two names competing).
+                parts={[category ?? counterpartyOf(entry)]}
                 account={account}
               />
             ),

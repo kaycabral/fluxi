@@ -6,7 +6,9 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: 'Fluxi',
     description: 'Planeje o fluxo de caixa das suas finanças pessoais.',
     id: '/painel',
-    start_url: '/painel',
+    // Installed app opens through /start (painel, or login back to it); the id
+    // stays so existing installs keep working.
+    start_url: '/start?source=pwa',
     scope: '/',
     display: 'standalone',
     background_color: '#ffffff',

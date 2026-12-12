@@ -54,7 +54,7 @@
     ]
   },
   "dependencies": {
-    "@cbrl/br": "^0.2.0",
+    "@cbrl/br": "^0.2.1",
     "@cbrl/design": "^0.59.6",
     "@cbrl/env": "^0.1.1",
     "@cbrl/log": "^0.1.0",

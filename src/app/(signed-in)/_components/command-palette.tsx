@@ -1,6 +1,8 @@
 'use client'
 
+import { EMPTY_SEARCH_QUERY } from '@/features/ledger/core/search'
 import { useLedgerUi } from '@/features/ledger/ui/ledger-shell'
+import { transactionsHref } from '@/features/ledger/ui/transactions-link'
 import {
   CommandDialog,
   CommandEmpty,
@@ -16,11 +18,13 @@ import {
   ListIcon,
   PiggyBank,
   Plus,
+  Search,
   Settings,
   Target,
 } from 'lucide-react'
 import type { Route } from 'next'
 import { useRouter } from 'next/navigation'
+import { useState } from 'react'
 import { openSettings } from './settings-modal'
 
 /** The sidebar's pages (`nav.ts`), as typed routes. */
@@ -33,8 +37,9 @@ const PAGES: { href: Route; label: string; icon: typeof Plus }[] = [
 ]
 
 /**
- * ⌘K / Ctrl+K: the app's search palette (Claude's "Procurar"): jump to a page
- * or run a key action. The open state lives with the shell, whose sidebar
+ * ⌘K / Ctrl+K: the app's search palette (Claude's "Procurar"): jump to a page,
+ * run a key action or search the transactions (opens "Transações" filtered by
+ * the typed text, whose search ignores accents and case). The open state lives with the shell, whose sidebar
  * "Procurar" row opens it too (`useCommandShortcut` there).
  */
 export function CommandPalette({
@@ -46,20 +51,30 @@ export function CommandPalette({
 }) {
   const router = useRouter()
   const { openNew } = useLedgerUi()
+  const [text, setText] = useState('')
+  const term = text.trim()
+  const close = (next: boolean) => {
+    if (!next) setText('')
+    setOpen(next)
+  }
   const run = (action: () => void) => {
-    setOpen(false)
+    close(false)
     action()
   }
   return (
     <CommandDialog
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={close}
       title="Procurar"
       description="Vá para uma página ou faça uma ação"
     >
-      <CommandInput placeholder="Procurar páginas e ações…" />
+      <CommandInput
+        placeholder="Procurar transações, páginas e ações…"
+        value={text}
+        onValueChange={setText}
+      />
       <CommandList>
-        <CommandEmpty>Nada encontrado.</CommandEmpty>
+        <CommandEmpty>Digite para procurar.</CommandEmpty>
         <CommandGroup heading="Ações">
           <CommandItem onSelect={() => run(() => openNew())}>
             <Plus aria-hidden />
@@ -80,6 +95,20 @@ export function CommandPalette({
             </CommandItem>
           ))}
         </CommandGroup>
+        {term !== '' && (
+          <CommandGroup heading="Transações" forceMount>
+            <CommandItem
+              forceMount
+              value={`transacoes ${term}`}
+              onSelect={() =>
+                run(() => router.push(transactionsHref({ ...EMPTY_SEARCH_QUERY, text: term })))
+              }
+            >
+              <Search aria-hidden />
+              Buscar “{term}” em transações
+            </CommandItem>
+          </CommandGroup>
+        )}
       </CommandList>
     </CommandDialog>
   )

@@ -20,6 +20,14 @@ import { useAction } from '@/features/ledger/ui/budget/shared'
 import { MoneyInput } from '@/features/ledger/ui/money-input'
 import { parseBRLInput } from '@cbrl/br/money'
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
   CreateDialog,
   Input,
   Label,
@@ -115,6 +123,7 @@ export function GoalDialog({
 }) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(goal, kind, groups, today))
   const [pending, run] = useAction()
+  const [confirming, setConfirming] = useState(false)
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }))
   const potGroups = groups.filter(
     (g) => g.goal === 'minimum' && (!g.archived || g.key === draft.budgetGroup),
@@ -178,144 +187,173 @@ export function GoalDialog({
   const targetPlaceholder = placeholderFor(draft.kind, base)
 
   return (
-    <CreateDialog
-      open
-      onOpenChange={(open) => !open && onClose()}
-      title={goal === null ? 'Novo objetivo' : goal.name}
-      description="Diga o quê e quando. O quanto guardar vem do seu orçamento."
-      submitLabel="Salvar"
-      canSubmit={draft.budgetGroup !== ''}
-      pending={pending}
-      onSubmit={save}
-      destructiveAction={goal === null ? undefined : { label: 'Excluir', onSelect: remove }}
-      className="md:max-h-[90svh] md:max-w-xl md:overflow-y-auto"
-    >
-      {goal === null && (
-        <RadioCardGroup
-          className="grid-cols-2"
-          aria-label="Tipo"
-          value={draft.kind}
-          onValueChange={(value) => {
-            // Narrow the radio's string back to a kind without a type assertion.
-            for (const kind of KINDS) {
-              if (kind !== value) continue
-              set({
-                kind,
-                budgetGroup: groupFor(kind, groups, draft.budgetGroup),
-                name: draft.name === '' || isKindName(draft.name) ? defaultName(kind) : draft.name,
-              })
-            }
-          }}
-        >
-          {KINDS.map((kind) => (
-            <RadioCard
-              key={kind}
-              value={kind}
-              title={KIND_LABELS[kind]}
-              description={KIND_HINTS[kind]}
-            />
-          ))}
-        </RadioCardGroup>
-      )}
-
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
-        <div className="grid gap-1.5">
-          <Label htmlFor="goal-name">Nome</Label>
-          <Input
-            id="goal-name"
-            value={draft.name}
-            maxLength={60}
-            onChange={(e) => set({ name: e.target.value })}
-            placeholder="Carro novo"
-          />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="goal-group">Sai do grupo</Label>
-          <Select value={draft.budgetGroup} onValueChange={(v) => set({ budgetGroup: v })}>
-            <SelectTrigger id="goal-group" className="w-full">
-              <SelectValue placeholder="Escolha" />
-            </SelectTrigger>
-            <SelectContent>
-              {potGroups.map((g) => (
-                <SelectItem key={g.key} value={g.key}>
-                  {g.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="goal-target">{targetLabel}</Label>
-          <MoneyInput
-            id="goal-target"
-            value={draft.target}
-            onValueChange={(target) => set({ target })}
-            placeholder={targetPlaceholder}
-          />
-        </div>
-        {dated && (
-          <div className="grid gap-1.5">
-            <Label htmlFor="goal-month">
-              {draft.kind === 'recurring' ? 'Próxima vez' : 'Até quando'}
-            </Label>
-            <MonthPicker
-              id="goal-month"
-              className="w-full"
-              value={draft.targetMonth}
-              min={addMonths(today, 1)}
-              onValueChange={(targetMonth) => set({ targetMonth })}
-            />
-          </div>
+    <>
+      <CreateDialog
+        open
+        onOpenChange={(open) => !open && onClose()}
+        title={goal === null ? 'Novo objetivo' : goal.name}
+        description="Diga o quê e quando. O quanto guardar vem do seu orçamento."
+        submitLabel="Salvar"
+        canSubmit={draft.budgetGroup !== ''}
+        pending={pending}
+        onSubmit={save}
+        destructiveAction={
+          goal === null ? undefined : { label: 'Excluir', onSelect: () => setConfirming(true) }
+        }
+        className="md:max-h-[90svh] md:max-w-xl md:overflow-y-auto"
+      >
+        {goal === null && (
+          <RadioCardGroup
+            className="grid-cols-2"
+            aria-label="Tipo"
+            value={draft.kind}
+            onValueChange={(value) => {
+              // Narrow the radio's string back to a kind without a type assertion.
+              for (const kind of KINDS) {
+                if (kind !== value) continue
+                set({
+                  kind,
+                  budgetGroup: groupFor(kind, groups, draft.budgetGroup),
+                  name:
+                    draft.name === '' || isKindName(draft.name) ? defaultName(kind) : draft.name,
+                })
+              }
+            }}
+          >
+            {KINDS.map((kind) => (
+              <RadioCard
+                key={kind}
+                value={kind}
+                title={KIND_LABELS[kind]}
+                description={KIND_HINTS[kind]}
+              />
+            ))}
+          </RadioCardGroup>
         )}
-        {draft.kind === 'independence' ? (
+
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
           <div className="grid gap-1.5">
-            <Label htmlFor="goal-withdrawal">Taxa de retirada (% ao ano)</Label>
+            <Label htmlFor="goal-name">Nome</Label>
             <Input
-              id="goal-withdrawal"
-              inputMode="decimal"
-              value={draft.withdrawalPct}
-              onChange={(e) => set({ withdrawalPct: e.target.value })}
+              id="goal-name"
+              value={draft.name}
+              maxLength={60}
+              onChange={(e) => set({ name: e.target.value })}
+              placeholder="Carro novo"
             />
           </div>
-        ) : (
           <div className="grid gap-1.5">
-            <Label htmlFor="goal-monthly">Fatia por mês</Label>
+            <Label htmlFor="goal-group">Sai do grupo</Label>
+            <Select value={draft.budgetGroup} onValueChange={(v) => set({ budgetGroup: v })}>
+              <SelectTrigger id="goal-group" className="w-full">
+                <SelectValue placeholder="Escolha" />
+              </SelectTrigger>
+              <SelectContent>
+                {potGroups.map((g) => (
+                  <SelectItem key={g.key} value={g.key}>
+                    {g.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="goal-target">{targetLabel}</Label>
             <MoneyInput
-              id="goal-monthly"
-              value={draft.monthly}
-              onValueChange={(monthly) => set({ monthly })}
+              id="goal-target"
+              value={draft.target}
+              onValueChange={(target) => set({ target })}
+              placeholder={targetPlaceholder}
             />
           </div>
-        )}
-        <div className="grid gap-1.5">
-          <Label htmlFor="goal-initial">Já tenho guardado</Label>
-          <MoneyInput
-            id="goal-initial"
-            value={draft.initial}
-            onValueChange={(initial) => set({ initial })}
-            disabled={draft.accountId !== NO_ACCOUNT}
-          />
+          {dated && (
+            <div className="grid gap-1.5">
+              <Label htmlFor="goal-month">
+                {draft.kind === 'recurring' ? 'Próxima vez' : 'Até quando'}
+              </Label>
+              <MonthPicker
+                id="goal-month"
+                className="w-full"
+                value={draft.targetMonth}
+                min={addMonths(today, 1)}
+                onValueChange={(targetMonth) => set({ targetMonth })}
+              />
+            </div>
+          )}
+          {draft.kind === 'independence' ? (
+            <div className="grid gap-1.5">
+              <Label htmlFor="goal-withdrawal">Taxa de retirada (% ao ano)</Label>
+              <Input
+                id="goal-withdrawal"
+                inputMode="decimal"
+                value={draft.withdrawalPct}
+                onChange={(e) => set({ withdrawalPct: e.target.value })}
+              />
+            </div>
+          ) : (
+            <div className="grid gap-1.5">
+              <Label htmlFor="goal-monthly">Fatia por mês</Label>
+              <MoneyInput
+                id="goal-monthly"
+                value={draft.monthly}
+                onValueChange={(monthly) => set({ monthly })}
+              />
+            </div>
+          )}
+          <div className="grid gap-1.5">
+            <Label htmlFor="goal-initial">Já tenho guardado</Label>
+            <MoneyInput
+              id="goal-initial"
+              value={draft.initial}
+              onValueChange={(initial) => set({ initial })}
+              disabled={draft.accountId !== NO_ACCOUNT}
+            />
+          </div>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5 sm:col-span-2">
+            <Label htmlFor="goal-account">Conta dedicada (opcional)</Label>
+            <Select value={draft.accountId} onValueChange={(v) => set({ accountId: v })}>
+              <SelectTrigger id="goal-account" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_ACCOUNT}>Nenhuma: saldo pelo que entra no grupo</SelectItem>
+                {accounts.map((a) => (
+                  <SelectItem key={a.id} value={a.id}>
+                    {a.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5 sm:col-span-2">
-          <Label htmlFor="goal-account">Conta dedicada (opcional)</Label>
-          <Select value={draft.accountId} onValueChange={(v) => set({ accountId: v })}>
-            <SelectTrigger id="goal-account" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_ACCOUNT}>Nenhuma: saldo pelo que entra no grupo</SelectItem>
-              {accounts.map((a) => (
-                <SelectItem key={a.id} value={a.id}>
-                  {a.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
 
-      <Preview plan={preview} base={base} today={today} />
-    </CreateDialog>
+        <Preview plan={preview} base={base} today={today} />
+      </CreateDialog>
+      {goal !== null && (
+        <AlertDialog open={confirming} onOpenChange={(open) => !pending && setConfirming(open)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Excluir “{goal.name}”?</AlertDialogTitle>
+              <AlertDialogDescription>
+                O objetivo sai do seu plano. Os lançamentos e o orçamento continuam como estão.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={pending}>Cancelar</AlertDialogCancel>
+              <AlertDialogAction
+                pending={pending}
+                onClick={(e) => {
+                  e.preventDefault()
+                  remove()
+                }}
+              >
+                Excluir
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
+    </>
   )
 }
 

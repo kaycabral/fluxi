@@ -284,10 +284,23 @@ describe('GoalsView', () => {
     expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled()
   })
 
+  it('keeps the goal when the delete is cancelled', async () => {
+    renderGoals([TRIP])
+    await userEvent.click(screen.getByRole('button', { name: /Viagem anual/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Excluir' }))
+    const confirm = await screen.findByRole('alertdialog')
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull(), SLOW)
+    expect(actions.deleteGoalAction).not.toHaveBeenCalled()
+  })
+
   it('deletes a goal', async () => {
     renderGoals([TRIP])
     await userEvent.click(screen.getByRole('button', { name: /Viagem anual/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Excluir' }))
+    expect(actions.deleteGoalAction).not.toHaveBeenCalled()
+    const confirm = await screen.findByRole('alertdialog')
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Excluir' }))
     await waitFor(() => expect(actions.deleteGoalAction).toHaveBeenCalledWith(TRIP.id), SLOW)
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Objetivo excluído.'), SLOW)
   })

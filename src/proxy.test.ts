@@ -1,30 +1,36 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({
-  refreshed: [] as { name: string; value: string }[],
-  refreshFails: false,
-  warn: vi.fn(),
-}))
+const mocks = vi.hoisted(() => {
+  const signedIn = (): { sub: string } | null => ({ sub: 'u1' })
+  return {
+    refreshed: [] as { name: string; value: string }[],
+    refreshFails: false,
+    claims: signedIn(),
+    warn: vi.fn(),
+  }
+})
 
 vi.mock('@cbrl/log', () => ({ logger: { warn: mocks.warn } }))
 
 vi.mock('@cbrl/supabase/proxy', () => ({
-  updateSession: (request: NextRequest, options: { onError: (error: unknown) => void }) => {
+  refreshSession: (request: NextRequest, options: { onError: (error: unknown) => void }) => {
     if (mocks.refreshFails) options.onError(new Error('supabase down'))
+    const claims = mocks.refreshFails || !request.cookies.has(SESSION) ? null : mocks.claims
     const response = NextResponse.next()
     for (const { name, value } of mocks.refreshed) {
       request.cookies.set(name, value)
       response.cookies.set(name, value)
     }
-    return Promise.resolve(response)
+    return Promise.resolve({ response, claims })
   },
 }))
 
 import { proxy } from './proxy'
 
-const ORIGIN = 'https://fluxi.test'
 const SESSION = 'sb-fluxi-auth-token'
+
+const ORIGIN = 'https://fluxi.test'
 
 function visit(path: string, cookie: string | null = `${SESSION}=session`): NextRequest {
   return new NextRequest(new URL(path, ORIGIN), cookie ? { headers: { cookie } } : {})
@@ -33,6 +39,7 @@ function visit(path: string, cookie: string | null = `${SESSION}=session`): Next
 beforeEach(() => {
   mocks.refreshed = []
   mocks.refreshFails = false
+  mocks.claims = { sub: 'u1' }
   mocks.warn.mockReset()
 })
 
@@ -49,8 +56,8 @@ describe('proxy — signed-in landing visit', () => {
     expect(res.headers.get('set-cookie')).toContain(`${SESSION}=refreshed`)
   })
 
-  it('shows the landing when the refresh cleared the session', async () => {
-    mocks.refreshed = [{ name: SESSION, value: '' }]
+  it('shows the landing when the session cookie does not verify', async () => {
+    mocks.claims = null
     const res = await proxy(visit('/'))
     expect(res.headers.get('location')).toBeNull()
   })
@@ -84,6 +91,34 @@ describe('proxy — signed-in login visit', () => {
 
   it('shows the login to a visitor without a session', async () => {
     const res = await proxy(visit('/login?next=%2Fcalendario', null))
+    expect(res.headers.get('location')).toBeNull()
+  })
+
+  it('shows the login for an auth cookie that does not verify, and clears it', async () => {
+    mocks.claims = null
+    const res = await proxy(visit('/login', `${SESSION}=stale; ${SESSION}-code-verifier=v`))
+    expect(res.status).toBe(200)
+    expect(res.headers.get('location')).toBeNull()
+    expect(res.cookies.get(SESSION)?.value).toBe('')
+    expect(res.cookies.get(`${SESSION}-code-verifier`)).toBeUndefined()
+  })
+
+  it('keeps the cookie and shows the login when the refresh itself failed', async () => {
+    mocks.refreshFails = true
+    const res = await proxy(visit('/login'))
+    expect(res.headers.get('location')).toBeNull()
+    expect(res.cookies.get(SESSION)).toBeUndefined()
+  })
+})
+
+describe('proxy — non-GET', () => {
+  it('only refreshes the session on a signed-in POST to the login', async () => {
+    const res = await proxy(
+      new NextRequest(new URL('/login', ORIGIN), {
+        method: 'POST',
+        headers: { cookie: `${SESSION}=session` },
+      }),
+    )
     expect(res.headers.get('location')).toBeNull()
   })
 })

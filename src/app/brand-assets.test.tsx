@@ -18,7 +18,8 @@ describe('brand assets', () => {
   it('manifest names the app and ships the install icons', () => {
     const m = manifest()
     expect(m.name).toBe('Fluxi')
-    expect(m.start_url).toBe('/painel')
+    expect(m.id).toBe('/painel')
+    expect(m.start_url).toBe('/start?source=pwa')
     expect(m.icons?.map((i) => i.purpose)).toEqual(['any', 'any', 'maskable'])
   })
 

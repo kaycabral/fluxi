@@ -1,4 +1,4 @@
-import { markPaidAction } from '@/features/ledger/adapters/actions/payments'
+import { markPaidAction, unmarkPaidAction } from '@/features/ledger/adapters/actions/payments'
 import {
   EMPTY_SEARCH_QUERY,
   parseSearchParams,
@@ -146,6 +146,24 @@ describe('SearchView', () => {
     await userEvent.click(paid)
     expect(paid).toBeChecked()
     await vi.waitFor(() => expect(markPaidAction).toHaveBeenCalled())
+  })
+
+  it('puts the paid switch back when marking fails, and unmarks a paid one', async () => {
+    vi.mocked(markPaidAction).mockResolvedValueOnce({ ok: false, error: 'Falhou.' })
+    renderSearch({ text: 'luz' })
+    await userEvent.click(
+      within(list()).getAllByRole('button', { name: /Luz/ })[0] ?? document.body,
+    )
+    const sheet = await screen.findByRole('dialog', { name: 'Editar transação' })
+    const paid = within(sheet).getByRole('switch', { name: 'Pago' })
+    await userEvent.click(paid)
+    await vi.waitFor(() => expect(paid).not.toBeChecked())
+    await userEvent.click(paid)
+    await vi.waitFor(() => expect(paid).toBeChecked())
+    expect(within(sheet).getByText(/^Em \d{2}\/\d{2}\.$/)).toBeInTheDocument()
+    await userEvent.click(paid)
+    await vi.waitFor(() => expect(unmarkPaidAction).toHaveBeenCalled())
+    expect(paid).not.toBeChecked()
   })
 
   it('keeps the filters per owner and brings them back to a bare URL', async () => {

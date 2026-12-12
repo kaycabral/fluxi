@@ -7,6 +7,7 @@ import {
   decisionAccountIds,
   entryMatchesAccounts,
   filterLabel,
+  shortAccountLabel,
 } from './account-filter'
 
 const banks = [
@@ -55,5 +56,24 @@ describe('account filter', () => {
     expect(filterLabel(bankFilter('nu'), accounts, banks)).toBe('Nubank')
     expect(filterLabel(bankFilter('x'), accounts, banks)).toBe('–')
     expect(filterLabel('card', accounts, banks)).toBe('BTG · Cartão')
+  })
+})
+
+describe('shortAccountLabel', () => {
+  const banks = [
+    { id: 'nu', name: 'Nubank' },
+    { id: 'btg', name: 'BTG' },
+  ]
+  const accounts = [
+    { id: 'a', bankId: 'nu', name: 'Conta' },
+    { id: 'b', bankId: 'btg', name: 'Conta corrente' },
+    { id: 'c', bankId: 'btg', name: 'Cartão' },
+    { id: 'd', bankId: 'gone', name: 'Solta' },
+  ]
+  it('names the bank alone when it holds one account', () => {
+    expect(shortAccountLabel('a', accounts, banks)).toBe('Nubank')
+    expect(shortAccountLabel('b', accounts, banks)).toBe('BTG · Conta corrente')
+    expect(shortAccountLabel('d', accounts, banks)).toBe('Solta')
+    expect(shortAccountLabel('x', accounts, banks)).toBe('–')
   })
 })

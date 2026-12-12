@@ -176,8 +176,7 @@ export function EntryForm({
     return { ...found.data, categoryId: fields.categoryId, budgetGroup: fields.budgetGroup }
   }
 
-  async function remove() {
-    if (target === null) return
+  async function remove(target: EditTarget) {
     const month = deleteMonthOf(target)
     let scope: EditScope = 'all'
     if (month !== null) {
@@ -227,7 +226,9 @@ export function EntryForm({
         void save()
       }}
       destructiveAction={
-        target !== null && !locked ? { label: 'Excluir', onSelect: () => void remove() } : undefined
+        target !== null && !locked
+          ? { label: 'Excluir', onSelect: () => void remove(target) }
+          : undefined
       }
       className="md:max-h-[90svh] md:max-w-xl md:overflow-y-auto"
     >

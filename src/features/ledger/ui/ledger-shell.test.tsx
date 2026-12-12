@@ -140,6 +140,15 @@ describe('new entry', () => {
     expect(screen.getByRole('dialog', { name: 'Nova transação' })).toBeInTheDocument()
   })
 
+  it('ignores the arrows when no tag matches', async () => {
+    renderShell()
+    await userEvent.click(screen.getByRole('button', { name: 'novo' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Nova transação' })
+    await userEvent.type(within(sheet).getByLabelText('Tags'), 'zzz{ArrowDown}')
+    expect(within(sheet).queryByRole('listbox')).not.toBeInTheDocument()
+    expect(within(sheet).getByLabelText('Tags')).toHaveValue('zzz')
+  })
+
   it('closes the dialog with Cancelar', async () => {
     renderShell()
     await userEvent.click(screen.getByRole('button', { name: 'novo' }))

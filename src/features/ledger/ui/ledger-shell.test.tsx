@@ -265,7 +265,8 @@ describe('new entry', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Salvar' }))
     expect(await within(sheet).findByRole('alert')).toHaveTextContent('Falhou no servidor.')
 
-    const save = within(sheet).getByRole('button', { name: 'Salvar' })
+    // The button reads "Salvando…" until the failed request settles.
+    const save = await within(sheet).findByRole('button', { name: 'Salvar' }, { timeout: 5000 })
     await waitFor(() => expect(save).toBeEnabled())
     await userEvent.click(save)
     await waitFor(() => expect(actions.createEntryAction).toHaveBeenCalledTimes(2))

@@ -156,16 +156,16 @@ test.describe('merchant as extra information', () => {
     const search = page.getByRole('searchbox', { name: 'Buscar transações' })
     await search.fill('drogaria')
     await search.press('Enter')
-    await expect(page.getByText(/Drogaria Central ·/)).toBeVisible()
-    await expect(page.getByText(/Padaria Veneza ·/)).toBeHidden()
+    await expect(page.getByText(/^Drogaria Central\b/)).toBeVisible()
+    await expect(page.getByText(/^Padaria Veneza\b/)).toBeHidden()
     await search.fill('')
     await search.press('Enter')
-    await expect(page.getByText(/Padaria Veneza ·/)).toBeVisible()
+    await expect(page.getByText(/^Padaria Veneza\b/)).toBeVisible()
     await snap(page, 'ui10-transacoes')
 
     await page
       .getByRole('listitem')
-      .filter({ hasText: /Padaria Veneza ·/, visible: true })
+      .filter({ hasText: /Padaria Veneza/, visible: true })
       .getByRole('button', { name: new RegExp(GENERIC) })
       .click()
     const sheet = page.getByRole('dialog', { name: 'Editar transação' })
@@ -184,8 +184,9 @@ test.describe('merchant as extra information', () => {
     const pixSheet = page.getByRole('dialog', { name: 'Editar transação' })
     await expect(pixSheet.getByText('Para:')).toBeVisible()
     await expect(pixSheet.getByText('Maria da Silva')).toBeVisible()
-    // The bank says it was paid: a fixed status, no switch.
-    await expect(pixSheet.getByText('Pago · banco')).toBeVisible()
+    // The locked form already says it is the bank's: no paid switch nor badge.
+    await expect(pixSheet.getByText('Pago · banco')).toBeHidden()
+    await expect(pixSheet.getByRole('switch')).toHaveCount(0)
     await snap(page, 'ui10-sheet-pix')
   })
 })

@@ -135,14 +135,14 @@ isOneToOne: false
                   ]
                 },"bank_transactions": {
                   Row: {
-                    "amount_cents": number,"bill_month": string | null,"category": string | null,"counterparty_name": string | null,"created_at": string,"date": string,"description": string,"external_id": string,"feed_account_id": string,"id": string,"installment_number": number | null,"merchant_category": string | null,"merchant_name": string | null,"operation_type": string | null,"space_id": string,"status": string,"synced_at": string,"total_installments": number | null,"updated_at": string,"user_id": string
+                    "amount_cents": number,"bill_month": string | null,"category": string | null,"counterparty_name": string | null,"created_at": string,"date": string,"description": string,"external_id": string,"feed_account_id": string,"id": string,"installment_number": number | null,"merchant_category": string | null,"merchant_name": string | null,"operation_type": string | null,"party_key": string | null,"space_id": string,"status": string,"synced_at": string,"total_installments": number | null,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_cents": number,"bill_month"?: string | null,"category"?: string | null,"counterparty_name"?: string | null,"created_at"?: string,"date": string,"description": string,"external_id": string,"feed_account_id": string,"id"?: string,"installment_number"?: number | null,"merchant_category"?: string | null,"merchant_name"?: string | null,"operation_type"?: string | null,"space_id": string,"status": string,"synced_at": string,"total_installments"?: number | null,"updated_at"?: string,"user_id": string
+                    "amount_cents": number,"bill_month"?: string | null,"category"?: string | null,"counterparty_name"?: string | null,"created_at"?: string,"date": string,"description": string,"external_id": string,"feed_account_id": string,"id"?: string,"installment_number"?: number | null,"merchant_category"?: string | null,"merchant_name"?: string | null,"operation_type"?: string | null,"party_key"?: string | null,"space_id": string,"status": string,"synced_at": string,"total_installments"?: number | null,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "amount_cents"?: number,"bill_month"?: string | null,"category"?: string | null,"counterparty_name"?: string | null,"created_at"?: string,"date"?: string,"description"?: string,"external_id"?: string,"feed_account_id"?: string,"id"?: string,"installment_number"?: number | null,"merchant_category"?: string | null,"merchant_name"?: string | null,"operation_type"?: string | null,"space_id"?: string,"status"?: string,"synced_at"?: string,"total_installments"?: number | null,"updated_at"?: string,"user_id"?: string
+                    "amount_cents"?: number,"bill_month"?: string | null,"category"?: string | null,"counterparty_name"?: string | null,"created_at"?: string,"date"?: string,"description"?: string,"external_id"?: string,"feed_account_id"?: string,"id"?: string,"installment_number"?: number | null,"merchant_category"?: string | null,"merchant_name"?: string | null,"operation_type"?: string | null,"party_key"?: string | null,"space_id"?: string,"status"?: string,"synced_at"?: string,"total_installments"?: number | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -541,6 +541,70 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"party_categories": {
+                  Row: {
+                    "budget_group": string | null,"category_id": string | null,"created_at": string,"description_key": string,"id": string,"kind": string,"party_key": string,"space_id": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "budget_group"?: string | null,"category_id"?: string | null,"created_at"?: string,"description_key"?: string,"id"?: string,"kind": string,"party_key": string,"space_id": string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "budget_group"?: string | null,"category_id"?: string | null,"created_at"?: string,"description_key"?: string,"id"?: string,"kind"?: string,"party_key"?: string,"space_id"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "party_categories_budget_group_fk"
+      columns: ["budget_group","space_id"]
+isOneToOne: false
+      referencedRelation: "budget_groups"
+      referencedColumns: ["key","space_id"]
+    },{
+      foreignKeyName: "party_categories_category_fk"
+      columns: ["category_id","space_id"]
+isOneToOne: false
+      referencedRelation: "categories"
+      referencedColumns: ["id","space_id"]
+    },{
+      foreignKeyName: "party_categories_space_fk"
+      columns: ["space_id","user_id"]
+isOneToOne: false
+      referencedRelation: "spaces"
+      referencedColumns: ["id","user_id"]
+    },{
+      foreignKeyName: "party_categories_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"party_names": {
+                  Row: {
+                    "created_at": string,"description_key": string,"id": string,"name": string,"party_key": string,"space_id": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"description_key"?: string,"id"?: string,"name": string,"party_key": string,"space_id": string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"description_key"?: string,"id"?: string,"name"?: string,"party_key"?: string,"space_id"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "party_names_space_fk"
+      columns: ["space_id","user_id"]
+isOneToOne: false
+      referencedRelation: "spaces"
+      referencedColumns: ["id","user_id"]
+    },{
+      foreignKeyName: "party_names_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"profiles": {
                   Row: {
                     "avatar_url": string | null,"created_at": string,"display_name": string | null,"id": string,"updated_at": string
@@ -632,7 +696,7 @@ isOneToOne: false
           Views: {
             "entry_bank_info": {
                   Row: {
-                    "counterparty_name": string | null,"entry_id": string | null,"merchant_name": string | null,"space_id": string
+                    "bank_description": string | null,"counterparty_name": string | null,"entry_id": string | null,"merchant_name": string | null,"party_key": string | null,"space_id": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -719,6 +783,9 @@ isOneToOne: false
                            },
 "remove_budget_group":
 { Args: { "p_key": string,"p_space_id": string }; Returns: string
+                           },
+"rename_entries":
+{ Args: { "p_description_key"?: string,"p_entry_ids": (string)[],"p_name": string,"p_party_key"?: string,"p_space_id": string }; Returns: undefined
                            },
 "request_bank_refresh":
 { Args: Record<PropertyKey, never>; Returns: string

@@ -47,6 +47,7 @@ const tx = (externalId: string, over: Partial<FeedTransactionRow> = {}): FeedTra
   merchantName: null,
   merchantCategory: null,
   counterpartyName: null,
+  partyKey: null,
   ...over,
 })
 

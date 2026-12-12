@@ -6,6 +6,7 @@ import {
   deleteEntryAction,
   updateEntryAction,
 } from '@/features/ledger/adapters/actions/entries'
+import { findSamePartyAction } from '@/features/ledger/adapters/actions/rename'
 import type { ActionResult } from '@/features/ledger/core/action-result'
 import { INCOME_CATEGORY_GROUP } from '@/features/ledger/core/defaults'
 import {
@@ -41,6 +42,7 @@ import { useState, useTransition } from 'react'
 import { KindToggle, PartsEditor, RefundCheckbox, TagsField } from './entry-fields'
 import { MoneyInput } from './money-input'
 import { PaidField } from './paid-controls'
+import { PartyDialog, partyOfferWorthIt, type PartyOffer } from './party-dialog'
 import { RepeatField } from './repeat-field'
 import type { ScopeRequest } from './scope-dialog'
 import { AccountSelect, BudgetGroupSelect, CategorySelect } from './selects'
@@ -80,6 +82,7 @@ export function EntryForm({
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
   const [similar, setSimilar] = useState<SimilarOffer | null>(null)
+  const [party, setParty] = useState<PartyOffer | null>(null)
   const set = (patch: Partial<EntryFormValues>) => setValues((v) => ({ ...v, ...patch }))
 
   const usedAccountIds = new Set([target?.entry.accountId, target?.entry.toAccountId])
@@ -141,7 +144,13 @@ export function EntryForm({
   }
 
   async function save() {
-    const converted = valuesToFields(values)
+    // A bank entry whose name was cleared goes back to the bank's own name.
+    const bankName = locked ? (target?.entry.bankDescription ?? '') : ''
+    const converted = valuesToFields(
+      values.description.trim() === '' && bankName !== ''
+        ? { ...values, description: bankName }
+        : values,
+    )
     if (!converted.ok) {
       setError(converted.error)
       return
@@ -165,11 +174,49 @@ export function EntryForm({
       }
       offerUndo(result, 'Transação salva.')
       if (target !== null) {
+        const byParty = await partyOffer(target.entry, converted.fields)
+        if (byParty !== null) return setParty(byParty)
         const offer = await similarOffer(target.entry, converted.fields)
         if (offer !== null) return setSimilar(offer)
       }
       onDone()
     })
+  }
+
+  /**
+   * After renaming or categorizing a bank entry whose party the bank identified
+   * by document: the other entries of that party. Going back to the bank's
+   * name is not offered (each entry has its own bank name).
+   */
+  async function partyOffer(
+    before: {
+      id: string
+      kind: EntryKind
+      fromBank: boolean
+      description: string
+      bankDescription?: string | null
+      categoryId: string | null
+      budgetGroup: string | null
+    },
+    fields: EntryFields,
+  ): Promise<PartyOffer | null> {
+    if (!before.fromBank || before.kind === 'transfer') return null
+    const renamed =
+      fields.description !== before.description && fields.description !== before.bankDescription
+    const recategorized =
+      fields.categoryId !== before.categoryId || fields.budgetGroup !== before.budgetGroup
+    if (!renamed && !recategorized) return null
+    const found = await findSamePartyAction({ entryId: before.id }).catch(() => null)
+    if (found === null || !found.ok || !found.data.known) return null
+    const offer: PartyOffer = {
+      ...found.data,
+      kind: before.kind,
+      name: renamed ? fields.description : null,
+      category: recategorized
+        ? { categoryId: fields.categoryId, budgetGroup: fields.budgetGroup }
+        : null,
+    }
+    return partyOfferWorthIt(offer) ? offer : null
   }
 
   /** After a category/budget group change: the bank entries that look like this one, if any. */
@@ -247,6 +294,16 @@ export function EntryForm({
       }
       className="md:max-h-[90svh] md:max-w-xl md:overflow-y-auto"
     >
+      {party !== null && (
+        <PartyDialog
+          offer={party}
+          refs={refs}
+          onDone={() => {
+            setParty(null)
+            onDone()
+          }}
+        />
+      )}
       {similar !== null && (
         <SimilarDialog
           offer={similar}
@@ -258,22 +315,12 @@ export function EntryForm({
         />
       )}
 
-      <Field>
-        <FieldLabel htmlFor="entry-description">Descrição</FieldLabel>
-        <Input
-          id="entry-description"
-          autoComplete="off"
-          placeholder="Mercado, aluguel, salário…"
-          value={values.description}
-          onChange={(e) => set({ description: e.target.value })}
-        />
-        {counterparty !== null && (
-          <FieldDescription>
-            {counterparty.label}:{' '}
-            <span className="text-foreground font-medium">{counterparty.name}</span>
-          </FieldDescription>
-        )}
-      </Field>
+      <DescriptionField
+        value={values.description}
+        onChange={(description) => set({ description })}
+        bankName={locked ? (target?.entry.bankDescription ?? null) : null}
+        counterparty={counterparty}
+      />
 
       {target?.landing !== undefined && target.paidOn !== undefined && (
         <PaidField landing={target.landing} paidOn={target.paidOn} today={refs.today} />
@@ -435,5 +482,44 @@ export function EntryForm({
       )}
       {children}
     </CreateDialog>
+  )
+}
+
+/**
+ * The description. A bank entry shows its bank name as the placeholder: cleared,
+ * the entry goes back to it on save.
+ */
+function DescriptionField({
+  value,
+  onChange,
+  bankName,
+  counterparty,
+}: {
+  value: string
+  onChange: (value: string) => void
+  bankName: string | null
+  counterparty: { name: string; label: string } | null
+}) {
+  const custom = bankName !== null && value.trim() !== '' && value.trim() !== bankName
+  return (
+    <Field>
+      <FieldLabel htmlFor="entry-description">Descrição</FieldLabel>
+      <Input
+        id="entry-description"
+        autoComplete="off"
+        placeholder={bankName ?? 'Mercado, aluguel, salário…'}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {custom && (
+        <FieldDescription>Apague para voltar ao nome do banco: {bankName}</FieldDescription>
+      )}
+      {counterparty !== null && (
+        <FieldDescription>
+          {counterparty.label}:{' '}
+          <span className="text-foreground font-medium">{counterparty.name}</span>
+        </FieldDescription>
+      )}
+    </Field>
   )
 }

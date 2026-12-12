@@ -28,6 +28,11 @@ vi.mock('@/features/ledger/adapters/actions/categorize', () => ({
   loadRulesAction: vi.fn(() => Promise.resolve({ ok: true, data: [] })),
   deleteRuleAction: vi.fn(() => Promise.resolve({ ok: true })),
 }))
+vi.mock('@/features/ledger/adapters/actions/rename', () => ({
+  findSamePartyAction: vi.fn(() => Promise.resolve({ ok: false, error: 'n/a' })),
+  renameEntriesAction: vi.fn(),
+  rememberPartyCategoryAction: vi.fn(),
+}))
 vi.mock('@/features/ledger/adapters/actions/undo', () => ({
   undoAction: vi.fn(),
   forgetUndoAction: vi.fn(),

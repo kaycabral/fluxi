@@ -3,9 +3,9 @@ import { z } from 'zod'
 /**
  * Pure mapping of Pluggy API payloads (accounts-list, transactions-list-by-
  * cursor, items-retrieve) onto bank-feed rows. Only the fields the feed keeps
- * are parsed: of the counterparty (`paymentData`) only the name,, holder tax ids (only
- * the holder kind and a company's keyed hash leave) and the
- * merchant's CNPJ/CNAE never leave this module (only its name and category); of the account number only the last 4 digits do
+ * are parsed. Documents never leave this module: of holders only the kind and
+ * a company's keyed hash do, of a transaction's other party only the names and
+ * the keyed {@link partyKeyOf}; of the account number only the last 4 digits
  * ({@link numberHintOf}).
  */
 
@@ -85,6 +85,9 @@ export const pluggyAccountSchema = z.object({
 })
 export type PluggyAccount = z.infer<typeof pluggyAccountSchema>
 
+/** A participant's document; only to derive the party key, never stored. */
+const documentSchema = z.object({ value: z.string().nullish() }).nullish()
+
 export const pluggyTransactionSchema = z.object({
   id: z.string(),
   accountId: z.string(),
@@ -110,6 +113,8 @@ export const pluggyTransactionSchema = z.object({
       name: z.string().nullish(),
       businessName: z.string().nullish(),
       category: z.string().nullish(),
+      /** Only to derive the party key ({@link partyDocumentOf}); never stored. */
+      cnpj: z.string().nullish(),
     })
     .nullish(),
   /**
@@ -118,8 +123,8 @@ export const pluggyTransactionSchema = z.object({
    */
   paymentData: z
     .object({
-      payer: z.object({ name: z.string().nullish() }).nullish(),
-      receiver: z.object({ name: z.string().nullish() }).nullish(),
+      payer: z.object({ name: z.string().nullish(), documentNumber: documentSchema }).nullish(),
+      receiver: z.object({ name: z.string().nullish(), documentNumber: documentSchema }).nullish(),
     })
     .nullish(),
 })
@@ -290,6 +295,8 @@ export type FeedTransactionRow = {
   merchantCategory: string | null
   /** The other side of a transfer: who received an outgoing one, who paid an incoming one. */
   counterpartyName: string | null
+  /** {@link partyKeyOf}; set by the sync (it needs the secret), null until then. */
+  partyKey: string | null
 }
 
 const BILL_MONTH = /^(\d{4})-(\d{2})$/
@@ -308,6 +315,35 @@ const personName = (value: string | null | undefined): string | null => {
 export function counterpartyOf(tx: PluggyTransaction): string | null {
   const side = tx.type === 'DEBIT' ? tx.paymentData?.receiver : tx.paymentData?.payer
   return personName(side?.name)
+}
+
+/** Full document digits (11 = CPF, 14 = CNPJ); null when absent, masked or malformed. */
+function fullDocument(value: string | null | undefined): string | null {
+  if (!value || /[*xX•]/.test(value)) return null
+  const digits = value.replace(/\D/g, '')
+  return digits.length === 11 || digits.length === 14 ? digits : null
+}
+
+/**
+ * Who the other party of a transaction is, by document only: the other side
+ * of a transfer as the institution reports it (`p`), else the merchant's CNPJ
+ * of a purchase (`m`, Pluggy's enrichment). Null when there is no full
+ * document: such a transaction is never "the same party" as another.
+ */
+export function partyDocumentOf(tx: PluggyTransaction): { kind: 'm' | 'p'; digits: string } | null {
+  const side = tx.type === 'DEBIT' ? tx.paymentData?.receiver : tx.paymentData?.payer
+  const transfer = fullDocument(side?.documentNumber?.value)
+  if (transfer !== null) return { kind: 'p', digits: transfer }
+  const cnpj = fullDocument(tx.merchant?.cnpj)
+  return cnpj !== null && cnpj.length === 14 ? { kind: 'm', digits: cnpj } : null
+}
+
+/** `party_key`: the kind and an HMAC of the document, so the document is never stored. */
+export async function partyKeyOf(tx: PluggyTransaction, secret: string): Promise<string | null> {
+  const doc = partyDocumentOf(tx)
+  return doc === null
+    ? null
+    : `${doc.kind}:${await holderKeyOf(`${doc.kind}:${doc.digits}`, secret)}`
 }
 
 /**
@@ -331,6 +367,7 @@ export function toFeedTransaction(tx: PluggyTransaction): FeedTransactionRow {
     merchantName: tx.merchant?.name?.trim() || tx.merchant?.businessName?.trim() || null,
     merchantCategory: tx.merchant?.category?.trim() || null,
     counterpartyName: counterpartyOf(tx),
+    partyKey: null,
   }
 }
 

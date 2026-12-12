@@ -64,6 +64,7 @@ const transactionColumns = (t: FeedTransactionRow) => ({
   merchant_name: t.merchantName,
   merchant_category: t.merchantCategory,
   counterparty_name: t.counterpartyName,
+  party_key: t.partyKey,
 })
 
 function isCounts(value: unknown): value is SyncCounts {

@@ -9,6 +9,11 @@ const remove = vi.fn<(input: unknown) => Promise<Result>>()
 vi.mock('@/features/ledger/adapters/actions/categorize', () => ({
   deleteRuleAction: (i: unknown) => remove(i),
 }))
+vi.mock('@/features/ledger/adapters/actions/rename', () => ({
+  findSamePartyAction: vi.fn(() => Promise.resolve({ ok: false, error: 'n/a' })),
+  renameEntriesAction: vi.fn(),
+  rememberPartyCategoryAction: vi.fn(),
+}))
 
 afterEach(() => vi.clearAllMocks())
 

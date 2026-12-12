@@ -49,6 +49,7 @@ const tx = (externalId: string, amountCents = -5000): FeedTransactionRow => ({
   merchantName: null,
   merchantCategory: null,
   counterpartyName: null,
+  partyKey: null,
 })
 
 const feed = (scope: Scope, acc: FeedAccountRow, rows: FeedTransactionRow[] = []) =>

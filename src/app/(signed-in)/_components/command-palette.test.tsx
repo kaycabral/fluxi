@@ -78,6 +78,7 @@ describe('CommandPalette', () => {
     await userEvent.type(await screen.findByRole('combobox'), 'zzz')
     expect(await screen.findByRole('option', { name: /Ver todas com “zzz”/ })).toBeInTheDocument()
     expect(screen.getAllByRole('option')).toHaveLength(1)
+    expect(screen.queryByText('Digite para procurar.')).not.toBeInTheDocument()
     // Closing before the ledger arrives drops it.
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('dialog', { name: 'Procurar' })).not.toBeInTheDocument()

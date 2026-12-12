@@ -115,10 +115,11 @@ function EditablePaidCheckbox({ landing, paid }: { landing: Landing; paid: boole
 /**
  * "Pago"/"Recebido" of the occurrence being edited, in the entry form: a
  * switch with its own label that applies at once (with "Desfazer"), apart
- * from the form's "Salvar". Bank entries show the bank's fixed status.
+ * from the form's "Salvar". Bank entries show nothing: the locked form already
+ * says the bank owns it, and the bank's status never changes.
  */
 export function PaidField(props: { landing: Landing; paidOn: string | null; today: string }) {
-  if (props.landing.entry.fromBank) return <BankPaidBadge landing={props.landing} />
+  if (props.landing.entry.fromBank) return null
   return <EditablePaidField {...props} />
 }
 

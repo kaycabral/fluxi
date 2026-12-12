@@ -456,6 +456,8 @@ describe('editing', () => {
       within(sheet).getByText('Vem do banco: valor, data e conta não podem ser alterados.'),
     ).toBeInTheDocument()
     expect(within(sheet).getByText('Padaria Veneza')).toBeInTheDocument()
+    // The locked form already says it: no "Pago · banco" badge on top.
+    expect(within(sheet).queryByText(/· banco/)).not.toBeInTheDocument()
     expect(within(sheet).queryByRole('button', { name: 'Excluir' })).not.toBeInTheDocument()
     expect(within(sheet).getByLabelText('Data')).toBeDisabled()
     expect(within(sheet).getByLabelText('Valor')).toBeDisabled()

@@ -135,7 +135,7 @@ test.describe('merchant as extra information', () => {
 
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/transacoes')
-    const row = page.getByRole('button').filter({ hasText: 'Padaria Veneza' })
+    const row = page.getByRole('listitem').filter({ hasText: 'Padaria Veneza', visible: true })
     await expect(row).toContainText(GENERIC)
     await expect(row).toContainText(`Padaria Veneza · ${BANK}`)
     // Search finds the merchant.
@@ -151,7 +151,11 @@ test.describe('merchant as extra information', () => {
     await expect(page.getByText(/Padaria Veneza ·/)).toBeVisible()
     await snap(page, 'ui10-transacoes')
 
-    await page.getByText(/Padaria Veneza ·/).click()
+    await page
+      .getByRole('listitem')
+      .filter({ hasText: /Padaria Veneza ·/, visible: true })
+      .getByRole('button', { name: GENERIC, exact: true })
+      .click()
     const sheet = page.getByRole('dialog', { name: 'Editar transação' })
     await expect(sheet.getByText('Estabelecimento:')).toBeVisible()
     await expect(sheet.getByText('Padaria Veneza')).toBeVisible()

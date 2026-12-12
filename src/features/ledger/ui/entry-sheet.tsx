@@ -16,7 +16,6 @@ import {
   installmentsHint,
   isEmptyPatch,
   isOccurrenceEdit,
-  newEntryValues,
   occurrencePatchOf,
   valuesToFields,
   type EditTarget,
@@ -28,21 +27,10 @@ import type { EditScope } from '@/features/ledger/core/scoped-edit'
 import type { EntryKind } from '@/features/ledger/core/types'
 import type { LedgerRefs } from '@/features/ledger/core/view'
 import { newId } from '@/lib/uuid'
-import {
-  Button,
-  cn,
-  DateField,
-  DialogDescription,
-  DialogTitle,
-  Input,
-  Label,
-  Typography,
-  useIsMobile,
-} from '@cbrl/design'
-import { Banknote, Copy, Hash, SplitSquareVertical, Tag, Trash2, Wallet, X } from 'lucide-react'
+import { Button, CreateDialog, DateField, Input, Label } from '@cbrl/design'
+import { Copy } from 'lucide-react'
 import { useState, useTransition } from 'react'
-import { KindToggle, PartsEditor, RefundCheckbox, TagsField, TitleInput } from './entry-fields'
-import { EntrySheetBar } from './entry-sheet-bar'
+import { KindToggle, PartsEditor, RefundCheckbox, TagsField } from './entry-fields'
 import { MoneyInput } from './money-input'
 import { RepeatField } from './repeat-field'
 import type { ScopeRequest } from './scope-dialog'
@@ -55,14 +43,16 @@ export type EntryFormProps = {
   initial: EntryFormValues
   requestScope: (request: ScopeRequest) => Promise<EditScope | null>
   offerUndo: (result: ActionResult, message: string) => void
-  onDone: () => void
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** Layers that must stack over the dialog (the scope question). */
+  children?: React.ReactNode
 }
 
 /**
- * The single entry form (create / edit an occurrence / edit a whole entry),
- * laid out like Google Calendar's event page: the description as a big title
- * with Salvar beside it, the date and the repetition under it, then the
- * details card (kind, amount, accounts, category and budget group, tags, parts).
+ * The single entry form (create / edit an occurrence / edit a whole entry), in
+ * the app's create dialog: a centred dialog on larger screens, the sheet with
+ * the ✕ / ✓ bar on phones. Closing with unsaved changes asks first.
  */
 export function EntryForm({
   refs,
@@ -70,9 +60,11 @@ export function EntryForm({
   initial,
   requestScope,
   offerUndo,
-  onDone,
+  open,
+  onOpenChange,
+  children,
 }: EntryFormProps) {
-  const isMobile = useIsMobile()
+  const onDone = () => onOpenChange(false)
   const [target, setTarget] = useState(initialTarget)
   const [values, setValues] = useState(initial)
   const [entryId, setEntryId] = useState(() => newId())
@@ -139,7 +131,7 @@ export function EntryForm({
     return scope ?? undefined
   }
 
-  async function save(again: boolean) {
+  async function save() {
     const converted = valuesToFields(values)
     if (!converted.ok) {
       setError(converted.error)
@@ -167,16 +159,7 @@ export function EntryForm({
         const offer = await similarOffer(target.entry, converted.fields)
         if (offer !== null) return setSimilar(offer)
       }
-      if (!again) return onDone()
-      setValues(
-        newEntryValues({
-          date: values.date,
-          accountId: values.accountId,
-          kind: values.kind,
-          defaultBudgetGroup: defaultBudgetGroupOf(refs.budgetGroups),
-        }),
-      )
-      setEntryId(newId())
+      onDone()
     })
   }
 
@@ -227,31 +210,27 @@ export function EntryForm({
     values.kind === 'income' &&
     refs.categories.find((c) => c.id === values.categoryId)?.groupName === INCOME_CATEGORY_GROUP
 
+  const dirty = JSON.stringify(values) !== JSON.stringify(initial)
+
   return (
-    <form
-      className="flex min-h-0 flex-1 flex-col"
-      onSubmit={(e) => {
-        e.preventDefault()
-        void save(false)
+    <CreateDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={target === null ? 'Nova transação' : 'Editar transação'}
+      description={
+        locked ? 'Vem do banco: valor, data e conta não podem ser alterados.' : undefined
+      }
+      submitLabel="Salvar"
+      pending={pending}
+      dirty={dirty && !pending}
+      onSubmit={() => {
+        void save()
       }}
+      destructiveAction={
+        target !== null && !locked ? { label: 'Excluir', onSelect: () => void remove() } : undefined
+      }
+      className="md:max-h-[90svh] md:max-w-xl md:overflow-y-auto"
     >
-      {isMobile ? (
-        <EntrySheetBar
-          editing={target !== null}
-          locked={locked}
-          pending={pending}
-          onClose={onDone}
-          onRemove={() => void remove()}
-          onDuplicate={duplicate}
-        />
-      ) : (
-        <>
-          <DialogTitle className="sr-only">
-            {target === null ? 'Nova transação' : 'Editar transação'}
-          </DialogTitle>
-          <DialogDescription className="sr-only">Preencha os dados da transação.</DialogDescription>
-        </>
-      )}
       {similar !== null && (
         <SimilarDialog
           offer={similar}
@@ -263,36 +242,66 @@ export function EntryForm({
         />
       )}
 
-      <div className="flex items-start gap-2 px-3 pt-3 md:gap-4 md:px-6 md:pt-4">
-        {!isMobile && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="mt-1 shrink-0 rounded-full"
-            aria-label="Fechar"
-            onClick={onDone}
-          >
-            <X />
-          </Button>
+      <div className="grid gap-1.5">
+        <Label htmlFor="entry-description">Descrição</Label>
+        <Input
+          id="entry-description"
+          autoComplete="off"
+          placeholder="Mercado, aluguel, salário…"
+          value={values.description}
+          onChange={(e) => set({ description: e.target.value })}
+        />
+        {target !== null && target.entry.merchantName !== null && (
+          <p className="text-muted-foreground text-xs">
+            Estabelecimento:{' '}
+            <span className="text-foreground font-medium">{target.entry.merchantName}</span>
+          </p>
         )}
-        <div className="grid min-w-0 flex-1 gap-3 md:max-w-2xl">
-          <TitleInput
-            id="entry-description"
-            aria-label="Descrição"
-            value={values.description}
-            onChange={(e) => set({ description: e.target.value })}
-          />
-          <fieldset disabled={locked} className="flex flex-wrap items-center gap-2">
+      </div>
+
+      <fieldset disabled={locked} aria-label="Dados do banco" className="contents">
+        <KindToggle value={values.kind} onChange={changeKind} />
+
+        <div className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0">
+          <div className="grid content-start gap-1.5">
+            <Label htmlFor="entry-amount">{amountLabel(values)}</Label>
+            <MoneyInput
+              id="entry-amount"
+              placeholder="0,00"
+              value={values.amount}
+              onValueChange={(amount) => set({ amount })}
+              aria-describedby={totalHint === null ? undefined : 'entry-amount-total'}
+            />
+            {totalHint !== null && (
+              <p id="entry-amount-total" className="text-muted-foreground text-xs">
+                {totalHint}
+              </p>
+            )}
+          </div>
+          <div className="grid content-start gap-1.5">
+            <Label htmlFor="entry-date">Data</Label>
             <DateField
               id="entry-date"
-              aria-label="Data"
-              className="w-40"
               value={values.date}
               // Incomplete while typing: keep the last full date.
               onValueChange={(date) => date !== '' && set({ date })}
             />
+          </div>
+        </div>
+
+        {values.kind === 'expense' && (
+          <RefundCheckbox
+            id="entry-refund"
+            checked={values.refund}
+            onChange={(refund) => set({ refund })}
+          />
+        )}
+
+        <div className="grid gap-1.5">
+          <Label htmlFor="entry-repeat">Repetição</Label>
+          <div className="flex flex-wrap items-center gap-2">
             <RepeatField
+              id="entry-repeat"
               date={values.date}
               withInstallments
               value={values}
@@ -313,18 +322,7 @@ export function EntryForm({
                 <span className="text-muted-foreground text-sm">parcelas</span>
               </div>
             )}
-          </fieldset>
-          {locked && (
-            <p className="text-muted-foreground text-xs" role="note">
-              Vem do banco: valor, data e conta não podem ser alterados.
-            </p>
-          )}
-          {target !== null && target.entry.merchantName !== null && (
-            <p className="text-muted-foreground text-sm">
-              Estabelecimento:{' '}
-              <span className="text-foreground font-medium">{target.entry.merchantName}</span>
-            </p>
-          )}
+          </div>
           {occurrence !== null && (
             <p className="text-muted-foreground text-xs">
               Editando {monthLabel(occurrence)}. Se mudar valor ou dia, você escolhe o alcance ao
@@ -332,203 +330,90 @@ export function EntryForm({
             </p>
           )}
         </div>
-        {/* Phones: these live on the sheet bar. */}
-        {!isMobile && (
-          <div className="flex shrink-0 items-center gap-1">
-            {target !== null && (
-              <>
-                {!locked && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="rounded-full"
-                    aria-label="Excluir"
-                    onClick={() => void remove()}
-                    disabled={pending}
-                  >
-                    <Trash2 />
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="rounded-full"
-                  aria-label="Duplicar"
-                  onClick={duplicate}
-                  disabled={pending}
-                >
-                  <Copy />
-                </Button>
-              </>
-            )}
-            {target === null && (
-              <Button
-                type="button"
-                variant="ghost"
-                className="hidden rounded-full sm:inline-flex"
-                onClick={() => void save(true)}
-                disabled={pending}
-              >
-                Salvar e criar outro
-              </Button>
-            )}
-            <Button type="submit" className="rounded-full px-6" pending={pending}>
-              Salvar
-            </Button>
-          </div>
-        )}
-      </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4 md:px-6">
-        <section
-          aria-label="Detalhes da transação"
-          className="bg-card grid max-w-2xl gap-5 rounded-3xl border p-4 md:ml-14 md:p-6"
-        >
-          <Typography variant="section" as="h2">
-            Detalhes da transação
-          </Typography>
-          <fieldset disabled={locked} aria-label="Dados do banco" className="contents">
-            <KindToggle value={values.kind} onChange={changeKind} />
-
-            <DetailRow icon={Banknote}>
-              <div className="grid gap-1.5">
-                <Label htmlFor="entry-amount">{amountLabel(values)}</Label>
-                <MoneyInput
-                  id="entry-amount"
-                  placeholder="0,00"
-                  value={values.amount}
-                  onValueChange={(amount) => set({ amount })}
-                  aria-describedby={totalHint === null ? undefined : 'entry-amount-total'}
-                />
-                {/* The line is always there so the rows below never jump when the hint shows. */}
-                <p id="entry-amount-total" className="text-muted-foreground min-h-4 text-xs">
-                  {totalHint}
-                </p>
-                {values.kind === 'expense' && (
-                  <RefundCheckbox
-                    id="entry-refund"
-                    checked={values.refund}
-                    onChange={(refund) => set({ refund })}
-                  />
-                )}
-              </div>
-            </DetailRow>
-
-            <DetailRow icon={Wallet}>
-              <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0">
-                <div className="grid gap-1.5">
-                  <Label htmlFor="entry-account">Conta</Label>
-                  <AccountSelect
-                    id="entry-account"
-                    banks={refs.banks}
-                    accounts={accounts}
-                    value={values.accountId}
-                    onValueChange={(accountId) => set({ accountId })}
-                  />
-                </div>
-                {isTransfer && (
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="entry-to-account">Para a conta</Label>
-                    <AccountSelect
-                      id="entry-to-account"
-                      banks={refs.banks}
-                      accounts={accounts}
-                      value={values.toAccountId}
-                      onValueChange={(toAccountId) => set({ toAccountId })}
-                    />
-                  </div>
-                )}
-              </div>
-            </DetailRow>
-          </fieldset>
-
-          {!isTransfer && (
-            <DetailRow icon={Tag}>
-              <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0">
-                <div className="grid gap-1.5">
-                  <Label htmlFor="entry-category">Categoria</Label>
-                  <CategorySelect
-                    id="entry-category"
-                    categories={refs.categories.filter(
-                      (c) => !c.archived || c.id === values.categoryId,
-                    )}
-                    emptyLabel="Sem categoria"
-                    value={values.categoryId}
-                    onValueChange={changeCategory}
-                  />
-                </div>
-                {/* Budget groups budget spending only: an income never has one. */}
-                {values.kind === 'expense' && (
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="entry-budget-group">Grupo</Label>
-                    <BudgetGroupSelect
-                      id="entry-budget-group"
-                      budgetGroups={refs.budgetGroups}
-                      value={values.budgetGroup}
-                      onValueChange={(budgetGroup) => set({ budgetGroup })}
-                    />
-                  </div>
-                )}
-              </div>
-            </DetailRow>
-          )}
-
-          <DetailRow icon={Hash}>
-            <TagsField
-              tags={values.tags}
-              suggestions={refs.tags}
-              onChange={(tags) => set({ tags })}
+        <div className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0">
+          <div className="grid gap-1.5">
+            <Label htmlFor="entry-account">{isTransfer ? 'Da conta' : 'Conta'}</Label>
+            <AccountSelect
+              id="entry-account"
+              banks={refs.banks}
+              accounts={accounts}
+              value={values.accountId}
+              onValueChange={(accountId) => set({ accountId })}
             />
-          </DetailRow>
-
-          {/* Splitting is for income paid in parts (advance + balance); an entry already split keeps it. */}
-          {!locked && (isIncomeCategory || values.split) && (
-            <DetailRow icon={SplitSquareVertical} align="box">
-              <PartsEditor
-                split={values.split}
-                parts={values.parts}
-                onChange={(split, parts) => set({ split, parts })}
+          </div>
+          {isTransfer && (
+            <div className="grid gap-1.5">
+              <Label htmlFor="entry-to-account">Para a conta</Label>
+              <AccountSelect
+                id="entry-to-account"
+                banks={refs.banks}
+                accounts={accounts}
+                value={values.toAccountId}
+                onValueChange={(toAccountId) => set({ toAccountId })}
               />
-            </DetailRow>
+            </div>
           )}
+        </div>
+      </fieldset>
 
-          {error !== null && (
-            <p role="alert" className="text-destructive text-sm">
-              {error}
-            </p>
+      {!isTransfer && (
+        <div className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0">
+          <div className="grid gap-1.5">
+            <Label htmlFor="entry-category">Categoria</Label>
+            <CategorySelect
+              id="entry-category"
+              categories={refs.categories.filter((c) => !c.archived || c.id === values.categoryId)}
+              emptyLabel="Sem categoria"
+              value={values.categoryId}
+              onValueChange={changeCategory}
+            />
+          </div>
+          {/* Budget groups budget spending only: an income never has one. */}
+          {values.kind === 'expense' && (
+            <div className="grid gap-1.5">
+              <Label htmlFor="entry-budget-group">Grupo</Label>
+              <BudgetGroupSelect
+                id="entry-budget-group"
+                budgetGroups={refs.budgetGroups}
+                value={values.budgetGroup}
+                onValueChange={(budgetGroup) => set({ budgetGroup })}
+              />
+            </div>
           )}
-        </section>
-      </div>
-    </form>
-  )
-}
+        </div>
+      )}
 
-/**
- * A details row led by its icon, centred on the row's first control: under a
- * label (`field`: the label line plus its gap, then an `h-8` control) or on
- * the first line inside a bordered box (`box`: border + `p-3`, then a
- * checkbox line).
- */
-function DetailRow({
-  icon: Icon,
-  align = 'field',
-  children,
-}: {
-  icon: React.ComponentType<{ className?: string }>
-  align?: 'field' | 'box'
-  children: React.ReactNode
-}) {
-  return (
-    <div className="grid grid-cols-[1.25rem_1fr] items-start gap-x-4">
-      <span
-        className={cn('flex items-center', align === 'field' ? 'mt-5 h-8' : 'mt-[13px] h-4')}
-        aria-hidden
-      >
-        <Icon className="text-muted-foreground size-5" />
-      </span>
-      <div className="grid min-w-0 gap-2">{children}</div>
-    </div>
+      <TagsField tags={values.tags} suggestions={refs.tags} onChange={(tags) => set({ tags })} />
+
+      {/* Splitting is for income paid in parts (advance + balance); an entry already split keeps it. */}
+      {!locked && (isIncomeCategory || values.split) && (
+        <PartsEditor
+          split={values.split}
+          parts={values.parts}
+          onChange={(split, parts) => set({ split, parts })}
+        />
+      )}
+
+      {error !== null && (
+        <p role="alert" className="text-destructive text-sm">
+          {error}
+        </p>
+      )}
+
+      {target !== null && (
+        <Button
+          type="button"
+          variant="ghost"
+          className="justify-self-start"
+          onClick={duplicate}
+          disabled={pending}
+        >
+          <Copy aria-hidden />
+          Duplicar
+        </Button>
+      )}
+      {children}
+    </CreateDialog>
   )
 }

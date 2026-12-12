@@ -21,7 +21,7 @@ import {
 } from '@cbrl/design'
 import { Plus, X } from 'lucide-react'
 import type * as React from 'react'
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 
 const KINDS: readonly EntryKind[] = ['income', 'expense', 'transfer']
 
@@ -117,6 +117,20 @@ export function TagsField({
   const listId = useId()
   const options = open ? tagSuggestions(suggestions, tags, draft) : []
   const highlighted = options[active]
+  const expanded = options.length > 0
+
+  // Escape on the open list closes only the list: the dialog listens on the
+  // document in the capture phase, so this listens earlier, on the window.
+  useEffect(() => {
+    if (!expanded) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || document.activeElement?.id !== 'entry-tags') return
+      event.stopPropagation()
+      setOpen(false)
+    }
+    window.addEventListener('keydown', onKey, { capture: true })
+    return () => window.removeEventListener('keydown', onKey, { capture: true })
+  }, [expanded])
 
   const add = (tag: string) => {
     onChange(addKnownTag(tags, suggestions, tag))
@@ -131,9 +145,6 @@ export function TagsField({
       if (options.length === 0) return
       const step = e.key === 'ArrowDown' ? 1 : -1
       setActive((i) => (i + step + options.length) % options.length)
-    } else if (e.key === 'Escape') {
-      // Only the list closes: the sheet skips Escape on an expanded combobox.
-      setOpen(false)
     } else if (e.key === 'Enter' || e.key === ',') {
       e.preventDefault()
       add(highlighted ?? draft)

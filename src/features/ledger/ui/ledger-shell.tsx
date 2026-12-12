@@ -12,7 +12,6 @@ import { isoDate } from '@/features/ledger/core/format'
 import type { Month } from '@/features/ledger/core/month'
 import type { EditScope } from '@/features/ledger/core/scoped-edit'
 import type { LedgerRefs } from '@/features/ledger/core/view'
-import { Dialog, DialogContent, SHEET_DIALOG_CLASS, useIsMobile } from '@cbrl/design'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { EntryForm } from './entry-sheet'
 import { ScopeDialog, type ScopeRequest } from './scope-dialog'
@@ -76,7 +75,6 @@ function isTyping(target: EventTarget | null): boolean {
  * Calendar's event page), the scope dialog, the N shortcut and "Desfazer" (Z), and exposes them to the views through {@link useLedgerUi}.
  */
 export function LedgerShell({ refs, children }: { refs: LedgerRefs; children: React.ReactNode }) {
-  const isMobile = useIsMobile()
   // How many rows the next cold load's skeletons draw (counts only).
   useEffect(() => {
     const active = refs.budgetGroups.filter((g) => !g.archived)
@@ -157,46 +155,21 @@ export function LedgerShell({ refs, children }: { refs: LedgerRefs; children: Re
   return (
     <LedgerUiContext.Provider value={value}>
       {children}
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent
-          showCloseButton={false}
-          onOpenAutoFocus={(event) => {
-            event.preventDefault()
-            document.getElementById('entry-description')?.focus()
-          }}
-          // Escape on an open autocomplete (tags) closes the list, not the sheet.
-          onEscapeKeyDown={(event) => {
-            const target = event.target
-            if (
-              target instanceof HTMLElement &&
-              target.getAttribute('role') === 'combobox' &&
-              target.getAttribute('aria-expanded') === 'true'
-            ) {
-              event.preventDefault()
-            }
-          }}
-          // Phones: the Claude app's sheet; larger screens: the full-page editor.
-          className={
-            isMobile
-              ? SHEET_DIALOG_CLASS
-              : 'flex h-dvh max-h-dvh w-screen max-w-none flex-col gap-0 rounded-none border-0 p-0 sm:max-w-none'
-          }
+      {session !== null && (
+        <EntryForm
+          key={session.id}
+          refs={refs}
+          target={session.target}
+          initial={session.initial}
+          requestScope={requestScope}
+          offerUndo={offerUndo}
+          open={open}
+          onOpenChange={setOpen}
         >
-          {session !== null && (
-            <EntryForm
-              key={session.id}
-              refs={refs}
-              target={session.target}
-              initial={session.initial}
-              requestScope={requestScope}
-              offerUndo={offerUndo}
-              onDone={() => setOpen(false)}
-            />
-          )}
           {/* Nested inside the dialog while it is open, so Radix stacks the layers (focus trap, outside clicks). */}
           {open && <ScopeDialog request={scopeRequest} onResolve={onResolveScope} />}
-        </DialogContent>
-      </Dialog>
+        </EntryForm>
+      )}
       {!open && <ScopeDialog request={scopeRequest} onResolve={onResolveScope} />}
     </LedgerUiContext.Provider>
   )

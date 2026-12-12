@@ -128,12 +128,12 @@ describe('new entry', () => {
     expect(await screen.findByRole('dialog', { name: 'Nova transação' })).toBeInTheDocument()
   })
 
-  it('closes the full-page editor with its X', async () => {
+  it('closes the dialog with Cancelar', async () => {
     renderShell()
     await userEvent.click(screen.getByRole('button', { name: 'novo' }))
     const sheet = await screen.findByRole('dialog', { name: 'Nova transação' })
     expect(within(sheet).getByLabelText('Descrição')).toHaveFocus()
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Fechar' }))
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Cancelar' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
@@ -250,7 +250,7 @@ describe('new entry', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
-  it('shows validation and server errors, and keeps tipo/conta on "Salvar e criar outro"', async () => {
+  it('shows validation and server errors, and saves on a retry', async () => {
     actions.createEntryAction.mockResolvedValueOnce({ ok: false, error: 'Falhou no servidor.' })
     renderShell()
     await userEvent.click(screen.getByRole('button', { name: 'novo' }))
@@ -265,15 +265,11 @@ describe('new entry', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Salvar' }))
     expect(await within(sheet).findByRole('alert')).toHaveTextContent('Falhou no servidor.')
 
-    const saveAndNew = within(sheet).getByRole('button', { name: 'Salvar e criar outro' })
-    await waitFor(() => expect(saveAndNew).toBeEnabled())
-    await userEvent.click(saveAndNew)
+    const save = within(sheet).getByRole('button', { name: 'Salvar' })
+    await waitFor(() => expect(save).toBeEnabled())
+    await userEvent.click(save)
     await waitFor(() => expect(actions.createEntryAction).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(within(sheet).getByLabelText('Valor')).toHaveValue(''))
-    expect(within(sheet).getByRole('radio', { name: 'Entrada' })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    )
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   it('builds transfers and split entries', async () => {
@@ -459,7 +455,9 @@ describe('entry editor on phones', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Editar transação' })
     await userEvent.click(within(sheet).getByRole('button', { name: 'Duplicar' }))
     expect(within(sheet).getByDisplayValue(/\(cópia\)$/)).toBeInTheDocument()
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Fechar' }))
+    // The copy is unsaved: closing asks before discarding it.
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Cancelar' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Descartar' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await userEvent.click(screen.getByRole('button', { name: 'editar avulso' }))
     const again = await screen.findByRole('dialog', { name: 'Editar transação' })

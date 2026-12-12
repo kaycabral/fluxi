@@ -135,7 +135,7 @@ export const DEFAULT_CATEGORY_GROUPS: readonly DefaultCategoryGroup[] = [
   },
   {
     group: 'Viagem',
-    emoji: null,
+    emoji: '✈️',
     defaultBudgetGroup: 'guilt_free',
     names: ['Hospedagem', 'Passagem aérea e taxas', 'Outros gastos com viagem'],
   },
@@ -153,7 +153,7 @@ export const DEFAULT_CATEGORY_GROUPS: readonly DefaultCategoryGroup[] = [
   },
   {
     group: 'Esportes',
-    emoji: null,
+    emoji: '⚽',
     defaultBudgetGroup: 'comfort',
     names: ['Academia', 'Outros esportes'],
   },
@@ -165,7 +165,7 @@ export const DEFAULT_CATEGORY_GROUPS: readonly DefaultCategoryGroup[] = [
   },
   {
     group: 'Educação',
-    emoji: null,
+    emoji: '📚',
     defaultBudgetGroup: 'education',
     names: ['Cursos de idiomas', 'Mensalidade escolar', 'Outros gastos com educação'],
   },
@@ -185,7 +185,7 @@ export const DEFAULT_CATEGORY_GROUPS: readonly DefaultCategoryGroup[] = [
   {
     // Food and vet of a dependent, like the household's own.
     group: 'Animais de estimação',
-    emoji: null,
+    emoji: '🐾',
     defaultBudgetGroup: 'essential',
     names: ['Petshop', 'Veterinário'],
   },

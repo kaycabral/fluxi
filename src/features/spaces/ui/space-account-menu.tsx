@@ -37,6 +37,8 @@ import {
   DropdownMenuTrigger,
   Field,
   FieldLabel,
+  FieldLegend,
+  FieldSet,
   initials,
   Input,
   SidebarMenuButton,
@@ -242,12 +244,10 @@ export function SpaceDialog({
           required
         />
       </Field>
-      <fieldset className="grid gap-1.5">
-        <legend className="text-muted-foreground mb-1.5 text-sm font-medium max-md:px-1 max-md:text-base">
-          Ícone
-        </legend>
+      <FieldSet className="gap-0">
+        <FieldLegend variant="label">Ícone</FieldLegend>
         <SpaceIconPicker value={icon} onChange={setIcon} />
-      </fieldset>
+      </FieldSet>
     </CreateDialog>
   )
 }

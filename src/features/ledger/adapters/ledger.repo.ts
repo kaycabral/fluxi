@@ -52,7 +52,13 @@ const dateOrNull = (value: string | null) => (value === null ? null : new Date(v
 type EntryRow = Tables<'entries'>
 
 /** An `entries` row with what the bank adds (`entry_bank_info`). */
-export type BankEntryRow = EntryRow & { from_bank: boolean; merchant_name: string | null }
+export type BankEntryRow = EntryRow & {
+  from_bank: boolean
+  merchant_name: string | null
+  counterparty_name?: string | null
+}
+
+type BankInfo = { merchant: string | null; counterparty: string | null }
 
 function entryQuery(client: FluxiClient, scope: Scope) {
   return client.from('entries').select('*').eq('space_id', scope.spaceId)
@@ -81,25 +87,33 @@ export async function loadEntryRows(
   const info = await bankInfo(client, scope, entries.length === 1 ? entries.map((e) => e.id) : null)
   return entries.map((e) => {
     const bank = info.get(e.id)
-    return { ...e, from_bank: bank !== undefined, merchant_name: bank ?? null }
+    return {
+      ...e,
+      from_bank: bank !== undefined,
+      merchant_name: bank?.merchant ?? null,
+      counterparty_name: bank?.counterparty ?? null,
+    }
   })
 }
 
-/** Merchant (or null) of each bank-materialized entry of the scope; `ids` narrows it down. */
+/** Merchant and counterparty (or null) of each bank-materialized entry of the scope; `ids` narrows it down. */
 async function bankInfo(
   client: FluxiClient,
   scope: Scope,
   ids: readonly string[] | null,
-): Promise<Map<string, string | null>> {
+): Promise<Map<string, BankInfo>> {
   const found = await selectAll((from, to) => {
     const query = client
       .from('entry_bank_info')
-      .select('entry_id, merchant_name')
+      .select('entry_id, merchant_name, counterparty_name')
       .eq('space_id', scope.spaceId)
     return (ids === null ? query : query.in('entry_id', [...ids])).order('entry_id').range(from, to)
   })
-  const info = new Map<string, string | null>()
-  for (const row of found) if (row.entry_id !== null) info.set(row.entry_id, row.merchant_name)
+  const info = new Map<string, BankInfo>()
+  for (const row of found) {
+    if (row.entry_id === null) continue
+    info.set(row.entry_id, { merchant: row.merchant_name, counterparty: row.counterparty_name })
+  }
   return info
 }
 
@@ -123,6 +137,7 @@ export function entryFromRow(r: BankEntryRow): Entry {
     endMonth: monthOrNull(r.end_month),
     fromBank: r.from_bank,
     merchantName: r.merchant_name,
+    counterpartyName: r.counterparty_name ?? null,
   }
 }
 

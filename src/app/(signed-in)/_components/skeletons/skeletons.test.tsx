@@ -13,6 +13,10 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), refresh: vi.fn(), push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }))
+vi.mock('@/features/ledger/adapters/actions/payments', () => ({
+  markPaidAction: vi.fn(() => Promise.resolve({ ok: true })),
+  unmarkPaidAction: vi.fn(() => Promise.resolve({ ok: true })),
+}))
 vi.mock('@/features/ledger/adapters/actions/categorize', () => ({
   findSimilarAction: vi.fn(),
   categorizeEntriesAction: vi.fn(),

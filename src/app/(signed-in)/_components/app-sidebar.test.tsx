@@ -9,6 +9,10 @@ import { AppSidebar } from './app-sidebar'
 
 const signOut = vi.fn()
 let pathname = '/painel'
+vi.mock('@/features/ledger/adapters/actions/payments', () => ({
+  markPaidAction: vi.fn(() => Promise.resolve({ ok: true })),
+  unmarkPaidAction: vi.fn(() => Promise.resolve({ ok: true })),
+}))
 vi.mock('@/features/ledger/adapters/actions/categorize', () => ({
   findSimilarAction: vi.fn(() =>
     Promise.resolve({ ok: true, data: { reference: null, candidates: [] } }),

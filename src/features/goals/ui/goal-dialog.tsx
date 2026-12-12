@@ -29,8 +29,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   CreateDialog,
+  Field,
+  FieldLabel,
   Input,
-  Label,
   MonthPicker,
   RadioCard,
   RadioCardGroup,
@@ -232,8 +233,8 @@ export function GoalDialog({
         )}
 
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
-          <div className="grid gap-1.5">
-            <Label htmlFor="goal-name">Nome</Label>
+          <Field>
+            <FieldLabel htmlFor="goal-name">Nome</FieldLabel>
             <Input
               id="goal-name"
               value={draft.name}
@@ -241,9 +242,9 @@ export function GoalDialog({
               onChange={(e) => set({ name: e.target.value })}
               placeholder="Carro novo"
             />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="goal-group">Sai do grupo</Label>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="goal-group">Sai do grupo</FieldLabel>
             <Select value={draft.budgetGroup} onValueChange={(v) => set({ budgetGroup: v })}>
               <SelectTrigger id="goal-group" className="w-full">
                 <SelectValue placeholder="Escolha" />
@@ -256,21 +257,21 @@ export function GoalDialog({
                 ))}
               </SelectContent>
             </Select>
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="goal-target">{targetLabel}</Label>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="goal-target">{targetLabel}</FieldLabel>
             <MoneyInput
               id="goal-target"
               value={draft.target}
               onValueChange={(target) => set({ target })}
               placeholder={targetPlaceholder}
             />
-          </div>
+          </Field>
           {dated && (
-            <div className="grid gap-1.5">
-              <Label htmlFor="goal-month">
+            <Field>
+              <FieldLabel htmlFor="goal-month">
                 {draft.kind === 'recurring' ? 'Próxima vez' : 'Até quando'}
-              </Label>
+              </FieldLabel>
               <MonthPicker
                 id="goal-month"
                 className="w-full"
@@ -278,39 +279,39 @@ export function GoalDialog({
                 min={addMonths(today, 1)}
                 onValueChange={(targetMonth) => set({ targetMonth })}
               />
-            </div>
+            </Field>
           )}
           {draft.kind === 'independence' ? (
-            <div className="grid gap-1.5">
-              <Label htmlFor="goal-withdrawal">Taxa de retirada (% ao ano)</Label>
+            <Field>
+              <FieldLabel htmlFor="goal-withdrawal">Taxa de retirada (% ao ano)</FieldLabel>
               <Input
                 id="goal-withdrawal"
                 inputMode="decimal"
                 value={draft.withdrawalPct}
                 onChange={(e) => set({ withdrawalPct: e.target.value })}
               />
-            </div>
+            </Field>
           ) : (
-            <div className="grid gap-1.5">
-              <Label htmlFor="goal-monthly">Fatia por mês</Label>
+            <Field>
+              <FieldLabel htmlFor="goal-monthly">Fatia por mês</FieldLabel>
               <MoneyInput
                 id="goal-monthly"
                 value={draft.monthly}
                 onValueChange={(monthly) => set({ monthly })}
               />
-            </div>
+            </Field>
           )}
-          <div className="grid gap-1.5">
-            <Label htmlFor="goal-initial">Já tenho guardado</Label>
+          <Field>
+            <FieldLabel htmlFor="goal-initial">Já tenho guardado</FieldLabel>
             <MoneyInput
               id="goal-initial"
               value={draft.initial}
               onValueChange={(initial) => set({ initial })}
               disabled={draft.accountId !== NO_ACCOUNT}
             />
-          </div>
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5 sm:col-span-2">
-            <Label htmlFor="goal-account">Conta dedicada (opcional)</Label>
+          </Field>
+          <Field className="sm:col-span-2">
+            <FieldLabel htmlFor="goal-account">Conta dedicada (opcional)</FieldLabel>
             <Select value={draft.accountId} onValueChange={(v) => set({ accountId: v })}>
               <SelectTrigger id="goal-account" className="w-full">
                 <SelectValue />
@@ -324,7 +325,7 @@ export function GoalDialog({
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </Field>
         </div>
 
         <Preview plan={preview} base={base} today={today} />

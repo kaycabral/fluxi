@@ -82,6 +82,23 @@ export function accountLabel(
   return bank === undefined ? account.name : `${bank.name} · ${account.name}`
 }
 
+/**
+ * The account as a list row names it: the bank alone when it holds only this
+ * account (`Nubank`), else `Banco · Conta`; `–` for an unknown id.
+ */
+export function shortAccountLabel(
+  accountId: string | null,
+  accounts: readonly Pick<Account, 'id' | 'bankId' | 'name'>[],
+  banks: readonly Pick<Bank, 'id' | 'name'>[],
+): string {
+  const account = accounts.find((a) => a.id === accountId)
+  if (account === undefined) return '–'
+  const bank = banks.find((b) => b.id === account.bankId)
+  if (bank === undefined) return account.name
+  const siblings = accounts.filter((a) => a.bankId === account.bankId).length
+  return siblings === 1 ? bank.name : `${bank.name} · ${account.name}`
+}
+
 /** Human label of a filter (`Nubank (todas)`, `BTG · Conta`, `Todas as contas`). */
 export function filterLabel(
   filter: AccountFilter,

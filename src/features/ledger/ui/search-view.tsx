@@ -1,6 +1,6 @@
 'use client'
 
-import { accountLabel } from '@/features/ledger/core/account-filter'
+import { shortAccountLabel } from '@/features/ledger/core/account-filter'
 import { dayHeading } from '@/features/ledger/core/format'
 import { budgetGroupTint, paidLabel, RECURRENCE_LABELS } from '@/features/ledger/core/labels'
 import { paymentFor } from '@/features/ledger/core/payments'
@@ -19,6 +19,7 @@ import {
   type Occurrence,
   type SearchQuery,
 } from '@/features/ledger/core/search'
+import { counterpartyOf } from '@/features/ledger/core/types'
 import {
   installmentLabel,
   projectWindow,
@@ -36,15 +37,15 @@ import {
 } from '@cbrl/design'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ListChecks, Plus } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
-import { useDeferredValue, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { BankMark } from './bank-mark'
 import { CategoryIcon } from './category-icon'
 import { useLedgerUi } from './ledger-shell'
 import { Money } from './money'
-import { PaidToggle } from './paid-controls'
+import { savedFilters, saveFilters } from './saved-filters'
 import { SearchFiltersMenu } from './search-filters-menu'
 import { SelectionBar, useEntrySelection } from './selection-bar'
-import { transactionsHref } from './transactions-link'
+import { TRANSACTIONS_PATH, transactionsHref } from './transactions-link'
 
 const PAGE_SIZE = 50
 
@@ -59,6 +60,8 @@ type Props = {
   data: LedgerData
   /** `YYYY-MM-DD`. */
   today: string
+  /** Whose filters these are (user and space): they are remembered per owner. */
+  filtersOwner?: string
 }
 
 /**
@@ -67,7 +70,7 @@ type Props = {
  * Runs on the client over the loaded ledger; the query lives in the URL
  * (`SEARCH_PARAMS`), replaced in place: no history entry, no server request.
  */
-export function SearchView({ data, today }: Props) {
+export function SearchView({ data, today, filtersOwner }: Props) {
   const { openEdit, openNew } = useLedgerUi()
   const queryKey = useSearchParams().toString()
   const query = useMemo(() => parseSearchParams(new URLSearchParams(queryKey)), [queryKey])
@@ -80,8 +83,19 @@ export function SearchView({ data, today }: Props) {
   // Typing stays instant; filtering a long ledger renders at lower priority.
   const applied = useDeferredValue(query)
 
-  const update = (patch: Partial<SearchQuery>) =>
-    history.replaceState(null, '', transactionsHref(orderedRange({ ...query, ...patch })))
+  const update = (patch: Partial<SearchQuery>) => {
+    const next = orderedRange({ ...query, ...patch })
+    if (filtersOwner !== undefined) saveFilters(filtersOwner, next)
+    history.replaceState(null, '', transactionsHref(next))
+  }
+
+  // Coming back to a bare "Transações" (the menu, another page) brings the
+  // saved filters back into the URL; a link that carries its own query wins.
+  useEffect(() => {
+    if (filtersOwner === undefined || globalThis.location.search !== '') return
+    const saved = savedFilters(filtersOwner)
+    if (saved) history.replaceState(null, '', `${TRANSACTIONS_PATH}?${saved}`)
+  }, [filtersOwner])
 
   const ctx = useMemo(
     () => ({
@@ -111,7 +125,7 @@ export function SearchView({ data, today }: Props) {
   const anyFilter = query.text.trim() !== '' || chips.length > 0
   const bounds = useMemo(() => landingBounds(results, span), [results, span])
 
-  const label = (id: string | null) => accountLabel(id, data.accounts, data.banks)
+  const label = (id: string | null) => shortAccountLabel(id, data.accounts, data.banks)
   const clearFilters = () => update({ ...EMPTY_SEARCH_QUERY, text: query.text })
 
   return (
@@ -215,13 +229,17 @@ export function SearchView({ data, today }: Props) {
                 )}
               </span>
             ),
-            // The day heads its section; the row keeps what tells it apart.
+            // The day heads its section; the row keeps what tells it apart,
+            // most telling first (who, what for), so a long line loses the
+            // account, which wider screens show in its own column.
             description: (
-              <>
-                {entry.fromBank && <BankMark className="mr-1" />}
-                {[entry.merchantName, account, category].filter(Boolean).join(' · ')}
-              </>
+              <MetaLine
+                fromBank={entry.fromBank}
+                parts={[counterpartyOf(entry), category]}
+                account={account}
+              />
             ),
+            meta: <span className="block w-44 truncate">{account}</span>,
             // Phones: the value takes its own line, so the title and the
             // description use the whole width.
             stackTrailing: true,
@@ -229,13 +247,15 @@ export function SearchView({ data, today }: Props) {
               entry.kind === 'transfer' && !filtered ? (
                 <span className="text-muted-foreground text-xs font-normal">interna</span>
               ) : (
-                <Money cents={valueCents} tone />
+                // Wider screens: a fixed-width value keeps the account column aligned.
+                <span className="sm:inline-block sm:min-w-28 sm:text-right">
+                  <Money cents={valueCents} tone />
+                </span>
               ),
             trailingHint: paid ? (
               <span className="max-md:hidden">{paidLabel(landing.amountCents)}</span>
             ) : undefined,
             tint: budgetGroupTint(entry.budgetGroup, data.budgetGroups),
-            actions: selecting ? undefined : <PaidToggle landing={landing} paid={paid} />,
             // While selecting, the row is not a button: the checkbox is the control.
             onClick: selecting ? undefined : () => openEdit(targetFor(data, landing)),
           }
@@ -250,6 +270,38 @@ export function SearchView({ data, today }: Props) {
         />
       )}
     </>
+  )
+}
+
+/**
+ * A row's second line: the bank mark (centred on the text), then the parts
+ * joined by `·`; the account closes it on phones only (wider screens show it
+ * in the row's meta column), or stands alone when there is nothing else.
+ */
+function MetaLine({
+  fromBank,
+  parts,
+  account,
+}: {
+  fromBank: boolean
+  parts: readonly (string | null | undefined)[]
+  account: string
+}) {
+  const shown = parts.filter((p): p is string => typeof p === 'string' && p !== '')
+  return (
+    <span className="flex min-w-0 items-center gap-1">
+      {fromBank && <BankMark />}
+      <span className="min-w-0 truncate">
+        {shown.length === 0 ? (
+          account
+        ) : (
+          <>
+            {shown.join(' · ')}
+            <span className="sm:hidden"> · {account}</span>
+          </>
+        )}
+      </span>
+    </span>
   )
 }
 

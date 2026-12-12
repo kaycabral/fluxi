@@ -26,7 +26,7 @@ import {
   paymentStatus,
   type PaymentStatus,
 } from '@/features/ledger/core/payments'
-import type { BudgetGroup } from '@/features/ledger/core/types'
+import { counterpartyLabel, counterpartyOf, type BudgetGroup } from '@/features/ledger/core/types'
 import { installmentLabel, targetFor, type LedgerData } from '@/features/ledger/core/view'
 import { formatAmountFromCents } from '@cbrl/br/money'
 import { Button, cn, Popover, PopoverContent, PopoverTrigger } from '@cbrl/design'
@@ -110,7 +110,7 @@ export function EventChip({
         <button
           type="button"
           onClick={(e) => measureSide(e.currentTarget)}
-          title={`${title}${landing.entry.merchantName === null ? '' : ` · ${landing.entry.merchantName}`} ${signedAmount(landing)}${statusTitle === '' ? '' : ` (${statusTitle})`}${landing.entry.fromBank ? ` · ${BANK_MARK_LABEL}` : ''}`}
+          title={`${title}${counterpartyOf(landing.entry) === null ? '' : ` · ${counterpartyOf(landing.entry)}`} ${signedAmount(landing)}${statusTitle === '' ? '' : ` (${statusTitle})`}${landing.entry.fromBank ? ` · ${BANK_MARK_LABEL}` : ''}`}
           draggable={movable}
           onDragStart={(e) => {
             // Firefox only starts a drag with data set.
@@ -309,9 +309,11 @@ export function EventDetails({
           aria-hidden
         />
         <div className="min-w-0">
-          <h3 className={cn('text-xl leading-snug', skipped && 'line-through')}>
-            {landingTitle(landing)}
-            {entry.fromBank && <BankMark className="ml-2" />}
+          <h3 className="flex items-center gap-2 text-xl leading-snug">
+            <span className={cn('min-w-0', skipped && 'line-through')}>
+              {landingTitle(landing)}
+            </span>
+            {entry.fromBank && <BankMark />}
           </h3>
           <p className="text-muted-foreground text-sm first-letter:uppercase">
             {dayLongLabel(isoDate(landing.month, landing.day))} · {repeatLabel(landing)}
@@ -391,9 +393,15 @@ function detailRows(
   const classification = [category, budgetGroup].filter((part) => part !== undefined).join(' · ')
   return [
     { icon: Banknote, label: 'Valor', text: signedAmount(landing) },
-    ...(entry.merchantName === null
+    ...(counterpartyOf(entry) === null
       ? []
-      : [{ icon: Store, label: 'Estabelecimento', text: entry.merchantName }]),
+      : [
+          {
+            icon: Store,
+            label: counterpartyLabel(entry) ?? 'Estabelecimento',
+            text: counterpartyOf(entry) ?? '',
+          },
+        ]),
     {
       icon: Wallet,
       label: 'Conta',

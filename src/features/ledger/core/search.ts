@@ -261,7 +261,7 @@ function categoryOf(categoryId: string | null, ctx: SearchContext) {
 function matchesText(entry: Entry, text: string): boolean {
   const needle = text.trim().toLocaleLowerCase('pt-BR')
   if (needle === '') return true
-  return [entry.description, entry.merchantName ?? ''].some((value) =>
+  return [entry.description, entry.merchantName ?? '', entry.counterpartyName ?? ''].some((value) =>
     value.toLocaleLowerCase('pt-BR').includes(needle),
   )
 }

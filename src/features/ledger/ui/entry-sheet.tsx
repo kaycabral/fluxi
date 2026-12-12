@@ -24,14 +24,23 @@ import {
 import { monthLabel } from '@/features/ledger/core/format'
 import type { EntryFields } from '@/features/ledger/core/schemas'
 import type { EditScope } from '@/features/ledger/core/scoped-edit'
-import type { EntryKind } from '@/features/ledger/core/types'
+import { counterpartyLabel, counterpartyOf, type EntryKind } from '@/features/ledger/core/types'
 import type { LedgerRefs } from '@/features/ledger/core/view'
 import { newId } from '@/lib/uuid'
-import { Button, CreateDialog, DateField, Input, Label } from '@cbrl/design'
+import {
+  Button,
+  CreateDialog,
+  DateField,
+  Field,
+  FieldDescription,
+  FieldLabel,
+  Input,
+} from '@cbrl/design'
 import { Copy } from 'lucide-react'
 import { useState, useTransition } from 'react'
 import { KindToggle, PartsEditor, RefundCheckbox, TagsField } from './entry-fields'
 import { MoneyInput } from './money-input'
+import { PaidField } from './paid-controls'
 import { RepeatField } from './repeat-field'
 import type { ScopeRequest } from './scope-dialog'
 import { AccountSelect, BudgetGroupSelect, CategorySelect } from './selects'
@@ -210,6 +219,12 @@ export function EntryForm({
     refs.categories.find((c) => c.id === values.categoryId)?.groupName === INCOME_CATEGORY_GROUP
 
   const dirty = JSON.stringify(values) !== JSON.stringify(initial)
+  const counterpartyName = target === null ? null : counterpartyOf(target.entry)
+  const counterpartyRole = target === null ? null : counterpartyLabel(target.entry)
+  const counterparty =
+    counterpartyName === null || counterpartyRole === null
+      ? null
+      : { name: counterpartyName, label: counterpartyRole }
 
   return (
     <CreateDialog
@@ -243,8 +258,8 @@ export function EntryForm({
         />
       )}
 
-      <div className="grid gap-1.5">
-        <Label htmlFor="entry-description">Descrição</Label>
+      <Field>
+        <FieldLabel htmlFor="entry-description">Descrição</FieldLabel>
         <Input
           id="entry-description"
           autoComplete="off"
@@ -252,20 +267,24 @@ export function EntryForm({
           value={values.description}
           onChange={(e) => set({ description: e.target.value })}
         />
-        {target !== null && target.entry.merchantName !== null && (
-          <p className="text-muted-foreground text-xs">
-            Estabelecimento:{' '}
-            <span className="text-foreground font-medium">{target.entry.merchantName}</span>
-          </p>
+        {counterparty !== null && (
+          <FieldDescription>
+            {counterparty.label}:{' '}
+            <span className="text-foreground font-medium">{counterparty.name}</span>
+          </FieldDescription>
         )}
-      </div>
+      </Field>
+
+      {target?.landing !== undefined && target.paidOn !== undefined && (
+        <PaidField landing={target.landing} paidOn={target.paidOn} today={refs.today} />
+      )}
 
       <fieldset disabled={locked} aria-label="Dados do banco" className="contents">
         <KindToggle value={values.kind} onChange={changeKind} />
 
         <div className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0">
-          <div className="grid content-start gap-1.5">
-            <Label htmlFor="entry-amount">{amountLabel(values)}</Label>
+          <Field>
+            <FieldLabel htmlFor="entry-amount">{amountLabel(values)}</FieldLabel>
             <MoneyInput
               id="entry-amount"
               placeholder="0,00"
@@ -278,16 +297,16 @@ export function EntryForm({
                 {totalHint}
               </p>
             )}
-          </div>
-          <div className="grid content-start gap-1.5">
-            <Label htmlFor="entry-date">Data</Label>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="entry-date">Data</FieldLabel>
             <DateField
               id="entry-date"
               value={values.date}
               // Incomplete while typing: keep the last full date.
               onValueChange={(date) => date !== '' && set({ date })}
             />
-          </div>
+          </Field>
         </div>
 
         {values.kind === 'expense' && (
@@ -298,9 +317,9 @@ export function EntryForm({
           />
         )}
 
-        <div className="grid gap-1.5">
-          <Label htmlFor="entry-repeat">Repetição</Label>
-          <div className="flex flex-wrap items-center gap-2">
+        <Field>
+          <FieldLabel htmlFor="entry-repeat">Repetição</FieldLabel>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <RepeatField
               id="entry-repeat"
               date={values.date}
@@ -330,11 +349,11 @@ export function EntryForm({
               salvar; mudar o mês move o início da repetição.
             </p>
           )}
-        </div>
+        </Field>
 
         <div className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0">
-          <div className="grid gap-1.5">
-            <Label htmlFor="entry-account">{isTransfer ? 'Da conta' : 'Conta'}</Label>
+          <Field>
+            <FieldLabel htmlFor="entry-account">{isTransfer ? 'Da conta' : 'Conta'}</FieldLabel>
             <AccountSelect
               id="entry-account"
               banks={refs.banks}
@@ -342,10 +361,10 @@ export function EntryForm({
               value={values.accountId}
               onValueChange={(accountId) => set({ accountId })}
             />
-          </div>
+          </Field>
           {isTransfer && (
-            <div className="grid gap-1.5">
-              <Label htmlFor="entry-to-account">Para a conta</Label>
+            <Field>
+              <FieldLabel htmlFor="entry-to-account">Para a conta</FieldLabel>
               <AccountSelect
                 id="entry-to-account"
                 banks={refs.banks}
@@ -353,15 +372,15 @@ export function EntryForm({
                 value={values.toAccountId}
                 onValueChange={(toAccountId) => set({ toAccountId })}
               />
-            </div>
+            </Field>
           )}
         </div>
       </fieldset>
 
       {!isTransfer && (
         <div className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0">
-          <div className="grid gap-1.5">
-            <Label htmlFor="entry-category">Categoria</Label>
+          <Field>
+            <FieldLabel htmlFor="entry-category">Categoria</FieldLabel>
             <CategorySelect
               id="entry-category"
               categories={refs.categories.filter((c) => !c.archived || c.id === values.categoryId)}
@@ -369,18 +388,18 @@ export function EntryForm({
               value={values.categoryId}
               onValueChange={changeCategory}
             />
-          </div>
+          </Field>
           {/* Budget groups budget spending only: an income never has one. */}
           {values.kind === 'expense' && (
-            <div className="grid gap-1.5">
-              <Label htmlFor="entry-budget-group">Grupo</Label>
+            <Field>
+              <FieldLabel htmlFor="entry-budget-group">Grupo</FieldLabel>
               <BudgetGroupSelect
                 id="entry-budget-group"
                 budgetGroups={refs.budgetGroups}
                 value={values.budgetGroup}
                 onValueChange={(budgetGroup) => set({ budgetGroup })}
               />
-            </div>
+            </Field>
           )}
         </div>
       )}

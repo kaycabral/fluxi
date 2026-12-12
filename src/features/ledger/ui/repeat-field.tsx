@@ -22,6 +22,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  FieldLegend,
+  FieldSet,
   Input,
   Label,
   RadioGroup,
@@ -312,8 +314,8 @@ function CustomRepeatDialog({
               ))}
             </RadioGroup>
           )}
-          <fieldset className="grid gap-3">
-            <legend className="mb-2 text-sm">Termina em</legend>
+          <FieldSet className="gap-0">
+            <FieldLegend variant="label">Termina em</FieldLegend>
             <RadioGroup
               aria-label="Termina em"
               value={ends}
@@ -360,7 +362,7 @@ function CustomRepeatDialog({
                 <span className="text-muted-foreground text-sm">ocorrências</span>
               </div>
             </RadioGroup>
-          </fieldset>
+          </FieldSet>
           {error !== null && (
             <p role="alert" className="text-destructive text-sm">
               {error}

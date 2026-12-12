@@ -14,6 +14,8 @@ import {
   Button,
   Checkbox,
   cn,
+  Field,
+  FieldLabel,
   Input,
   Label,
   SegmentedControl,
@@ -129,8 +131,8 @@ export function TagsField({
   }
 
   return (
-    <div className="grid gap-1.5">
-      <Label htmlFor="entry-tags">Tags</Label>
+    <Field>
+      <FieldLabel htmlFor="entry-tags">Tags</FieldLabel>
       <div className="relative">
         <Input
           id="entry-tags"
@@ -200,7 +202,7 @@ export function TagsField({
           ))}
         </div>
       )}
-    </div>
+    </Field>
   )
 }
 

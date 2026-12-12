@@ -138,6 +138,27 @@ export type Entry = {
    * information next to the description, which is never replaced by it.
    */
   merchantName: string | null
+  /**
+   * The other side of a bank transfer (Pix, TED, boleto): who received an
+   * outgoing one, who paid an incoming one. Extra information, like the merchant.
+   */
+  counterpartyName?: string | null
+}
+
+/** Who the bank says this entry was with: the merchant, else the transfer's other side. */
+export function counterpartyOf(
+  entry: Pick<Entry, 'merchantName' | 'counterpartyName'>,
+): string | null {
+  return entry.merchantName ?? entry.counterpartyName ?? null
+}
+
+/** How the form names {@link counterpartyOf}: "Estabelecimento", or "Para"/"De" for a transfer's other side. */
+export function counterpartyLabel(
+  entry: Pick<Entry, 'merchantName' | 'counterpartyName' | 'amountCents'>,
+): string | null {
+  if (entry.merchantName !== null) return 'Estabelecimento'
+  if ((entry.counterpartyName ?? null) === null) return null
+  return entry.amountCents < 0 ? 'Para' : 'De'
 }
 
 export type EntryPart = {

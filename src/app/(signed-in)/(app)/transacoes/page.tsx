@@ -22,6 +22,16 @@ export default async function SearchPage() {
   const data = await loadLedgerData(scope, ALL_TIME, todayIso())
 
   return (
-    <Main>{data.ok ? <SearchView data={data.data} today={todayIso()} /> : <Unavailable />}</Main>
+    <Main>
+      {data.ok ? (
+        <SearchView
+          data={data.data}
+          today={todayIso()}
+          filtersOwner={`${scope.userId}:${scope.spaceId}`}
+        />
+      ) : (
+        <Unavailable />
+      )}
+    </Main>
   )
 }

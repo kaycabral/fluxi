@@ -1,7 +1,7 @@
 import { parseBRLInput } from '@cbrl/br/money'
 import { centsToInput, formatMoney, isoDate, monthLabel } from './format'
 import type { Month } from './month'
-import { amountFor, dayFor, installmentShares, sortParts } from './occurrence'
+import { amountFor, dayFor, installmentShares, sortParts, type Landing } from './occurrence'
 import { entryFieldsSchema, firstIssue, type EntryFields } from './schemas'
 import { sameSplit, type OccurrencePatch } from './scoped-edit'
 import type {
@@ -57,6 +57,10 @@ export type EditTarget = {
   parts: readonly EntryPart[]
   overrides: readonly EntryOverride[]
   month: Month | null
+  /** The occurrence opened from a list (its "Pago" lives in the form). */
+  landing?: Landing
+  /** `YYYY-MM-DD` that occurrence was marked paid/received; null = not yet. */
+  paidOn?: string | null
 }
 
 export const DEFAULT_PARTS: readonly PartDraft[] = [

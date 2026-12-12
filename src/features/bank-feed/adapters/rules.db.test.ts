@@ -90,6 +90,7 @@ const tx = (externalId: string, over: Partial<FeedTransactionRow> = {}): FeedTra
   billMonth: null,
   merchantName: null,
   merchantCategory: null,
+  counterpartyName: null,
   ...over,
 })
 
@@ -219,6 +220,20 @@ describe('merchant is extra information (Postgres)', () => {
     expect((await entryOf('a'))?.categoryId).toBe(bakery)
     expect((await entryOf('b'))?.categoryId).toBe(market)
     expect((await entryOf('c'))?.categoryId).toBeNull()
+  })
+
+  it("keeps a transfer's counterparty name and updates it on the next sync", async () => {
+    await feed(ana, checkingFeed, [tx('pix', { description: 'Pix enviado' })])
+    await map(ana, 'acc-checking', checkingId)
+    await materialize()
+    const info = () => sql<{ counterpartyName: string | null; merchantName: string | null }>`
+      select counterparty_name, merchant_name from entry_bank_info where space_id = ${ana.spaceId}`
+    expect(await info()).toEqual([{ counterpartyName: null, merchantName: null }])
+    // A later sync that brings the name (as the backfill does) fills it in.
+    await feed(ana, checkingFeed, [
+      tx('pix', { description: 'Pix enviado', counterpartyName: 'Maria da Silva' }),
+    ])
+    expect(await info()).toEqual([{ counterpartyName: 'Maria da Silva', merchantName: null }])
   })
 
   it('rejects a rule with both keys or none', async () => {

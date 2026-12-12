@@ -1,7 +1,7 @@
 import type { EditTarget } from './entry-form'
 import { diffMonths, monthRange, type Month } from './month'
 import type { Landing } from './occurrence'
-import type { OccurrencePayment } from './payments'
+import { paymentFor, type OccurrencePayment } from './payments'
 import { firstLandingMonth, projectMonths, type FeedRule, type MonthResult } from './projection'
 import type { Account, Bank, BudgetGroup, Category, Entry, EntryOverride, EntryPart } from './types'
 
@@ -65,7 +65,7 @@ export function projectSpan(data: LedgerData, from: Month, to: Month): MonthResu
 
 /** The sheet target for the occurrence a landing belongs to. */
 export function targetFor(
-  data: Pick<LedgerData, 'parts' | 'overrides'>,
+  data: Pick<LedgerData, 'parts' | 'overrides'> & { payments?: readonly OccurrencePayment[] },
   landing: Landing,
 ): EditTarget {
   const id = landing.entry.id
@@ -74,6 +74,11 @@ export function targetFor(
     parts: data.parts.filter((p) => p.entryId === id),
     overrides: data.overrides.filter((o) => o.entryId === id),
     month: landing.competence,
+    landing,
+    paidOn:
+      data.payments === undefined
+        ? undefined
+        : (paymentFor(landing, data.payments)?.paidOn ?? null),
   }
 }
 

@@ -149,7 +149,7 @@ test.describe('bank feed in the ledger', () => {
     await snap(page, 'ui4-transacoes')
     // Scoped to the row: the text can also live in a hidden page kept by
     // Cache Components (<Activity>), which made a page-wide locator ambiguous.
-    await row.getByRole('button', { name: 'Padaria Feed E2E', exact: true }).click()
+    await row.getByRole('button', { name: /Padaria Feed E2E/ }).click()
     const sheet = page.getByRole('dialog', { name: 'Editar transação' })
     await expect(
       sheet.getByText('Vem do banco: valor, data e conta não podem ser alterados.'),

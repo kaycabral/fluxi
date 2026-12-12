@@ -2,6 +2,7 @@
 
 import { accountLabel } from '@/features/ledger/core/account-filter'
 import { dueDateLabel } from '@/features/ledger/core/format'
+import { budgetGroupTint } from '@/features/ledger/core/labels'
 import {
   BILLS_COUNT_CLASS,
   BILLS_PREVIEW,
@@ -33,6 +34,7 @@ import {
 } from '@cbrl/design'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { CategoryIcon } from '../category-icon'
 import { useLedgerUi } from '../ledger-shell'
 import { Money } from '../money'
 import { PayButton } from '../paid-controls'
@@ -80,8 +82,16 @@ function BillList({
           return (
             <li
               key={`${entry.id}:${landing.competence}:${landing.part?.id ?? ''}`}
-              className="flex items-center gap-2 py-2"
+              className={cn(
+                '-mx-2 flex items-center gap-2 rounded-md px-2 py-2',
+                budgetGroupTint(entry.budgetGroup, data.budgetGroups),
+              )}
             >
+              <CategoryIcon
+                categoryId={entry.categoryId}
+                categories={data.categories}
+                className="size-7 rounded-md text-sm [&_svg]:size-3.5"
+              />
               <span
                 className={cn(
                   'w-14 shrink-0 text-xs tabular-nums',

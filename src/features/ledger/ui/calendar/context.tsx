@@ -15,7 +15,8 @@ export type CalendarContextValue = {
   data: LedgerData
   view: CalendarViewMode
   date: string
-  account: string
+  /** The filters in the URL (`calendarFilterParams`), carried by every calendar link. */
+  filters: string
   today: string
   prefs: CalendarPrefs
   cells: ReadonlyMap<string, DayCell>
@@ -41,12 +42,12 @@ export function useCalendar(): CalendarContextValue {
 /** Fired when "Hoje" is pressed, so views can re-reveal today even if the URL didn't change. */
 export const CALENDAR_TODAY_EVENT = 'fluxi:calendar-today'
 
-/** `/calendario?modo=…&data=…&conta=…`; no `data` means today. */
-export function calendarHref(view: CalendarViewMode, date: string | null, account: string) {
+/** `/calendario?modo=…&data=…&banco=…`; no `data` means today; `filters` from `calendarFilterParams`. */
+export function calendarHref(view: CalendarViewMode, date: string | null, filters: string) {
   const params = new URLSearchParams({ modo: VIEW_SLUGS[view] })
   if (date !== null) params.set('data', date)
-  if (account !== '') params.set('conta', account)
-  return `/calendario?${params.toString()}` as const
+  const rest = filters === '' ? '' : `&${filters}`
+  return `/calendario?${params.toString()}${rest}` as const
 }
 
 /** The landings a day shows under the prefs: paid ones only when "Mostrar pagos" is on. */

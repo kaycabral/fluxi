@@ -7,6 +7,7 @@ import {
 import { markPaidAction, unmarkPaidAction } from '@/features/ledger/adapters/actions/payments'
 import { DEFAULT_CALENDAR_PREFS, type CalendarPrefs } from '@/features/ledger/core/calendar-prefs'
 import type { CalendarViewMode } from '@/features/ledger/core/calendar-views'
+import { EMPTY_SEARCH_QUERY, type SearchQuery } from '@/features/ledger/core/search'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
@@ -52,7 +53,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 type Options = {
   view?: CalendarViewMode
   date?: string
-  account?: string
+  query?: Partial<SearchQuery>
   data?: ReturnType<typeof sampleData>
   prefs?: Partial<CalendarPrefs>
 }
@@ -60,7 +61,7 @@ type Options = {
 function renderCalendar({
   view = 'month',
   date = '2026-12-15',
-  account = '',
+  query = {},
   data = sampleData(),
   prefs = {},
 }: Options = {}) {
@@ -70,7 +71,7 @@ function renderCalendar({
         data={data}
         view={view}
         date={date}
-        account={account}
+        query={{ ...EMPTY_SEARCH_QUERY, ...query }}
         today="2026-12-15"
         prefs={{ ...DEFAULT_CALENDAR_PREFS, view, ...prefs }}
       />
@@ -174,7 +175,7 @@ describe('CalendarView · month', () => {
   })
 
   it('links today and the previous/next month, keeping the account', () => {
-    renderCalendar({ account: IDS.nucc })
+    renderCalendar({ query: { accounts: [IDS.nucc] } })
     expect(screen.getByRole('link', { name: 'Hoje' })).toHaveAttribute(
       'href',
       `/calendario?modo=mes&conta=${IDS.nucc}`,
@@ -187,6 +188,30 @@ describe('CalendarView · month', () => {
       'href',
       `/calendario?modo=mes&data=2026-11-01&conta=${IDS.nucc}`,
     )
+  })
+
+  it('lists only what the filters keep, with the same filters on every link', async () => {
+    renderCalendar({ query: { kind: 'income' } })
+    expect(
+      screen.queryByRole('button', { name: /^(?!Marcar|Desmarcar).*Luz/ }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Hoje' })).toHaveAttribute(
+      'href',
+      '/calendario?modo=mes&tipo=income',
+    )
+    await userEvent.click(screen.getAllByRole('button', { name: /^Filtros/ })[0] ?? document.body)
+    expect(screen.queryByRole('menuitem', { name: /^Período/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: /^Banco/ })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('menuitem', { name: /^Tipo/ }))
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Saídas' }))
+    expect(push).toHaveBeenLastCalledWith('/calendario?modo=mes&data=2026-12-15&tipo=expense', {
+      scroll: false,
+    })
+    await userEvent.click(screen.getAllByRole('button', { name: /^Filtros/ })[0] ?? document.body)
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Limpar filtros' }))
+    expect(push).toHaveBeenLastCalledWith('/calendario?modo=mes&data=2026-12-15', {
+      scroll: false,
+    })
   })
 
   it('moves one month per wheel gesture', () => {
@@ -227,7 +252,9 @@ describe('CalendarView · month', () => {
     // 150px / 5 rows → 30px a day: one line, so the 15th (Luz + Extra) shows "Mais 2".
     await userEvent.click(within(dayGroup(15)).getByRole('button', { name: /^Mais \d$/ }))
     const card = await screen.findByLabelText('Transações de 2026-12-15')
-    expect(within(card).getByRole('button', { name: /Luz/ })).toBeInTheDocument()
+    expect(
+      within(card).getByRole('button', { name: /^(?!Marcar|Desmarcar).*Luz/ }),
+    ).toBeInTheDocument()
     await userEvent.click(within(card).getByRole('button', { name: 'Criar neste dia' }))
     expect(await screen.findByRole('form', { name: 'Criar transação' })).toHaveTextContent(
       'terça-feira, 15 de dezembro',
@@ -238,7 +265,7 @@ describe('CalendarView · month', () => {
 describe('CalendarView · event popup', () => {
   it('shows the details of an occurrence and edits it in the sheet', async () => {
     renderCalendar()
-    await userEvent.click(screen.getByRole('button', { name: /Luz/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^(?!Marcar|Desmarcar).*Luz/ }))
     const details = await screen.findByLabelText('Detalhes de Luz')
     expect(details).toHaveTextContent('terça-feira, 15 de dezembro · Todo mês')
     expect(details).toHaveTextContent('-R$ 260,00')
@@ -338,7 +365,7 @@ describe('CalendarView · event popup', () => {
     )
     expect(toast.success).toHaveBeenCalledWith('Transação excluída.')
 
-    await userEvent.click(screen.getByRole('button', { name: /Luz/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^(?!Marcar|Desmarcar).*Luz/ }))
     await userEvent.click(
       within(await screen.findByLabelText('Detalhes de Luz')).getByRole('button', {
         name: 'Excluir transação',
@@ -364,7 +391,7 @@ describe('CalendarView · event popup', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Não encontrado.'))
     await userEvent.click(screen.getByRole('button', { name: 'Fechar' }))
 
-    await userEvent.click(screen.getByRole('button', { name: /Luz/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^(?!Marcar|Desmarcar).*Luz/ }))
     await userEvent.click(
       within(await screen.findByLabelText('Detalhes de Luz')).getByRole('button', {
         name: 'Excluir transação',
@@ -482,7 +509,7 @@ describe('CalendarView · drag to another day', () => {
   it('asks the scope of a recurring entry and reports a refused move', async () => {
     vi.mocked(changeDayAction).mockResolvedValue({ ok: false, error: 'Não deu.' })
     renderCalendar()
-    drag(screen.getByRole('button', { name: /Luz/ }), 20)
+    drag(screen.getByRole('button', { name: /^(?!Marcar|Desmarcar).*Luz/ }), 20)
     const dialog = await screen.findByRole('dialog', { name: 'Aplicar a mudança em…' })
     expect(dialog).toHaveTextContent('Luz em dez/26: dia 15 → 20')
     await userEvent.click(within(dialog).getByLabelText(/Só este mês/))
@@ -499,7 +526,7 @@ describe('CalendarView · drag to another day', () => {
     fireEvent.dragOver(november, { dataTransfer: transfer() })
     fireEvent.drop(november, { dataTransfer: transfer() })
     fireEvent.dragEnd(chip)
-    drag(screen.getByRole('button', { name: /Luz/ }), 20)
+    drag(screen.getByRole('button', { name: /^(?!Marcar|Desmarcar).*Luz/ }), 20)
     const dialog = await screen.findByRole('dialog', { name: 'Aplicar a mudança em…' })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
     expect(changeDayAction).not.toHaveBeenCalled()
@@ -548,7 +575,9 @@ describe('CalendarView · views and preferences', () => {
       }),
     })
     expect(screen.getByText('DOM.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Luz/ })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /^(?!Marcar|Desmarcar).*Luz/ }),
+    ).not.toBeInTheDocument()
     const menu = () => userEvent.click(screen.getByRole('button', { name: 'Visualização: Mês' }))
 
     await menu()
@@ -567,7 +596,7 @@ describe('CalendarView · views and preferences', () => {
     await userEvent.click(
       await screen.findByRole('menuitemcheckbox', { name: 'Mostrar ignorados' }),
     )
-    const ignored = screen.getByRole('button', { name: /Luz/ })
+    const ignored = screen.getByRole('button', { name: /^(?!Marcar|Desmarcar).*Luz/ })
     expect(ignored).toHaveClass('line-through')
     expect(screen.queryByRole('button', { name: /Buffet/ })).not.toBeInTheDocument()
     await userEvent.click(ignored)
@@ -615,7 +644,9 @@ describe('CalendarView · views and preferences', () => {
     renderCalendar({ view: 'week', date: '2026-12-15', prefs: { weekends: false } })
     expect(screen.getByRole('heading', { level: 1, name: 'Dezembro de 2026' })).toBeInTheDocument()
     expect(screen.queryByText('DOM.')).not.toBeInTheDocument()
-    expect(within(dayGroup(15)).getByRole('button', { name: /Luz/ })).toBeInTheDocument()
+    expect(
+      within(dayGroup(15)).getByRole('button', { name: /^(?!Marcar|Desmarcar).*Luz/ }),
+    ).toBeInTheDocument()
     expect(screen.getByText('15')).toHaveAttribute('aria-current', 'date')
     await userEvent.click(emptyPartOf(16))
     expect(await screen.findByRole('form', { name: 'Criar transação' })).toHaveTextContent(
@@ -723,7 +754,9 @@ describe('CalendarView · views and preferences', () => {
       'href',
       '/calendario?modo=programacao&data=2027-12-01',
     )
-    await userEvent.click(within(rows[0] ?? document.body).getByRole('button', { name: /Luz/ }))
+    await userEvent.click(
+      within(rows[0] ?? document.body).getByRole('button', { name: /^(?!Marcar|Desmarcar).*Luz/ }),
+    )
     expect(await screen.findByLabelText('Detalhes de Luz')).toBeInTheDocument()
   })
 

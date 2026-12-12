@@ -73,7 +73,7 @@ export function chipCapacity(rowPx: number | null): number {
  * the rest; the mouse wheel moves to the previous/next month.
  */
 export function MonthGrid() {
-  const { date, account, prefs, today } = useCalendar()
+  const { date, filters, prefs, today } = useCalendar()
   const router = useRouter()
   const month = date.slice(0, 7)
   const weeks = monthWeeks(month).map((week) =>
@@ -109,7 +109,7 @@ export function MonthGrid() {
     const step = state.delta > 0 ? 1 : -1
     state.delta = 0
     state.lockedUntil = now + 450
-    router.push(calendarHref('month', shiftDate('month', date, step), account), { scroll: false })
+    router.push(calendarHref('month', shiftDate('month', date, step), filters), { scroll: false })
   }
 
   const weekdayLabels = (weeks[0] ?? []).map((day) => WEEKDAY_SHORT[weekdayOf(day)])

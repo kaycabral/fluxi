@@ -1,6 +1,5 @@
 'use client'
 
-import { bankFilter } from '@/features/ledger/core/account-filter'
 import {
   type ActiveFilter,
   type KindFilter,
@@ -56,9 +55,10 @@ export function SearchFiltersMenu({
   data,
   query,
   chips,
-  today,
+  calendar = false,
+  today = '',
   range,
-  selecting,
+  selecting = false,
   onToggleSelecting,
   onChange,
   onClear,
@@ -67,11 +67,13 @@ export function SearchFiltersMenu({
   query: SearchQuery
   /** Filters in use (search text aside). */
   chips: readonly ActiveFilter[]
-  today: string
+  /** The calendar's menu: no order, period nor "Selecionar" (the calendar picks the dates). */
+  calendar?: boolean
+  today?: string
   /** Bounds of the custom period's date pickers. */
-  range: { min: string; max: string }
-  selecting: boolean
-  onToggleSelecting: () => void
+  range?: { min: string; max: string }
+  selecting?: boolean
+  onToggleSelecting?: () => void
   onChange: (patch: Partial<SearchQuery>) => void
   onClear: () => void
 }) {
@@ -82,7 +84,17 @@ export function SearchFiltersMenu({
   const tags = distinctTags(data.entries)
   const periodChip = chips.find((c) => c.key === 'period')?.label
 
-  const filters: FilterMenuFilter[] = [
+  // Live accounts of the chosen banks (every bank when none), grouped by bank.
+  const accountOptions = (banks: readonly string[]) =>
+    data.banks
+      .filter((bank) => banks.length === 0 || banks.includes(bank.id))
+      .flatMap((bank) =>
+        data.accounts
+          .filter((a) => a.bankId === bank.id && !a.archived)
+          .map((a) => ({ value: a.id, label: a.name, group: bank.name })),
+      )
+
+  const all: FilterMenuFilter[] = [
     {
       key: 'sort',
       label: 'Ordenar por',
@@ -98,9 +110,9 @@ export function SearchFiltersMenu({
       label: 'Período',
       from: query.from,
       to: query.to,
-      presets: periodPresets(today),
-      min: range.min,
-      max: range.max,
+      presets: calendar ? [] : periodPresets(today),
+      min: range?.min,
+      max: range?.max,
       onChange: (from, to) => onChange({ from, to }),
     },
     {
@@ -113,19 +125,29 @@ export function SearchFiltersMenu({
       },
     },
     {
-      key: 'account',
-      label: 'Banco ou conta',
-      value: query.account,
-      options: [
-        { value: '', label: 'Todas as contas' },
-        ...data.banks.flatMap((bank) => [
-          { value: bankFilter(bank.id), label: `${bank.name} (todas)`, group: bank.name },
-          ...data.accounts
-            .filter((a) => a.bankId === bank.id && !a.archived)
-            .map((a) => ({ value: a.id, label: a.name, group: bank.name })),
-        ]),
-      ],
-      onChange: (account: string) => onChange({ account }),
+      key: 'banks',
+      kind: 'multi',
+      label: 'Banco',
+      allLabel: 'Todos os bancos',
+      values: query.banks,
+      options: data.banks.map((bank) => ({ value: bank.id, label: bank.name })),
+      // A bank left out takes its accounts out of the account filter too.
+      onChange: (banks: string[]) =>
+        onChange({
+          banks,
+          accounts: query.accounts.filter((id) =>
+            accountOptions(banks).some((o) => o.value === id),
+          ),
+        }),
+    },
+    {
+      key: 'accounts',
+      kind: 'multi',
+      label: 'Conta',
+      allLabel: 'Todas as contas',
+      values: query.accounts,
+      options: accountOptions(query.banks),
+      onChange: (accounts: string[]) => onChange({ accounts }),
     },
     {
       key: 'money',
@@ -186,6 +208,8 @@ export function SearchFiltersMenu({
     },
   ]
 
+  const filters = calendar ? all.filter((f) => f.key !== 'sort' && f.key !== 'period') : all
+
   return (
     <FilterMenu
       filters={filters}
@@ -194,10 +218,12 @@ export function SearchFiltersMenu({
       // A custom range reads as its chip, as the rest of the screen shows it.
       labels={periodChip === undefined ? undefined : { range: () => periodChip }}
       leading={
-        <DropdownMenuItem onSelect={onToggleSelecting}>
-          {selecting ? <X /> : <ListChecks />}
-          {selecting ? 'Concluir seleção' : 'Selecionar'}
-        </DropdownMenuItem>
+        onToggleSelecting === undefined ? undefined : (
+          <DropdownMenuItem onSelect={onToggleSelecting}>
+            {selecting ? <X /> : <ListChecks />}
+            {selecting ? 'Concluir seleção' : 'Selecionar'}
+          </DropdownMenuItem>
+        )
       }
     />
   )

@@ -47,9 +47,10 @@ import {
 import { useState, useTransition } from 'react'
 import { toast } from 'sonner'
 import { BANK_MARK_LABEL, BankMark } from '../bank-mark'
+import { CategoryIcon } from '../category-icon'
 import { useLedgerUi } from '../ledger-shell'
 import { toneOf } from '../money'
-import { paidMessage } from '../paid-controls'
+import { paidMessage, PaidToggle } from '../paid-controls'
 import { POPUP_CLASS, POPUP_PLACEMENT, useCalendar, usePopupSide } from './context'
 
 /** "Aluguel" or "Salário · Adiantamento". */
@@ -103,7 +104,7 @@ export function EventChip({
   const movable = !skipped && isMovable(landing)
   const amount = formatAmountFromCents(chipCents(landing))
 
-  return (
+  const popover = (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
@@ -131,11 +132,10 @@ export function EventChip({
           )}
         >
           {variant === 'row' && (
-            <span
-              className={cn(
-                'size-2.5 shrink-0 rounded-full',
-                entryColor(landing, data.budgetGroups),
-              )}
+            <CategoryIcon
+              categoryId={landing.entry.categoryId}
+              categories={data.categories}
+              className="size-7 rounded-md text-sm [&_svg]:size-3.5"
             />
           )}
           {status === 'paid' && (
@@ -173,6 +173,38 @@ export function EventChip({
         <EventDetails landing={landing} skipped={skipped} onClose={() => setOpen(false)} />
       </PopoverContent>
     </Popover>
+  )
+  if (variant === 'chip') return popover
+  return (
+    <RowFrame landing={landing} skipped={skipped}>
+      {popover}
+    </RowFrame>
+  )
+}
+
+/** Lists (schedule, day panel): the row tinted by its budget group and, beside it, "Pago" in one tap. */
+function RowFrame({
+  landing,
+  skipped,
+  children,
+}: {
+  landing: Landing
+  skipped: boolean
+  children: React.ReactNode
+}) {
+  const { data } = useCalendar()
+  return (
+    <div
+      className={cn(
+        'flex min-w-0 items-center gap-1 rounded-md',
+        !skipped && budgetGroupTint(landing.entry.budgetGroup, data.budgetGroups),
+      )}
+    >
+      <div className="min-w-0 flex-1">{children}</div>
+      {!skipped && (
+        <PaidToggle landing={landing} paid={paymentFor(landing, data.payments) !== undefined} />
+      )}
+    </div>
   )
 }
 

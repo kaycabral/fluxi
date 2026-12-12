@@ -209,8 +209,8 @@ describe('searchOccurrences', () => {
     // The bank's merchant is searchable too.
     expect(count({ text: 'veneza' })).toBe(1)
     expect(count({ kind: 'transfer' })).toBe(3)
-    expect(count({ account: 'nucc' })).toBe(6)
-    expect(count({ account: 'b:btg' })).toBe(12)
+    expect(count({ accounts: ['nucc'] })).toBe(6)
+    expect(count({ banks: ['btg'] })).toBe(12)
     expect(count({ category: 'g:Contas' })).toBe(6)
     expect(count({ category: 'cat-net' })).toBe(3)
     expect(count({ budgetGroup: 'comfort' })).toBe(3)
@@ -255,7 +255,11 @@ describe('searchOccurrences', () => {
   })
 
   it('values a transfer inside the filtered accounts', () => {
-    const toNubank = searchOccurrences(months, { ...base, kind: 'transfer', account: 'nucc' }, ctx)
+    const toNubank = searchOccurrences(
+      months,
+      { ...base, kind: 'transfer', accounts: ['nucc'] },
+      ctx,
+    )
     expect(toNubank.every((o) => o.valueCents === 40000)).toBe(true)
     const unfiltered = searchOccurrences(months, { ...base, kind: 'transfer' }, ctx)
     expect(unfiltered.every((o) => o.valueCents === 0)).toBe(true)
@@ -299,8 +303,8 @@ describe('searchOccurrences by money bucket', () => {
     months: ['2026-12'],
   })
   const query = EMPTY_SEARCH_QUERY
-  const run = (money: SearchQuery['money'], account = '') =>
-    searchOccurrences(bucketMonths, { ...query, money, account }, bucketCtx).map((o) => [
+  const run = (money: SearchQuery['money'], accounts: string[] = []) =>
+    searchOccurrences(bucketMonths, { ...query, money, accounts }, bucketCtx).map((o) => [
       o.landing.entry.id,
       o.valueCents,
     ])
@@ -327,11 +331,11 @@ describe('searchOccurrences by money bucket', () => {
   })
 
   it('intersects the bucket with the account filter', () => {
-    expect(searchAccountIds({ account: 'b:btg', money: 'benefit' }, bucketCtx.accounts)).toEqual([
-      'va',
-    ])
-    expect(searchAccountIds({ account: '', money: '' }, bucketCtx.accounts)).toBeNull()
-    expect(run('available', 'va')).toEqual([])
+    expect(
+      searchAccountIds({ banks: ['btg'], accounts: [], money: 'benefit' }, bucketCtx.accounts),
+    ).toEqual(['va'])
+    expect(searchAccountIds({ banks: [], accounts: [], money: '' }, bucketCtx.accounts)).toBeNull()
+    expect(run('available', ['va'])).toEqual([])
   })
 
   it('shows the bucket as a filter chip', () => {
@@ -354,7 +358,7 @@ describe('activeFilters', () => {
         ...base,
         text: 'luz',
         kind: 'income',
-        account: 'b:nu',
+        banks: ['nu'],
         category: 'g:Contas',
         budgetGroup: 'comfort',
         tag: 'x',
@@ -371,11 +375,32 @@ describe('activeFilters', () => {
       '#x',
       'Pagos',
     ])
-    const more = activeFilters({ ...base, account: 'cc', category: 'cat-net' }, ctx)
-    expect(more.map((c) => c.label)).toEqual(['BTG · Conta', 'Internet'])
+    const more = activeFilters({ ...base, accounts: ['cc'], category: 'cat-net' }, ctx)
+    expect(more.map((c) => c.label)).toEqual(['Conta', 'Internet'])
     expect(
-      activeFilters({ ...base, account: 'b:x', category: 'x' }, ctx).map((c) => c.label),
+      activeFilters({ ...base, banks: ['x'], category: 'x' }, ctx).map((c) => c.label),
     ).toEqual(['–', '–'])
+  })
+})
+
+describe('bank and account multi-selects', () => {
+  it('keep several banks, one account, or all but one bank', () => {
+    const ids = (q: { banks?: string[]; accounts?: string[] }) =>
+      searchAccountIds({ banks: [], accounts: [], money: '', ...q }, ctx.accounts)
+    expect(ids({})).toBeNull()
+    expect(ids({ banks: ['btg', 'nu'] })?.sort()).toEqual(ctx.accounts.map((a) => a.id).sort())
+    expect(ids({ accounts: ['nucc'] })).toEqual(['nucc'])
+    expect(ids({ banks: ['nu'] })).not.toContain('cc')
+  })
+
+  it('round-trip through the URL, reading old bank links', () => {
+    const query = { ...EMPTY_SEARCH_QUERY, banks: ['nu', 'btg'], accounts: ['cc'] }
+    const back = parseSearchParams(new URLSearchParams(searchParamsOf(query)))
+    expect(back).toEqual(query)
+    expect(searchParamsOf(query)).toBe('banco=nu%2Cbtg&conta=cc')
+    const old = parseSearchParams(new URLSearchParams('conta=b:nu'))
+    expect(old.banks).toEqual(['nu'])
+    expect(old.accounts).toEqual([])
   })
 })
 

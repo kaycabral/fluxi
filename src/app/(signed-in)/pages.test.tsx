@@ -148,12 +148,12 @@ vi.mock('@/features/ledger/ui/calendar-view', () => ({
   CalendarView: (props: {
     view: string
     date: string
-    account: string
+    query: { accounts: readonly string[] }
     today: string
     prefs: { view: string; weekends: boolean }
   }) => (
     <p>
-      calendar {`${props.view} ${props.date}/${props.account}@${props.today}`}
+      calendar {`${props.view} ${props.date}/${props.query.accounts.join(',')}@${props.today}`}
       {props.prefs.weekends ? '' : ' sem fins de semana'}
     </p>
   ),
@@ -274,7 +274,7 @@ describe('painel pages', () => {
     expect(screen.getByText('dashboard 2@2026-12-15 [Nubank]')).toBeInTheDocument()
   })
 
-  it('calendar reads view, date and account from the URL and loads what the view needs', async () => {
+  it('calendar reads view, date and filters from the URL and loads what the view needs', async () => {
     render(
       await CalendarPage({
         searchParams: Promise.resolve({ modo: 'semana', data: ['2027-02-27'], conta: 'abc' }),

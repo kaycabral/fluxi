@@ -56,6 +56,7 @@ export function DayPanel({ date, onClose }: { date: string; onClose: () => void 
             key={`${landing.entry.id}-${landing.part?.id ?? 'whole'}-${String(skipped)}-${index}`}
             landing={landing}
             skipped={skipped}
+            variant="row"
           />
         ))}
         {items.length === 0 && (

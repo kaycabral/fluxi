@@ -372,7 +372,7 @@ describe('CalendarView · event popup', () => {
       }),
     )
     const dialog = await screen.findByRole('dialog', { name: /Excluir/ })
-    await userEvent.click(within(dialog).getByLabelText(/Só este mês/))
+    await userEvent.click(within(dialog).getByRole('radio', { name: /Só este mês/ }))
     await userEvent.click(within(dialog).getByRole('button', { name: /Excluir/ }))
     await waitFor(() =>
       expect(deleteEntryAction).toHaveBeenLastCalledWith({
@@ -512,7 +512,7 @@ describe('CalendarView · drag to another day', () => {
     drag(screen.getByRole('button', { name: /^(?!Marcar|Desmarcar).*Luz/ }), 20)
     const dialog = await screen.findByRole('dialog', { name: 'Aplicar a mudança em…' })
     expect(dialog).toHaveTextContent('Luz em dez/26: dia 15 → 20')
-    await userEvent.click(within(dialog).getByLabelText(/Só este mês/))
+    await userEvent.click(within(dialog).getByRole('radio', { name: /Só este mês/ }))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Aplicar' }))
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Não deu.'))
   })

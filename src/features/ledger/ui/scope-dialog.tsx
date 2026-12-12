@@ -9,9 +9,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Label,
-  RadioGroup,
-  RadioGroupItem,
+  RadioCard,
+  RadioCardGroup,
 } from '@cbrl/design'
 import { useState } from 'react'
 
@@ -74,33 +73,25 @@ export function ScopeDialog({
           <DialogTitle>{kind === 'edit' ? 'Aplicar a mudança em…' : 'Excluir em…'}</DialogTitle>
           <DialogDescription>{request?.description}</DialogDescription>
         </DialogHeader>
-        <RadioGroup
+        <RadioCardGroup
+          aria-label={kind === 'edit' ? 'Aplicar em' : 'Excluir em'}
           value={effective}
           onValueChange={(value) => {
             if (isScope(value)) setScope(value)
           }}
-          className="gap-2"
         >
           {OPTIONS[kind]
             .filter((option) => !(seriesOnly && option.value === 'one'))
             .map((option) => (
-              <Label
+              <RadioCard
                 key={option.value}
-                htmlFor={`scope-${option.value}`}
-                className="border-border hover:bg-muted/50 flex cursor-pointer items-start gap-3 rounded-md border p-3 font-normal"
-              >
-                <RadioGroupItem
-                  id={`scope-${option.value}`}
-                  value={option.value}
-                  className="mt-0.5"
-                />
-                <span className="grid gap-0.5">
-                  <span className="text-sm font-medium">{option.title}</span>
-                  <span className="text-muted-foreground text-xs">{option.hint}</span>
-                </span>
-              </Label>
+                id={`scope-${option.value}`}
+                value={option.value}
+                title={option.title}
+                description={option.hint}
+              />
             ))}
-        </RadioGroup>
+        </RadioCardGroup>
         <DialogFooter>
           <Button variant="outline" onClick={() => onResolve(null)}>
             Cancelar

@@ -4,16 +4,7 @@ import { saveBudgetVersionAction } from '@/features/ledger/adapters/actions/budg
 import type { Targets } from '@/features/ledger/core/budget'
 import { addMonths, monthRange, type Month } from '@/features/ledger/core/month'
 import type { BudgetVersion } from '@/features/ledger/core/types'
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Label,
-} from '@cbrl/design'
+import { CreateDialog, Label } from '@cbrl/design'
 import { useState } from 'react'
 import { MonthSelect } from '../selects'
 import { useAction } from './shared'
@@ -64,31 +55,23 @@ export function VersionStartDialog({
       },
     )
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>
-            {mode === 'create' ? 'Nova versão do orçamento' : 'Mudar início'}
-          </DialogTitle>
-          <DialogDescription>
-            {mode === 'create'
-              ? 'Use quando as proporções mudarem (aluguel, aumento, filho…). A nova versão começa com as metas que estão na tela; os meses anteriores continuam medidos pela versão deles.'
-              : 'A versão passa a valer a partir do mês escolhido, até a próxima versão começar.'}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-1.5">
-          <Label htmlFor="version-start">Vale a partir de</Label>
-          <MonthSelect id="version-start" months={options} value={month} onValueChange={setMonth} />
-        </div>
-        <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancelar
-          </Button>
-          <Button onClick={save} pending={pending}>
-            {mode === 'create' ? 'Criar versão' : 'Salvar'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <CreateDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={mode === 'create' ? 'Nova versão do orçamento' : 'Mudar início'}
+      description={
+        mode === 'create'
+          ? 'Use quando as proporções mudarem (aluguel, aumento, filho…). A nova versão começa com as metas que estão na tela; os meses anteriores continuam medidos pela versão deles.'
+          : 'A versão passa a valer a partir do mês escolhido, até a próxima versão começar.'
+      }
+      submitLabel={mode === 'create' ? 'Criar versão' : 'Salvar'}
+      pending={pending}
+      onSubmit={save}
+    >
+      <div className="grid gap-1.5">
+        <Label htmlFor="version-start">Vale a partir de</Label>
+        <MonthSelect id="version-start" months={options} value={month} onValueChange={setMonth} />
+      </div>
+    </CreateDialog>
   )
 }

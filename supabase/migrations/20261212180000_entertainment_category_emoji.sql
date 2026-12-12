@@ -1,4 +1,4 @@
--- Main categories with no emoji in Notion; the owner had them picked.
+-- Entretenimento had no emoji in Notion; the owner picked 🎬.
 CREATE OR REPLACE FUNCTION public.default_category_emoji(p_group_name text)
 RETURNS text
 LANGUAGE sql
@@ -20,10 +20,6 @@ AS $$
     WHEN 'Cuidados pessoais' THEN '💆'
     WHEN 'Investimentos' THEN '💰'
     WHEN 'Entretenimento' THEN '🎬'
-    WHEN 'Viagem' THEN '✈️'
-    WHEN 'Esportes' THEN '⚽'
-    WHEN 'Educação' THEN '📚'
-    WHEN 'Animais de estimação' THEN '🐾'
     WHEN 'Gastos diversos' THEN '📅'
     WHEN 'Serviços' THEN '🛠'
   END

@@ -143,7 +143,7 @@ test.describe('ledger critical flow', () => {
     await expect(
       page.getByRole('heading', { name: `${monthLabel(THIS_MONTH)} dia a dia` }),
     ).toBeVisible()
-    const thisMonthRow = page.getByRole('row', { name: /Aluguel E2E/ })
+    const thisMonthRow = page.getByRole('listitem').filter({ hasText: 'Aluguel E2E' })
     await expect(thisMonthRow).toContainText('-R$ 100')
 
     // Edit next month's occurrence with "Este e os próximos".
@@ -151,7 +151,7 @@ test.describe('ledger critical flow', () => {
     await expect(
       page.getByRole('heading', { name: `${monthLabel(NEXT_MONTH)} dia a dia` }),
     ).toBeVisible()
-    await page.getByRole('row', { name: /Aluguel E2E/ }).click()
+    await page.getByRole('button', { name: /Aluguel E2E/ }).click()
     const edit = page.getByRole('dialog', { name: 'Editar transação' })
     await expect(edit).toBeVisible()
     await expect(edit.getByLabel('Valor')).toHaveValue('100,00')
@@ -168,7 +168,9 @@ test.describe('ledger critical flow', () => {
     await expect(expensesCell(page, THIS_MONTH)).toHaveText('-100,00')
     await expect(expensesCell(page, NEXT_MONTH)).toHaveText('-150,00')
     await expect(expensesCell(page, LATER_MONTH)).toHaveText('-150,00')
-    await expect(page.getByRole('row', { name: /Aluguel E2E/ })).toContainText('-R$ 150')
+    await expect(page.getByRole('listitem').filter({ hasText: 'Aluguel E2E' })).toContainText(
+      '-R$ 150',
+    )
   })
 
   test('quick add on a calendar day, then pay it from its popup and see it in the week', async ({

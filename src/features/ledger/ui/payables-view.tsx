@@ -11,24 +11,9 @@ import {
   targetFor,
   type LedgerData,
 } from '@/features/ledger/core/view'
-import {
-  Badge,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  cn,
-  EmptyState,
-  Label,
-  Switch,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@cbrl/design'
+import { Badge, cn, EmptyState, Label, List, Switch, Typography } from '@cbrl/design'
 import { useMemo, useState } from 'react'
+import { CategoryIcon } from './category-icon'
 import { useLedgerUi } from './ledger-shell'
 import { Money } from './money'
 import { PayButton, UnpayButton } from './paid-controls'
@@ -49,94 +34,77 @@ function GroupTotals({ group }: { group: PayableGroup }) {
   return <p className="text-muted-foreground text-sm">{parts.join(' · ')}</p>
 }
 
-function GroupCard({ group, data }: { group: PayableGroup; data: LedgerData }) {
+function GroupSection({ group, data }: { group: PayableGroup; data: LedgerData }) {
   const { openEdit } = useLedgerUi()
   const label = (id: string | null) => accountLabel(id, data.accounts, data.banks)
   const headingId = `payables-${group.key}`
   return (
-    <Card>
-      <CardHeader className="flex flex-wrap items-baseline justify-between gap-2">
-        <CardTitle asChild>
-          <h2 id={headingId} className={cn(group.key === 'overdue' && 'text-destructive')}>
-            {group.label} <span className="text-muted-foreground">({group.items.length})</span>
-          </h2>
-        </CardTitle>
+    <section aria-labelledby={headingId} className="grid grid-cols-[minmax(0,1fr)] gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <Typography
+          variant="section"
+          as="h2"
+          id={headingId}
+          className={cn(group.key === 'overdue' && 'text-destructive')}
+        >
+          {group.label} <span className="text-muted-foreground">({group.items.length})</span>
+        </Typography>
         <GroupTotals group={group} />
-      </CardHeader>
-      <CardContent className="@container">
-        <Table aria-labelledby={headingId}>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Data</TableHead>
-              <TableHead>Descrição</TableHead>
-              <TableHead>Conta</TableHead>
-              <TableHead className="text-right">Valor</TableHead>
-              <TableHead className="text-right">
-                <span className="sr-only">Ação</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {group.items.map(({ landing, status, payment }, index) => {
-              const { entry } = landing
-              const installment = installmentLabel(landing)
-              return (
-                <TableRow
-                  key={`${entry.id}-${landing.competence}-${landing.part?.id ?? 'whole'}-${index}`}
-                  data-budget-group={entry.budgetGroup ?? undefined}
-                  className={budgetGroupTint(entry.budgetGroup, data.budgetGroups)}
-                >
-                  <TableCell
-                    className={cn('font-mono', status === 'overdue' && 'text-destructive')}
-                  >
-                    {shortDate(landing.month, landing.day)}
-                  </TableCell>
-                  <TableCell>
-                    <button
-                      type="button"
-                      className="hover:text-interactive flex items-center gap-1.5 text-left"
-                      onClick={() => openEdit(targetFor(data, landing))}
-                    >
-                      {entry.description}
-                      {landing.part !== null && (
-                        <Badge variant="outline">{landing.part.label}</Badge>
-                      )}
-                      {installment !== null && <Badge variant="outline">{installment}</Badge>}
-                    </button>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {entry.kind === 'transfer'
-                      ? `${label(entry.accountId)} → ${label(entry.toAccountId)}`
-                      : label(entry.accountId)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Money
-                      cents={
-                        entry.kind === 'transfer'
-                          ? Math.abs(landing.amountCents)
-                          : landing.amountCents
-                      }
-                      signed={entry.kind !== 'transfer'}
-                      tone={entry.kind !== 'transfer'}
-                    />
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {payment === null ? (
-                      <PayButton landing={landing} />
-                    ) : (
-                      <span className="text-muted-foreground inline-flex items-center gap-1 text-xs">
-                        em {shortDate(payment.paidOn.slice(0, 7), Number(payment.paidOn.slice(8)))}
-                        <UnpayButton landing={landing} />
-                      </span>
-                    )}
-                  </TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
+      </div>
+      <List
+        aria-labelledby={headingId}
+        items={group.items}
+        getKey={({ landing }, index) =>
+          `${landing.entry.id}-${landing.competence}-${landing.part?.id ?? 'whole'}-${index}`
+        }
+        renderItem={({ landing, status, payment }) => {
+          const { entry } = landing
+          const installment = installmentLabel(landing)
+          const isTransfer = entry.kind === 'transfer'
+          return {
+            leading: <CategoryIcon categoryId={entry.categoryId} categories={data.categories} />,
+            title: entry.description,
+            badge: (
+              <span className="hidden gap-1 sm:flex">
+                {landing.part !== null && <Badge variant="outline">{landing.part.label}</Badge>}
+                {installment !== null && <Badge variant="outline">{installment}</Badge>}
+              </span>
+            ),
+            description: (
+              <>
+                <span className={cn('font-mono', status === 'overdue' && 'text-destructive')}>
+                  {shortDate(landing.month, landing.day)}
+                </span>
+                {' · '}
+                {isTransfer
+                  ? `${label(entry.accountId)} → ${label(entry.toAccountId)}`
+                  : label(entry.accountId)}
+              </>
+            ),
+            stackTrailing: true,
+            trailing: (
+              <Money
+                cents={isTransfer ? Math.abs(landing.amountCents) : landing.amountCents}
+                signed={!isTransfer}
+                tone={!isTransfer}
+              />
+            ),
+            trailingHint:
+              payment === null
+                ? undefined
+                : `em ${shortDate(payment.paidOn.slice(0, 7), Number(payment.paidOn.slice(8)))}`,
+            tint: budgetGroupTint(entry.budgetGroup, data.budgetGroups),
+            actions:
+              payment === null ? (
+                <PayButton landing={landing} />
+              ) : (
+                <UnpayButton landing={landing} />
+              ),
+            onClick: () => openEdit(targetFor(data, landing)),
+          }
+        }}
+      />
+    </section>
   )
 }
 
@@ -163,7 +131,7 @@ export function PayablesView({ data, window, today }: Props) {
           description="Contas e recebimentos até o fim do próximo mês aparecem aqui conforme a data chega."
         />
       ) : (
-        groups.map((group) => <GroupCard key={group.key} group={group} data={data} />)
+        groups.map((group) => <GroupSection key={group.key} group={group} data={data} />)
       )}
     </>
   )

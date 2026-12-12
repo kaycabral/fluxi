@@ -1,6 +1,6 @@
 -- Same-party names and categories (migration 20261214120000_rename_same_party).
 BEGIN;
-SELECT plan(14);
+SELECT plan(17);
 
 INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
   ('00000000-0000-0000-0000-00000000000a', 'a@test.local', '{"full_name":"User A"}'),
@@ -74,6 +74,15 @@ SELECT lives_ok($$ INSERT INTO public.party_categories (user_id, space_id, party
     VALUES ('00000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-000000000001',
       (SELECT person FROM k), 'expense', (SELECT cat FROM k), 'comfort') $$,
   'the owner remembers a category for a direction');
+SELECT lives_ok($$ SELECT public.remember_party_category('a0000000-0000-0000-0000-000000000001',
+    (SELECT person FROM k), '', 'expense', (SELECT cat FROM k), NULL) $$,
+  'remembering again for the same party and direction updates it');
+SELECT lives_ok($$ SELECT public.remember_party_category('a0000000-0000-0000-0000-000000000001',
+    (SELECT person FROM k), '', 'expense', (SELECT cat FROM k), 'comfort') $$,
+  'and again');
+SELECT results_eq($$ SELECT count(*)::int, max(budget_group) FROM public.party_categories
+    WHERE party_key = (SELECT person FROM k) AND kind = 'expense' $$,
+  $$ VALUES (1, 'comfort'::text) $$, 'one row per party and direction, with the last choice');
 SELECT lives_ok($$ SELECT public.rename_entries('a0000000-0000-0000-0000-000000000001',
     ARRAY['a3000000-0000-0000-0000-000000000005']::uuid[], 'Barbearia do Zé', (SELECT shop FROM k),
     'pag barbearia') $$, 'a merchant name is remembered with its description key');

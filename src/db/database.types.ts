@@ -784,6 +784,9 @@ isOneToOne: false
 "map_feed_account":
 { Args: { "p_feed_account_id": string,"p_target": Json,"p_today": string }; Returns: string
                            },
+"remember_party_category":
+{ Args: { "p_budget_group"?: string,"p_category_id"?: string,"p_description_key": string,"p_kind": string,"p_party_key": string,"p_space_id": string }; Returns: undefined
+                           },
 "remove_budget_group":
 { Args: { "p_key": string,"p_space_id": string }; Returns: string
                            },

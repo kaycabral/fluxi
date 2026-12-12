@@ -135,18 +135,14 @@ export function rememberPartyCategory(
     if (identity === null || source.kind === 'transfer') return ok
     const budgetGroup = source.kind === 'expense' ? input.budgetGroup : null
     if (input.categoryId === null && budgetGroup === null) return ok
-    const { error } = await client.from('party_categories').upsert(
-      {
-        user_id: scope.userId,
-        space_id: scope.spaceId,
-        party_key: identity.partyKey,
-        description_key: identity.descriptionKey ?? '',
-        kind: source.kind,
-        category_id: input.categoryId,
-        budget_group: budgetGroup,
-      },
-      { onConflict: 'space_id,party_key,description_key,kind' },
-    )
+    const { error } = await client.rpc('remember_party_category', {
+      p_space_id: scope.spaceId,
+      p_party_key: identity.partyKey,
+      p_description_key: identity.descriptionKey ?? '',
+      p_kind: source.kind,
+      ...(input.categoryId === null ? {} : { p_category_id: input.categoryId }),
+      ...(budgetGroup === null ? {} : { p_budget_group: budgetGroup }),
+    })
     if (error) throw error
     return ok
   })

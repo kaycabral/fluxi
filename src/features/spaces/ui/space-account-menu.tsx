@@ -42,7 +42,7 @@ import {
   SidebarMenuButton,
   USER_MENU_WIDTH,
 } from '@cbrl/design'
-import { Archive, Check, ChevronsUpDown, Plus } from 'lucide-react'
+import { Archive, Check, Plus } from 'lucide-react'
 import { useState } from 'react'
 
 /** Who is signed in, as the account menu shows it. */
@@ -101,7 +101,6 @@ export function SpaceAccountMenu({
                 {account.name ?? account.email ?? 'Fluxi'}
               </span>
             </span>
-            <ChevronsUpDown aria-hidden className="text-muted-foreground ml-auto size-4" />
           </SidebarMenuButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className={USER_MENU_WIDTH}>

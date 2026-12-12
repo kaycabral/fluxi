@@ -4,6 +4,7 @@ import {
   changeOccurrenceDay,
   createEntry,
   deleteEntry,
+  flipBankEntrySign,
   updateEntry,
   type WriteResult,
 } from '@/features/ledger/adapters/ledger.write'
@@ -12,11 +13,13 @@ import {
   SESSION_EXPIRED,
   type ActionResult,
 } from '@/features/ledger/core/action-result'
+import { isoDayOf } from '@/features/ledger/core/format'
 import {
   changeDaySchema,
   createEntrySchema,
   deleteEntrySchema,
   firstIssue,
+  flipBankSignSchema,
   updateEntrySchema,
 } from '@/features/ledger/core/schemas'
 import { getServerScope } from '@/features/spaces/adapters/scope'
@@ -70,4 +73,13 @@ export async function changeDayAction(input: unknown): Promise<ActionResult> {
   const parsed = changeDaySchema.safeParse(input)
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) }
   return done(await changeOccurrenceDay(scope, parsed.data))
+}
+
+/** "Inverter entrada/saída" of a bank entry the bank reported in the wrong direction. */
+export async function flipBankSignAction(input: unknown): Promise<ActionResult> {
+  const scope = await getServerScope()
+  if (!scope) return { ok: false, error: SESSION_EXPIRED }
+  const parsed = flipBankSignSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) }
+  return done(await flipBankEntrySign(scope, parsed.data.entryId, isoDayOf(new Date())))
 }

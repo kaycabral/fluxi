@@ -293,3 +293,5 @@ export const rememberPartyCategorySchema = z.object({
   categoryId: idSchema.nullable(),
   budgetGroup: budgetGroupKeySchema.nullable(),
 })
+
+export const flipBankSignSchema = z.object({ entryId: idSchema })

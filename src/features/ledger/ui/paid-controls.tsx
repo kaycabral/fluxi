@@ -25,7 +25,15 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@cbrl/design'
-import { CalendarDays, Check, ChevronDown, Landmark, Undo2 } from 'lucide-react'
+import {
+  CalendarDays,
+  Check,
+  ChevronDown,
+  Circle,
+  CircleCheck,
+  Landmark,
+  Undo2,
+} from 'lucide-react'
 import { useOptimistic, useRef, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 import { useLedgerUi } from './ledger-shell'
@@ -96,6 +104,40 @@ function EditablePaidCheckbox({ landing, paid }: { landing: Landing; paid: boole
         })
       }}
     />
+  )
+}
+
+/**
+ * "Pago"/"Recebido" as a compact toggle for a list row (today's date):
+ * hollow until paid, filled after. Optimistic; bank entries are paid by the
+ * bank and get nothing.
+ */
+export function PaidToggle({ landing, paid }: { landing: Landing; paid: boolean }) {
+  const { pending, run } = usePaymentWrite(landing)
+  const [optimistic, setOptimistic] = useOptimistic(paid)
+  if (landing.entry.fromBank) return null
+  const label = paidLabel(landing.amountCents).toLowerCase()
+  const name = occurrenceName(landing)
+  const key = paymentKeyOf(landing)
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      aria-pressed={optimistic}
+      aria-label={optimistic ? `Desmarcar ${label}: ${name}` : `Marcar como ${label}: ${name}`}
+      title={optimistic ? `Desmarcar ${label}` : `Marcar como ${label}`}
+      disabled={pending}
+      onClick={() => {
+        const next = !optimistic
+        run(next, async () => {
+          setOptimistic(next)
+          return next ? markPaidAction(key) : unmarkPaidAction(key)
+        })
+      }}
+    >
+      {optimistic ? <CircleCheck className="text-success" /> : <Circle />}
+    </Button>
   )
 }
 

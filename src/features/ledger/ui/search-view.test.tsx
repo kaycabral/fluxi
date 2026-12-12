@@ -1,3 +1,4 @@
+import { markPaidAction } from '@/features/ledger/adapters/actions/payments'
 import {
   EMPTY_SEARCH_QUERY,
   parseSearchParams,
@@ -11,6 +12,10 @@ import { SearchView } from './search-view'
 import { IDS, sampleData, sampleDataWithBenefit, sampleRefs } from './test-fixtures'
 import { transactionsHref } from './transactions-link'
 
+vi.mock('@/features/ledger/adapters/actions/payments', () => ({
+  markPaidAction: vi.fn(() => Promise.resolve({ ok: true })),
+  unmarkPaidAction: vi.fn(() => Promise.resolve({ ok: true })),
+}))
 vi.mock('@/features/ledger/adapters/actions/categorize', () => ({
   findSimilarAction: vi.fn(() =>
     Promise.resolve({ ok: true, data: { reference: null, candidates: [] } }),
@@ -118,6 +123,13 @@ describe('SearchView', () => {
     expect(await screen.findByRole('dialog', { name: 'Nova transação' })).toBeInTheDocument()
   })
 
+  it('marks a row paid from the list', async () => {
+    renderSearch({ text: 'luz' })
+    const pay = within(list()).getAllByRole('button', { name: /^Marcar como pago: Luz/ })[0]
+    await userEvent.click(pay ?? document.body)
+    await vi.waitFor(() => expect(markPaidAction).toHaveBeenCalled())
+  })
+
   it('shows no totals above the list', () => {
     renderSearch({ text: 'luz', from: '2026-12-01', to: '2026-12-31' })
     expect(screen.queryByRole('status', { name: 'Resumo' })).not.toBeInTheDocument()
@@ -143,12 +155,14 @@ describe('SearchView', () => {
   it('opens an occurrence in the sheet', async () => {
     renderSearch({ kind: 'transfer' })
     expect(within(list()).getAllByText('interna').length).toBeGreaterThan(0)
-    await userEvent.click(within(list()).getAllByText('Para o Nubank')[0] ?? document.body)
+    await userEvent.click(
+      within(list()).getAllByRole('button', { name: 'Para o Nubank' })[0] ?? document.body,
+    )
     expect(await screen.findByRole('dialog', { name: 'Editar transação' })).toBeInTheDocument()
   })
 
   it('values transfers inside the filtered account', () => {
-    renderSearch({ account: IDS.nucc, kind: 'transfer' })
+    renderSearch({ accounts: [IDS.nucc], kind: 'transfer' })
     expect(screen.queryByText('interna')).not.toBeInTheDocument()
     expect(screen.getAllByText('R$ 400,00').length).toBeGreaterThan(0)
   })
@@ -198,15 +212,18 @@ describe('SearchView', () => {
     await pick('Grupo', 'Conforto')
     await pick('Tag', '#casa')
     await pick('Categoria', 'Contas (todas)')
-    await pick('Banco ou conta', 'Nubank (todas)')
     await pick('Status', 'Não pagos')
     await pick('Dinheiro', 'Disponível')
+    // From "Todos os bancos", unchecking BTG leaves every other bank.
+    await openFilters()
+    await userEvent.click(await screen.findByRole('menuitem', { name: /^Banco/ }))
+    await userEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'BTG' }))
     expect(remembered()).toMatchObject({
       kind: 'expense',
       budgetGroup: 'comfort',
       tag: 'casa',
       category: 'g:Contas',
-      account: `b:${IDS.nu}`,
+      banks: [IDS.nu],
       status: 'unpaid',
       money: 'available',
     })

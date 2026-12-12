@@ -20,6 +20,13 @@ import {
 import { describeOccurrenceChange } from '@/features/ledger/core/entry-form'
 import type { Landing } from '@/features/ledger/core/occurrence'
 import type { EditScope } from '@/features/ledger/core/scoped-edit'
+import {
+  activeFilters,
+  calendarFilterParams,
+  landingMatches,
+  searchAccountIds,
+  type SearchQuery,
+} from '@/features/ledger/core/search'
 import { projectSpan, targetFor, type LedgerData } from '@/features/ledger/core/view'
 import {
   AppBarActions,
@@ -55,6 +62,7 @@ import { ScheduleList } from './calendar/schedule-list'
 import { applyCalendarSkeletonState } from './calendar/skeleton-state'
 import { YearGrid } from './calendar/year-grid'
 import { useLedgerUi } from './ledger-shell'
+import { SearchFiltersMenu } from './search-filters-menu'
 
 function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -75,7 +83,7 @@ export function CalendarView({
   data,
   view,
   date,
-  account,
+  query,
   today,
   prefs: initialPrefs,
 }: {
@@ -83,7 +91,8 @@ export function CalendarView({
   view: CalendarViewMode
   /** `YYYY-MM-DD` the view shows. */
   date: string
-  account: string
+  /** The filters ("Filtros"), read from the URL like `/transacoes`. */
+  query: SearchQuery
   /** `YYYY-MM-DD`. */
   today: string
   prefs: CalendarPrefs
@@ -98,14 +107,26 @@ export function CalendarView({
     move,
   ])
   const [, startTransition] = useTransition()
+  const filters = calendarFilterParams(query)
+  const chips = activeFilters(query, data)
+  const filtered = chips.length > 0
 
   const projected = useMemo(() => {
     const { from, to } = viewMonths(view, date)
-    const ids = decisionAccountIds(account, data.accounts)
+    const ids = searchAccountIds(query, data.accounts) ?? decisionAccountIds('', data.accounts)
     const span = projectSpan(data, from, to)
     const shown = span.filter((m) => m.month >= from)
-    return dayCells(shown, ids, data, balanceKnownFrom(span, ids, today))
-  }, [data, view, date, account, today])
+    const all = dayCells(shown, ids, data, balanceKnownFrom(span, ids, today))
+    if (!filtered) return all
+    // The balance stays that of the accounts; only what each day lists is filtered.
+    const keep = (landing: Landing) => landingMatches(landing, query, data)
+    return new Map(
+      [...all].map(([day, cell]) => [
+        day,
+        { ...cell, landings: cell.landings.filter(keep), skipped: cell.skipped.filter(keep) },
+      ]),
+    )
+  }, [data, view, date, query, filtered, today])
   const cells = useMemo(() => withDateMoves(projected, moves), [projected, moves])
   // The next loading skeleton draws this view (see `skeleton-state`).
   useEffect(() => {
@@ -122,7 +143,7 @@ export function CalendarView({
   function go(nextView: CalendarViewMode, nextDate: string | null) {
     setQuickDate(null)
     if (nextView !== prefs.view) savePrefs({ ...prefs, view: nextView })
-    router.push(calendarHref(nextView, nextDate, account), { scroll: false })
+    router.push(calendarHref(nextView, nextDate, filters), { scroll: false })
   }
 
   async function moveTo(landing: Landing, target: string) {
@@ -188,7 +209,7 @@ export function CalendarView({
     data,
     view,
     date,
-    account,
+    filters,
     today,
     prefs,
     cells,
@@ -209,7 +230,7 @@ export function CalendarView({
         <header className="flex min-h-16 flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 md:px-4">
           <Button variant="outline" size="lg" asChild>
             <Link
-              href={calendarHref(view, null, account)}
+              href={calendarHref(view, null, filters)}
               aria-keyshortcuts="T"
               onClick={() => window.dispatchEvent(new Event(CALENDAR_TODAY_EVENT))}
             >
@@ -219,7 +240,7 @@ export function CalendarView({
           <div className="flex items-center">
             <Button variant="ghost" size="icon-lg" asChild>
               <Link
-                href={calendarHref(view, shiftDate(view, date, -1), account)}
+                href={calendarHref(view, shiftDate(view, date, -1), filters)}
                 aria-label="Anterior"
                 aria-keyshortcuts="K"
               >
@@ -228,7 +249,7 @@ export function CalendarView({
             </Button>
             <Button variant="ghost" size="icon-lg" asChild>
               <Link
-                href={calendarHref(view, shiftDate(view, date, 1), account)}
+                href={calendarHref(view, shiftDate(view, date, 1), filters)}
                 aria-label="Próximo"
                 aria-keyshortcuts="J"
               >
@@ -264,6 +285,19 @@ export function CalendarView({
                   window.dispatchEvent(new Event(CALENDAR_TODAY_EVENT))
                 } else go(view, day)
               }}
+            />
+            <SearchFiltersMenu
+              data={data}
+              query={query}
+              chips={chips}
+              calendar
+              onChange={(patch) =>
+                router.push(
+                  calendarHref(view, date, calendarFilterParams({ ...query, ...patch })),
+                  { scroll: false },
+                )
+              }
+              onClear={() => router.push(calendarHref(view, date, ''), { scroll: false })}
             />
             <ViewMenu
               view={view}

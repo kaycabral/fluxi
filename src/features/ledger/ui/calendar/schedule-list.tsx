@@ -49,7 +49,7 @@ const MONTHS_LONG = [
  * to the end of the loaded window; past days are faded, like Google Calendar.
  */
 export function ScheduleList() {
-  const { date, account, cells, prefs, data, today } = useCalendar()
+  const { date, filters, cells, prefs, data, today } = useCalendar()
   const { to } = viewMonths('schedule', date)
   const last = `${to}-${String(daysInMonth(to)).padStart(2, '0')}`
   const days: string[] = []
@@ -108,7 +108,7 @@ export function ScheduleList() {
         {MONTHS_LONG[Number(last.slice(5, 7)) - 1]} {last.slice(0, 4)}.{' '}
         <Link
           className="text-interactive font-medium hover:underline"
-          href={calendarHref('schedule', shiftDate('schedule', date, 1), account)}
+          href={calendarHref('schedule', shiftDate('schedule', date, 1), filters)}
         >
           Ver mais
         </Link>

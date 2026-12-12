@@ -8,6 +8,10 @@ import { IDS, sampleData, sampleRefs } from './test-fixtures'
 
 type Result = { ok: true } | { ok: false; error: string }
 const categorize = vi.fn<(input: unknown) => Promise<Result>>()
+vi.mock('@/features/ledger/adapters/actions/payments', () => ({
+  markPaidAction: vi.fn(() => Promise.resolve({ ok: true })),
+  unmarkPaidAction: vi.fn(() => Promise.resolve({ ok: true })),
+}))
 vi.mock('@/features/ledger/adapters/actions/categorize', () => ({
   categorizeEntriesAction: (i: unknown) => categorize(i),
   findSimilarAction: vi.fn(),

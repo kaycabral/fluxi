@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { accountIdsOf, accountLabel, bankIdOf, entryMatchesAccounts } from './account-filter'
+import { accountIdsIn, entryMatchesAccounts } from './account-filter'
 import { accountIdsInBucket, type MoneyBucket } from './bucket'
 import { budgetGroupName } from './labels'
 import { addMonths, daysInMonth, type Month } from './month'
@@ -51,8 +51,10 @@ export type SearchQuery = {
   /** Last day shown (inclusive); `''` = to the ledger's end. */
   to: IsoDayOrEmpty
   kind: KindFilter
-  /** See {@link accountIdsOf}. */
-  account: string
+  /** Bank ids to keep; `[]` = every bank. */
+  banks: readonly string[]
+  /** Account ids to keep (within `banks`); `[]` = every account. */
+  accounts: readonly string[]
   /** Empty, `g:<group name>` or a category id. */
   category: string
   /** Budget group key; `''` = any budget group. */
@@ -69,7 +71,8 @@ export const EMPTY_SEARCH_QUERY: SearchQuery = {
   from: '',
   to: '',
   kind: '',
-  account: '',
+  banks: [],
+  accounts: [],
   category: '',
   budgetGroup: '',
   tag: '',
@@ -89,7 +92,8 @@ export const SEARCH_PARAMS = {
   from: 'de',
   to: 'ate',
   kind: 'tipo',
-  account: 'conta',
+  banks: 'banco',
+  accounts: 'conta',
   category: 'categoria',
   budgetGroup: 'grupo',
   tag: 'tag',
@@ -103,7 +107,8 @@ const SEARCH_KEYS = [
   'from',
   'to',
   'kind',
-  'account',
+  'banks',
+  'accounts',
   'category',
   'budgetGroup',
   'tag',
@@ -113,13 +118,26 @@ const SEARCH_KEYS = [
 
 const ISO_DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
 
+/** `a,b,c` in the URL; at most 50 ids, each a plain id. */
+const idList = z
+  .string()
+  .max(4000)
+  .transform((v) =>
+    v
+      .split(',')
+      .filter((id) => /^[\w-]{1,80}$/.test(id))
+      .slice(0, 50),
+  )
+  .catch([])
+
 const searchQuerySchema = z.object({
   text: z.string().max(120).catch(''),
   sort: z.enum(['asc', 'desc']).catch('asc'),
   from: z.union([z.literal(''), z.string().regex(ISO_DAY)]).catch(''),
   to: z.union([z.literal(''), z.string().regex(ISO_DAY)]).catch(''),
   kind: z.enum(['', 'income', 'expense', 'transfer']).catch(''),
-  account: z.string().max(80).catch(''),
+  banks: idList,
+  accounts: idList,
   category: z.string().max(120).catch(''),
   budgetGroup: z.union([z.literal(''), z.string().regex(/^[a-z0-9_]{1,40}$/)]).catch(''),
   tag: z.string().max(40).catch(''),
@@ -156,16 +174,24 @@ export function parseSearchParams(params: { get(name: string): string | null }):
   const raw = Object.fromEntries(
     SEARCH_KEYS.map((k) => [k, params.get(SEARCH_PARAMS[k]) ?? EMPTY_SEARCH_QUERY[k]]),
   )
+  // An old `?conta=b:<bank>` link is "that bank".
+  const legacy = params.get(SEARCH_PARAMS.accounts) ?? ''
+  if (legacy.startsWith('b:')) {
+    raw.banks = legacy.slice(2)
+    raw.accounts = ''
+  }
   return orderedRange(searchQuerySchema.parse(raw))
 }
+
+const paramOf = (value: string | readonly string[]) =>
+  typeof value === 'string' ? value : value.join(',')
 
 /** URL search string for a query (only what differs from "no filter"; `''` when nothing). */
 export function searchParamsOf(query: SearchQuery): string {
   return new URLSearchParams(
-    SEARCH_KEYS.filter((k) => query[k] !== EMPTY_SEARCH_QUERY[k]).map((k) => [
-      SEARCH_PARAMS[k],
-      query[k],
-    ]),
+    SEARCH_KEYS.filter((k) => paramOf(query[k]) !== paramOf(EMPTY_SEARCH_QUERY[k])).map(
+      (k): [string, string] => [SEARCH_PARAMS[k], paramOf(query[k])],
+    ),
   ).toString()
 }
 
@@ -275,10 +301,10 @@ function matchesStatus(landing: Landing, status: StatusFilter, ctx: SearchContex
  * bucket; null = no restriction at all.
  */
 export function searchAccountIds(
-  query: Pick<SearchQuery, 'account' | 'money'>,
+  query: Pick<SearchQuery, 'banks' | 'accounts' | 'money'>,
   accounts: SearchContext['accounts'],
 ): string[] | null {
-  const ids = accountIdsOf(query.account, accounts)
+  const ids = accountIdsIn(query, accounts)
   if (query.money === '') return ids
   const inBucket = accountIdsInBucket(accounts, query.money)
   return ids === null ? inBucket : ids.filter((id) => inBucket.includes(id))
@@ -344,7 +370,8 @@ export type ActiveFilter = {
     | 'sort'
     | 'period'
     | 'kind'
-    | 'account'
+    | 'banks'
+    | 'accounts'
     | 'category'
     | 'budgetGroup'
     | 'tag'
@@ -364,6 +391,16 @@ function periodLabel(from: string, to: string): string {
   return from !== '' ? `Desde ${dayLabel(from)}` : `Até ${dayLabel(to)}`
 }
 
+/** `Itaú`, or `3 bancos`. */
+function namesOf(
+  ids: readonly string[],
+  named: readonly { id: string; name: string }[],
+  plural: string,
+): string {
+  if (ids.length > 1) return `${ids.length} ${plural}`
+  return named.find((n) => n.id === ids[0])?.name ?? '–'
+}
+
 /** Chips of the filters in use. */
 export function activeFilters(query: SearchQuery, ctx: SearchContext): ActiveFilter[] {
   const out: ActiveFilter[] = []
@@ -379,16 +416,10 @@ export function activeFilters(query: SearchQuery, ctx: SearchContext): ActiveFil
       label: { income: 'Entradas', expense: 'Saídas', transfer: 'Transferências' }[query.kind],
     })
   }
-  if (query.account !== '') {
-    const bankId = bankIdOf(query.account)
-    out.push({
-      key: 'account',
-      label:
-        bankId === null
-          ? accountLabel(query.account, ctx.accounts, ctx.banks)
-          : (ctx.banks.find((b) => b.id === bankId)?.name ?? '–'),
-    })
-  }
+  if (query.banks.length > 0)
+    out.push({ key: 'banks', label: namesOf(query.banks, ctx.banks, 'bancos') })
+  if (query.accounts.length > 0)
+    out.push({ key: 'accounts', label: namesOf(query.accounts, ctx.accounts, 'contas') })
   if (query.category !== '') {
     out.push({
       key: 'category',
@@ -464,4 +495,14 @@ export function periodPresets(today: string): PeriodPreset[] {
     },
     { key: 'this_year', label: 'Este ano', from: `${year}-01-01`, to: `${year}-12-31` },
   ]
+}
+
+/** Whether one occurrence passes the query's filters (dates aside): the calendar's filter. */
+export function landingMatches(landing: Landing, query: SearchQuery, ctx: SearchContext): boolean {
+  return matches(landing, query, searchAccountIds(query, ctx.accounts), ctx)
+}
+
+/** The filters the calendar keeps in its URL: no text, order or period (the calendar picks the dates). */
+export function calendarFilterParams(query: SearchQuery): string {
+  return searchParamsOf({ ...query, text: '', sort: 'asc', from: '', to: '' })
 }

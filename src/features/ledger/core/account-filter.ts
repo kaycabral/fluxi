@@ -30,6 +30,23 @@ export function accountIdsOf(
 }
 
 /**
+ * Accounts kept by the bank and account multi-selects (live ones only): of
+ * the chosen banks (`[]` = any) and, among them, the chosen accounts (`[]` =
+ * any); null when nothing is chosen (no restriction).
+ */
+export function accountIdsIn(
+  filter: { banks: readonly string[]; accounts: readonly string[] },
+  accounts: readonly (Pick<Account, 'id' | 'bankId'> & Partial<Pick<Account, 'archived'>>)[],
+): string[] | null {
+  if (filter.banks.length === 0 && filter.accounts.length === 0) return null
+  return accounts
+    .filter((a) => a.archived !== true)
+    .filter((a) => filter.banks.length === 0 || filter.banks.includes(a.bankId))
+    .filter((a) => filter.accounts.length === 0 || filter.accounts.includes(a.id))
+    .map((a) => a.id)
+}
+
+/**
  * Accounts a balance view (day by day, calendar) sums: every account, a
  * bank's accounts or the one account chosen.
  */

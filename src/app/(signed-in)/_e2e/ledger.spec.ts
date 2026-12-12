@@ -280,7 +280,7 @@ test.describe('ledger critical flow', () => {
 
     // Schedule: one row per entry, the whole width.
     await page.goto('/calendario?modo=programacao')
-    await page.getByRole('button', { name: /Popup E2E/ }).click()
+    await page.getByRole('button', { name: /^(?!Marcar|Desmarcar).*Popup E2E/ }).click()
     await expect.poll(() => isOnScreen(page, details)).toBe(true)
     await page.keyboard.press('Escape')
 

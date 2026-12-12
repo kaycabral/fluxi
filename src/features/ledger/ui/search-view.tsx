@@ -2,7 +2,7 @@
 
 import { accountLabel } from '@/features/ledger/core/account-filter'
 import { shortDate } from '@/features/ledger/core/format'
-import { paidLabel, RECURRENCE_LABELS } from '@/features/ledger/core/labels'
+import { budgetGroupTint, paidLabel, RECURRENCE_LABELS } from '@/features/ledger/core/labels'
 import { paymentFor } from '@/features/ledger/core/payments'
 import {
   activeFilters,
@@ -40,6 +40,7 @@ import { BankMark } from './bank-mark'
 import { CategoryIcon } from './category-icon'
 import { useLedgerUi } from './ledger-shell'
 import { Money } from './money'
+import { PaidToggle } from './paid-controls'
 import { SearchFiltersMenu } from './search-filters-menu'
 import { SelectionBar, useEntrySelection } from './selection-bar'
 import { transactionsHref } from './transactions-link'
@@ -230,6 +231,8 @@ export function SearchView({ data, today }: Props) {
             trailingHint: paid ? (
               <span className="max-md:hidden">{paidLabel(landing.amountCents)}</span>
             ) : undefined,
+            tint: budgetGroupTint(entry.budgetGroup, data.budgetGroups),
+            actions: selecting ? undefined : <PaidToggle landing={landing} paid={paid} />,
             // While selecting, the row is not a button: the checkbox is the control.
             onClick: selecting ? undefined : () => openEdit(targetFor(data, landing)),
           }

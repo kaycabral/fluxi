@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { CalendarDays } from 'lucide-react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SearchFiltersMenu } from './search-filters-menu'
-import { sampleData } from './test-fixtures'
+import { IDS, sampleData } from './test-fixtures'
 
 const TODAY = '2026-12-15'
 
@@ -115,9 +115,6 @@ describe('SearchFiltersMenu', () => {
 
   it('picks accounts and categories by group, and the other lists', async () => {
     const { onChange } = renderMenu()
-    await drill('Banco ou conta')
-    expect(screen.queryByRole('menuitemradio', { name: 'Antiga' })).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Conta Nu' }))
     await drill('Categoria')
     await userEvent.click(screen.getByRole('menuitemradio', { name: 'Contas (todas)' }))
     await drill('Ordenar por')
@@ -128,11 +125,24 @@ describe('SearchFiltersMenu', () => {
     await userEvent.click(screen.getAllByRole('menuitemradio')[1]!)
     await drill('Tag')
     await userEvent.click(screen.getByRole('menuitemradio', { name: '#casa' }))
+    await drill('Conta')
+    expect(screen.queryByRole('menuitemcheckbox', { name: 'Antiga' })).not.toBeInTheDocument()
+    // Unchecking "all", then picking one, keeps only that one.
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Todas as contas' }))
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Conta Nu' }))
+    expect(onChange).toHaveBeenLastCalledWith({ accounts: [IDS.nucc] })
     const keys = onChange.mock.calls.map(([patch]) => Object.keys(patch)[0])
-    expect(keys).toEqual(['account', 'category', 'sort', 'kind', 'budgetGroup', 'tag'])
+    expect(keys).toEqual(['category', 'sort', 'kind', 'budgetGroup', 'tag', 'accounts'])
     expect(onChange).toHaveBeenCalledWith({ category: 'g:Contas' })
     expect(onChange).toHaveBeenCalledWith({ kind: 'expense' })
     expect(onChange).toHaveBeenCalledWith({ tag: 'casa' })
+  })
+
+  it('drops the accounts of a bank left out', async () => {
+    const { onChange } = renderMenu({ accounts: [IDS.nucc, IDS.cc] })
+    await drill('Banco')
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Nubank' }))
+    expect(onChange).toHaveBeenLastCalledWith({ banks: [IDS.btg], accounts: [IDS.cc] })
   })
 
   it('hides Tag without tags and offers clearing only when something is set', async () => {

@@ -17,6 +17,11 @@ vi.mock('@/features/ledger/adapters/actions/categorize', () => ({
   loadRulesAction: () => loadRulesAction(),
   deleteRuleAction: vi.fn(),
 }))
+vi.mock('@/features/ledger/adapters/actions/rename', () => ({
+  findSamePartyAction: vi.fn(() => Promise.resolve({ ok: false, error: 'n/a' })),
+  renameEntriesAction: vi.fn(),
+  rememberPartyCategoryAction: vi.fn(),
+}))
 vi.mock('@/features/spaces/adapters/actions/spaces', () => ({
   loadConnectionsAction: () => loadConnectionsAction(),
   assignFeedItemAction: (i: unknown) => assignFeedItemAction(i),

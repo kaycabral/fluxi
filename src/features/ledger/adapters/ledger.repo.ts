@@ -56,9 +56,18 @@ export type BankEntryRow = EntryRow & {
   from_bank: boolean
   merchant_name: string | null
   counterparty_name?: string | null
+  /** The bank's own description (the entry's may be the user's name). */
+  bank_description?: string | null
+  /** Who the other party is, by document (`party_key`); null = unknown. */
+  party_key?: string | null
 }
 
-type BankInfo = { merchant: string | null; counterparty: string | null }
+type BankInfo = {
+  merchant: string | null
+  counterparty: string | null
+  description: string | null
+  party: string | null
+}
 
 function entryQuery(client: FluxiClient, scope: Scope) {
   return client.from('entries').select('*').eq('space_id', scope.spaceId)
@@ -92,6 +101,8 @@ export async function loadEntryRows(
       from_bank: bank !== undefined,
       merchant_name: bank?.merchant ?? null,
       counterparty_name: bank?.counterparty ?? null,
+      bank_description: bank?.description ?? null,
+      party_key: bank?.party ?? null,
     }
   })
 }
@@ -105,14 +116,19 @@ async function bankInfo(
   const found = await selectAll((from, to) => {
     const query = client
       .from('entry_bank_info')
-      .select('entry_id, merchant_name, counterparty_name')
+      .select('entry_id, merchant_name, counterparty_name, bank_description, party_key')
       .eq('space_id', scope.spaceId)
     return (ids === null ? query : query.in('entry_id', [...ids])).order('entry_id').range(from, to)
   })
   const info = new Map<string, BankInfo>()
   for (const row of found) {
     if (row.entry_id === null) continue
-    info.set(row.entry_id, { merchant: row.merchant_name, counterparty: row.counterparty_name })
+    info.set(row.entry_id, {
+      merchant: row.merchant_name,
+      counterparty: row.counterparty_name,
+      description: row.bank_description,
+      party: row.party_key,
+    })
   }
   return info
 }
@@ -138,6 +154,7 @@ export function entryFromRow(r: BankEntryRow): Entry {
     fromBank: r.from_bank,
     merchantName: r.merchant_name,
     counterpartyName: r.counterparty_name ?? null,
+    bankDescription: r.bank_description ?? null,
   }
 }
 

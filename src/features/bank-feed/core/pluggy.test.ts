@@ -9,6 +9,8 @@ import {
   itemStatusOf,
   numberHintOf,
   parsePluggyConfig,
+  partyDocumentOf,
+  partyKeyOf,
   pluggyIdentitySchema,
   pluggyItemSchema,
   pluggyTransactionSchema,
@@ -64,6 +66,7 @@ describe('toFeedTransaction', () => {
       merchantName: null,
       merchantCategory: null,
       counterpartyName: null,
+      partyKey: null,
     })
     expect(JSON.stringify(row)).not.toContain('CPF')
   })
@@ -349,5 +352,52 @@ describe('itemStatusOf', () => {
       consentExpiresAt: null,
       institutionHealth: null,
     })
+  })
+})
+
+describe('party key', () => {
+  const pix = (type: 'DEBIT' | 'CREDIT', receiver: string | null, payer: string | null) =>
+    tx({
+      type,
+      paymentData: {
+        receiver: { name: 'Maria', documentNumber: receiver === null ? null : { value: receiver } },
+        payer: { name: 'Eu', documentNumber: payer === null ? null : { value: payer } },
+      },
+    })
+
+  it("takes the other side's full document of a transfer", () => {
+    expect(partyDocumentOf(pix('DEBIT', '123.456.789-09', '999.999.999-99'))).toEqual({
+      kind: 'p',
+      digits: '12345678909',
+    })
+    expect(partyDocumentOf(pix('CREDIT', '123.456.789-09', '22.222.222/0001-22'))).toEqual({
+      kind: 'p',
+      digits: '22222222000122',
+    })
+  })
+
+  it('never takes a masked or malformed document', () => {
+    expect(partyDocumentOf(pix('DEBIT', '***.456.789-**', null))).toBeNull()
+    expect(partyDocumentOf(pix('DEBIT', '1234', null))).toBeNull()
+    expect(partyDocumentOf(tx())).toBeNull()
+  })
+
+  it("falls back to the merchant's CNPJ of a purchase", () => {
+    expect(partyDocumentOf(tx({ merchant: { name: 'Netflix', cnpj: '11111111000111' } }))).toEqual({
+      kind: 'm',
+      digits: '11111111000111',
+    })
+    expect(partyDocumentOf(tx({ merchant: { name: 'X', cnpj: '12345678909' } }))).toBeNull()
+  })
+
+  it('keeps only a keyed hash, the same for the same document and secret', async () => {
+    const secret = 's'.repeat(32)
+    const a = await partyKeyOf(pix('DEBIT', '123.456.789-09', null), secret)
+    const b = await partyKeyOf(pix('DEBIT', '12345678909', null), secret)
+    expect(a).toMatch(/^p:[0-9a-f]{64}$/)
+    expect(a).toBe(b)
+    expect(a).not.toContain('12345678909')
+    expect(await partyKeyOf(pix('DEBIT', '123.456.789-09', null), 't'.repeat(32))).not.toBe(a)
+    expect(await partyKeyOf(tx(), secret)).toBeNull()
   })
 })

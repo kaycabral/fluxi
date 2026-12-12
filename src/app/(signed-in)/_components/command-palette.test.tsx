@@ -27,6 +27,15 @@ function renderPalette() {
 }
 
 describe('CommandPalette', () => {
+  it('searches the transactions for the typed text, accents and all', async () => {
+    renderPalette()
+    await userEvent.keyboard('{Control>}k{/Control}')
+    await userEvent.type(await screen.findByRole('combobox'), 'padaria são')
+    await userEvent.keyboard('{Enter}')
+    expect(push).toHaveBeenCalledWith('/transacoes?q=padaria+s%C3%A3o')
+    expect(screen.queryByRole('dialog', { name: 'Procurar' })).not.toBeInTheDocument()
+  })
+
   it('opens the settings', async () => {
     renderPalette()
     await userEvent.keyboard('{Control>}k{/Control}')

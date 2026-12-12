@@ -143,6 +143,11 @@ export type Entry = {
    * outgoing one, who paid an incoming one. Extra information, like the merchant.
    */
   counterpartyName?: string | null
+  /**
+   * A bank entry's original description, as the bank sent it: what the entry
+   * goes back to when the user clears the name they gave it.
+   */
+  bankDescription?: string | null
 }
 
 /** Who the bank says this entry was with: the merchant, else the transfer's other side. */

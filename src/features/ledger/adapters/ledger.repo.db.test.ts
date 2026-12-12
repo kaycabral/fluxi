@@ -461,6 +461,7 @@ describe('loading a window', () => {
       fromBank: false,
       merchantName: null,
       counterpartyName: null,
+      bankDescription: null,
     })
     expect(ledger.parts.map((p) => [p.label, p.bps, p.nextMonth])).toEqual([
       ['Adiantamento', 4000, false],

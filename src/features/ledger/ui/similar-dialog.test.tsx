@@ -21,6 +21,11 @@ vi.mock('@/features/ledger/adapters/actions/categorize', () => ({
   findSimilarAction: (i: unknown) => actions.findSimilarAction(i),
   categorizeEntriesAction: (i: unknown) => actions.categorizeEntriesAction(i),
 }))
+vi.mock('@/features/ledger/adapters/actions/rename', () => ({
+  findSamePartyAction: vi.fn(() => Promise.resolve({ ok: false, error: 'n/a' })),
+  renameEntriesAction: vi.fn(),
+  rememberPartyCategoryAction: vi.fn(),
+}))
 vi.mock('@/features/ledger/adapters/actions/entries', () => ({
   createEntryAction: vi.fn(),
   updateEntryAction: (i: unknown) => actions.updateEntryAction(i),

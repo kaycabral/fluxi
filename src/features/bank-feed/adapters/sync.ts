@@ -7,6 +7,7 @@ import {
   holderTypeOf,
   itemReadiness,
   itemStatusOf,
+  partyKeyOf,
   PLUGGY_SOURCE,
   spaceNameOf,
   toFeedAccount,
@@ -385,7 +386,7 @@ async function resolveItem(
 
 /** Store one item's accounts and transactions in its space; returns their summaries. */
 async function syncItemAccounts(
-  { db, pluggy, userId, today }: SyncRun,
+  { db, pluggy, userId, today, holderKeySecret = null }: SyncRun,
   resolved: ResolvedItem & { spaceId: string },
   item: number,
 ): Promise<AccountSummary[]> {
@@ -393,7 +394,13 @@ async function syncItemAccounts(
   for (const account of resolved.accounts) {
     const key = resolved.holders.keys.get(account.id) ?? null
     const feed = toFeedAccount(account, resolved.connector, key)
-    const rows = (await pluggy.listTransactions(account.id)).map(toFeedTransaction)
+    const rows = await Promise.all(
+      (await pluggy.listTransactions(account.id)).map(async (tx) => ({
+        ...toFeedTransaction(tx),
+        // The document leaves only as this keyed hash; no secret, no party.
+        partyKey: holderKeySecret === null ? null : await partyKeyOf(tx, holderKeySecret),
+      })),
+    )
     const dates = rows.map((r) => r.date).sort()
     const counts = await syncFeedAccount(
       db,
@@ -605,7 +612,9 @@ export async function handleSyncRequest(
       holderKeySecret: env.holderKeySecret,
     })
     if (env.holderKeySecret === null) {
-      log(`pluggy-sync: ${ENV_KEYS.holderKeySecret} missing, company connections get no holder key`)
+      log(
+        `pluggy-sync: ${ENV_KEYS.holderKeySecret} missing, company connections get no holder key and transactions no party`,
+      )
     }
     logSummary(summary, log)
     return json(200, { ok: true, ...summary })

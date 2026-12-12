@@ -277,3 +277,19 @@ export const categorizeEntriesSchema = z
 export const similarEntriesSchema = z.object({ entryId: idSchema })
 
 export const deleteRuleSchema = z.object({ id: idSchema })
+
+/** "Renomear as outras da mesma empresa/pessoa": a name on several entries at once. */
+export const renameEntriesSchema = z.object({
+  entryIds: z.array(idSchema).min(1, 'Selecione ao menos uma transação.').max(500),
+  name: z.string().trim().min(1, 'Informe a descrição.').max(120),
+  /** "Usar esse nome nas próximas": remember it for this entry's party. */
+  rememberFromEntryId: idSchema.optional(),
+})
+
+export const samePartySchema = z.object({ entryId: idSchema })
+
+export const rememberPartyCategorySchema = z.object({
+  entryId: idSchema,
+  categoryId: idSchema.nullable(),
+  budgetGroup: budgetGroupKeySchema.nullable(),
+})

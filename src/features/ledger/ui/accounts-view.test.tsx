@@ -103,7 +103,8 @@ describe('AccountsView', () => {
     expect(formOf(saveAccountAction)).toMatchObject({ id: IDS.card, openingBalance: 'abc' })
     expect(formOf(saveAccountAction).active).toBeUndefined()
 
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
+    // The button is back from its pending state before the second try.
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Salvar' }))
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Conta salva.'))
   })
 

@@ -134,8 +134,32 @@ describe('AccountsView', () => {
     })
   })
 
-  it('invites to create the first bank', () => {
+  it('invites to create the first bank', async () => {
     render(<AccountsView {...props({ banks: [], accounts: [] })} />)
     expect(screen.getByText('Nenhum banco ainda')).toBeInTheDocument()
+    await userEvent.click(screen.getAllByRole('button', { name: 'Novo banco' }).at(-1)!)
+    const dialog = await screen.findByRole('dialog', { name: 'Novo banco' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('picks another bank and type for a new account, and closes untouched', async () => {
+    render(<AccountsView {...props()} />)
+    const btg = screen.getByRole('region', { name: 'BTG' })
+    await userEvent.click(within(btg).getByRole('button', { name: 'Nova conta' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Nova conta' })
+    await userEvent.click(within(dialog).getByLabelText('Banco'))
+    await userEvent.click(await screen.findByRole('option', { name: 'Nubank' }))
+    await userEvent.click(within(dialog).getByLabelText('Tipo'))
+    await userEvent.click(await screen.findByRole('option', { name: 'Investimento' }))
+    await userEvent.type(within(dialog).getByLabelText('Nome'), 'Reserva')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Criar' }))
+    await waitFor(() => expect(saveAccountAction).toHaveBeenCalledOnce())
+    expect(formOf(saveAccountAction)).toMatchObject({ bankId: IDS.nu, type: 'investment' })
+
+    await userEvent.click(within(btg).getByRole('button', { name: /Cartão/ }))
+    const edit = await screen.findByRole('dialog', { name: 'Cartão' })
+    await userEvent.click(within(edit).getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 })

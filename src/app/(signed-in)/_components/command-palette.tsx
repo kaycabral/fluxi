@@ -1,7 +1,10 @@
 'use client'
 
+import { searchLedgerAction } from '@/features/ledger/adapters/actions/search'
 import { EMPTY_SEARCH_QUERY } from '@/features/ledger/core/search'
+import type { LedgerData } from '@/features/ledger/core/view'
 import { useLedgerUi } from '@/features/ledger/ui/ledger-shell'
+import { PaletteResults } from '@/features/ledger/ui/palette-results'
 import { transactionsHref } from '@/features/ledger/ui/transactions-link'
 import {
   CommandDialog,
@@ -24,7 +27,7 @@ import {
 } from 'lucide-react'
 import type { Route } from 'next'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { openSettings } from './settings-modal'
 
 /** The sidebar's pages (`nav.ts`), as typed routes. */
@@ -53,8 +56,24 @@ export function CommandPalette({
   const { openNew } = useLedgerUi()
   const [text, setText] = useState('')
   const term = text.trim()
+  // The ledger comes once per opening (fresh after edits elsewhere); the
+  // search then runs on the client, as on "Transações".
+  const [ledger, setLedger] = useState<{ data: LedgerData; today: string } | null>(null)
+  useEffect(() => {
+    if (!open) return
+    let live = true
+    void searchLedgerAction().then((read) => {
+      if (live && read.ok) setLedger(read.data)
+    })
+    return () => {
+      live = false
+    }
+  }, [open])
   const close = (next: boolean) => {
-    if (!next) setText('')
+    if (!next) {
+      setText('')
+      setLedger(null)
+    }
     setOpen(next)
   }
   const run = (action: () => void) => {
@@ -95,8 +114,11 @@ export function CommandPalette({
             </CommandItem>
           ))}
         </CommandGroup>
+        {term !== '' && ledger !== null && (
+          <PaletteResults ledger={ledger} term={term} onPick={() => close(false)} />
+        )}
         {term !== '' && (
-          <CommandGroup heading="Transações" forceMount>
+          <CommandGroup heading={ledger === null ? 'Transações' : undefined} forceMount>
             <CommandItem
               forceMount
               value={`transacoes ${term}`}
@@ -105,7 +127,7 @@ export function CommandPalette({
               }
             >
               <Search aria-hidden />
-              Buscar “{term}” em transações
+              Ver todas com “{term}” em Transações
             </CommandItem>
           </CommandGroup>
         )}

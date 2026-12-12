@@ -16,16 +16,17 @@ export function BankMark({ className, tooltip = true }: { className?: string; to
     <span
       role="img"
       aria-label={BANK_MARK_LABEL}
-      // In running text the icon's middle sits on the capitals' middle
-      // (~0.375em above the baseline), whatever the font size: centering on the
-      // line box leaves it off, since system fonts don't center their capitals
-      // in it. Inside a flex row `self-center` takes over.
+      // The icon is 0.8em, so it keeps its weight against the text at any size
+      // (12px desktop meta, ~15px phone line), and its middle sits on the
+      // capitals' middle (~0.375em above the baseline: 0.375em - 0.4em).
+      // Centering on the line box leaves it off, since system fonts don't
+      // center their capitals in it. Inside a flex row `self-center` takes over.
       className={cn(
-        'text-muted-foreground inline-block shrink-0 self-center align-[calc(0.375em-6px)]',
+        'text-muted-foreground inline-block shrink-0 self-center align-[-0.025em]',
         className,
       )}
     >
-      <Landmark aria-hidden className="block size-3" />
+      <Landmark aria-hidden className="block size-[0.8em]" />
     </span>
   )
   if (!tooltip) return icon

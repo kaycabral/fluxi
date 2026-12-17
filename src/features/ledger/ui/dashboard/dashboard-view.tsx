@@ -57,8 +57,11 @@ function Stat({
   tone = false,
   alert = false,
   trend,
+  action,
 }: {
   label: string
+  /** A control beside the value. */
+  action?: React.ReactNode
   cents: number
   hint?: React.ReactNode
   trend?: StatTrend
@@ -70,7 +73,14 @@ function Stat({
       label={label}
       className={cn(alert && 'border-destructive/50')}
       value={
-        <Money cents={cents} tone={tone} className={cn(!tone && cents < 0 && 'text-destructive')} />
+        <span className="flex items-center gap-1">
+          <Money
+            cents={cents}
+            tone={tone}
+            className={cn(!tone && cents < 0 && 'text-destructive')}
+          />
+          {action}
+        </span>
       }
       trend={trend}
       hint={hint}
@@ -275,8 +285,8 @@ export function DashboardView(props: DashboardProps) {
         hideToggle={
           <Button
             variant="ghost"
-            size="icon"
-            className="ml-auto"
+            size="icon-sm"
+            className="text-muted-foreground"
             aria-label={label}
             aria-pressed={hidden}
             title={label}
@@ -326,7 +336,6 @@ function Dashboard({
       <Typography variant="pageTitle" as="h1" className="max-md:sr-only">
         Painel
       </Typography>
-      {hideToggle}
     </div>
   )
 
@@ -351,6 +360,7 @@ function Dashboard({
         <Stat
           label="Saldo hoje"
           cents={snapshot.todayCents}
+          action={hideToggle}
           hint={
             banks.length > 0 ? (
               <BankAvatars

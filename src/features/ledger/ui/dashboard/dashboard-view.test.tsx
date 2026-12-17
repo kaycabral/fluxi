@@ -97,6 +97,24 @@ describe('DashboardView', () => {
     expect(within(summary).queryByText('–')).not.toBeInTheDocument()
   })
 
+  it('hides every amount behind the eye, and remembers it in this browser', async () => {
+    window.localStorage.clear()
+    const user = userEvent.setup()
+    const { container, unmount } = renderDashboard()
+    expect(container.textContent).toMatch(/R\$ \d/)
+
+    await user.click(screen.getByRole('button', { name: 'Ocultar valores' }))
+    expect(container.textContent).not.toMatch(/R\$ -?\d/)
+    expect(container.textContent).not.toMatch(/\d,\d\d/)
+    expect(container.textContent).toContain('R$ ••••')
+    unmount()
+
+    renderDashboard()
+    await user.click(screen.getByRole('button', { name: 'Mostrar valores' }))
+    expect(document.body.textContent).toMatch(/R\$ \d/)
+    window.localStorage.clear()
+  })
+
   it('shows the budget months from the current month (every column until measured, CSS fits them) and the budget groups of this month', async () => {
     renderDashboard()
     expect(screen.getByRole('heading', { level: 2, name: 'Orçamento' })).toBeInTheDocument()

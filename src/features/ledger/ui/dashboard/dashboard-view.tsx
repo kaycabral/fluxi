@@ -16,13 +16,12 @@ import {
   withConnectedBanks,
   type MonthBalance,
 } from '@/features/ledger/core/dashboard'
-import { formatMoney, monthLabel, monthLongLabel } from '@/features/ledger/core/format'
+import { monthLabel, monthLongLabel } from '@/features/ledger/core/format'
 import { GROUP_DOT_CLASSES } from '@/features/ledger/core/labels'
 import { addMonths, type Month } from '@/features/ledger/core/month'
 import { budgetGroupMonthQuery } from '@/features/ledger/core/search'
 import type { BudgetGroup, BudgetVersion } from '@/features/ledger/core/types'
 import { projectWindow, type LedgerData } from '@/features/ledger/core/view'
-import { formatAmountFromCents } from '@cbrl/br/money'
 import {
   Button,
   Card,
@@ -41,11 +40,11 @@ import {
   Typography,
   type StatTrend,
 } from '@cbrl/design'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff } from 'lucide-react'
 import Link from 'next/link'
 import { useMemo } from 'react'
 import { BUDGET_WINDOW, TrafficLight, useBudgetMonth } from '../budget/traffic-light'
-import { Money } from '../money'
+import { HideValuesProvider, Money, useHideValuesPreference, useMoneyFormat } from '../money'
 import { TransactionsLink } from '../transactions-link'
 import { BankAvatars } from './bank-avatars'
 import { RefreshBalanceButton } from './refresh-balance-button'
@@ -93,6 +92,7 @@ function BalanceChart({ balances, today }: { balances: MonthBalance[]; today: Mo
   // negative month no longer reserves half the chart.
   const up = Math.max(0, ...values)
   const down = Math.max(0, ...values.map((v) => -v))
+  const { money } = useMoneyFormat()
   return (
     <TooltipProvider>
       <div className="flex min-h-0 flex-1 flex-col gap-2">
@@ -100,7 +100,7 @@ function BalanceChart({ balances, today }: { balances: MonthBalance[]; today: Mo
           className="flex min-h-0 flex-1 items-stretch gap-1"
           role="img"
           aria-label={balances
-            .map((b) => `${monthLabel(b.month)}: ${formatMoney(b.closingCents)}`)
+            .map((b) => `${monthLabel(b.month)}: ${money(b.closingCents)}`)
             .join('; ')}
         >
           {balances.map((b) => {
@@ -134,7 +134,7 @@ function BalanceChart({ balances, today }: { balances: MonthBalance[]; today: Mo
                   </div>
                 </TooltipTrigger>
                 <TooltipContent>
-                  Fim de {monthLabel(b.month)}: {formatMoney(b.closingCents)}
+                  Fim de {monthLabel(b.month)}: {money(b.closingCents)}
                 </TooltipContent>
               </Tooltip>
             )
@@ -175,6 +175,7 @@ function BudgetGroupsThisMonth({
   month: BudgetMonth
 }) {
   const label = `Grupos em ${monthLabel(month.month)}`
+  const { money, amount } = useMoneyFormat()
   if (month.version === null) {
     return (
       <EmptyState
@@ -209,10 +210,10 @@ function BudgetGroupsThisMonth({
               </span>
               <span
                 className="text-muted-foreground shrink-0 font-mono text-xs tabular-nums"
-                aria-label={`${formatMoney(cell.plannedCents)} planejado de ${formatMoney(target)}`}
-                title={`${formatMoney(cell.plannedCents)} planejado de ${formatMoney(target)}`}
+                aria-label={`${money(cell.plannedCents)} planejado de ${money(target)}`}
+                title={`${money(cell.plannedCents)} planejado de ${money(target)}`}
               >
-                {formatAmountFromCents(cell.plannedCents)} / {formatAmountFromCents(target)}
+                {amount(cell.plannedCents)} / {amount(target)}
               </span>
             </div>
             <div className="bg-muted h-1.5 overflow-hidden rounded-full">
@@ -249,14 +250,7 @@ function budgetSummary(
  * the bills coming up, the month-end balance ahead and each budget group this month.
  * Everything over every account (filter in Transações/Calendário to narrow).
  */
-export function DashboardView({
-  data,
-  versions,
-  today,
-  connectedBanks = [],
-  bankHealth = {},
-  refreshAvailableAt = null,
-}: {
+type DashboardProps = {
   data: LedgerData
   versions: readonly BudgetVersion[]
   /** `YYYY-MM-DD` in São Paulo. */
@@ -267,7 +261,44 @@ export function DashboardView({
   bankHealth?: Readonly<Record<string, ConnectionHealth>>
   /** When "Atualizar saldo de hoje" may run again (ISO); null = now. */
   refreshAvailableAt?: string | null
-}) {
+}
+
+/** The dashboard; the eye in its header masks every amount (kept in this browser). */
+export function DashboardView(props: DashboardProps) {
+  const [hidden, setHidden] = useHideValuesPreference()
+  const Icon = hidden ? EyeOff : Eye
+  const label = hidden ? 'Mostrar valores' : 'Ocultar valores'
+  return (
+    <HideValuesProvider hidden={hidden}>
+      <Dashboard
+        {...props}
+        hideToggle={
+          <Button
+            variant="ghost"
+            size="icon"
+            className="ml-auto"
+            aria-label={label}
+            aria-pressed={hidden}
+            title={label}
+            onClick={() => setHidden(!hidden)}
+          >
+            <Icon />
+          </Button>
+        }
+      />
+    </HideValuesProvider>
+  )
+}
+
+function Dashboard({
+  data,
+  versions,
+  today,
+  connectedBanks = [],
+  bankHealth = {},
+  refreshAvailableAt = null,
+  hideToggle,
+}: DashboardProps & { hideToggle: React.ReactNode }) {
   const month = today.slice(0, 7)
   const results = useMemo(() => projectWindow(data, month, addMonths(month, 11)), [data, month])
   // The window starts at the current month, so it is always projected.
@@ -287,12 +318,15 @@ export function DashboardView({
     connectedBanks,
   )
 
+  const { money, amount } = useMoneyFormat()
+
   const header = (
-    // Phones: the app bar shows the title.
-    <div className="flex flex-wrap items-end justify-between gap-3 max-md:sr-only">
-      <Typography variant="pageTitle" as="h1">
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      {/* Phones: the app bar shows the title. */}
+      <Typography variant="pageTitle" as="h1" className="max-md:sr-only">
         Painel
       </Typography>
+      {hideToggle}
     </div>
   )
 
@@ -333,7 +367,7 @@ export function DashboardView({
         <Stat
           label={`Fim de ${monthLabel(month)}`}
           cents={snapshot.monthEndCents}
-          trend={deltaTrend(monthEndDelta, `${formatMoney(monthEndDelta)} até o fim do mês`)}
+          trend={deltaTrend(monthEndDelta, `${money(monthEndDelta)} até o fim do mês`)}
         />
         <Stat
           label="Resultado do mês"
@@ -341,13 +375,8 @@ export function DashboardView({
           tone
           hint={
             <>
-              <span className="whitespace-nowrap">
-                Entradas {formatMoney(thisMonth.incomeCents)}
-              </span>{' '}
-              ·{' '}
-              <span className="whitespace-nowrap">
-                Saídas {formatMoney(thisMonth.expenseCents)}
-              </span>
+              <span className="whitespace-nowrap">Entradas {money(thisMonth.incomeCents)}</span> ·{' '}
+              <span className="whitespace-nowrap">Saídas {money(thisMonth.expenseCents)}</span>
             </>
           }
         />
@@ -417,9 +446,7 @@ export function DashboardView({
             </CardTitle>
             <CardDescription>
               Planejado ÷ meta · renda{' '}
-              <span title={formatMoney(budget.incomeCents)}>
-                {formatAmountFromCents(budget.incomeCents)}
-              </span>
+              <span title={money(budget.incomeCents)}>{amount(budget.incomeCents)}</span>
             </CardDescription>
           </CardHeader>
           <CardContent>

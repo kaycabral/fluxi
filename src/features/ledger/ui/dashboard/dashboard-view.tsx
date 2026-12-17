@@ -273,7 +273,7 @@ type DashboardProps = {
   refreshAvailableAt?: string | null
 }
 
-/** The dashboard; the eye in its header masks every amount (kept in this browser). */
+/** The dashboard; the eye on the balance card masks every amount (kept in this browser). */
 export function DashboardView(props: DashboardProps) {
   const [hidden, setHidden] = useHideValuesPreference()
   const Icon = hidden ? EyeOff : Eye
@@ -330,13 +330,11 @@ function Dashboard({
 
   const { money, amount } = useMoneyFormat()
 
+  // Phones: the app bar shows the title.
   const header = (
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      {/* Phones: the app bar shows the title. */}
-      <Typography variant="pageTitle" as="h1" className="max-md:sr-only">
-        Painel
-      </Typography>
-    </div>
+    <Typography variant="pageTitle" as="h1" className="max-md:sr-only">
+      Painel
+    </Typography>
   )
 
   if (data.accounts.length === 0) {

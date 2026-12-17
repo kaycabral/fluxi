@@ -10,13 +10,12 @@ import {
   type BudgetMonth,
   type Light,
 } from '@/features/ledger/core/budget'
-import { formatMoney, formatPercent, monthLabel } from '@/features/ledger/core/format'
+import { formatPercent, monthLabel } from '@/features/ledger/core/format'
 import { GROUP_DOT_CLASSES } from '@/features/ledger/core/labels'
 import { addMonths, monthRange, type Month } from '@/features/ledger/core/month'
 import { budgetGroupMonthQuery, monthQuery } from '@/features/ledger/core/search'
 import type { BudgetGroup, BudgetVersion } from '@/features/ledger/core/types'
 import { projectWindow, type LedgerData } from '@/features/ledger/core/view'
-import { formatAmountFromCents } from '@cbrl/br/money'
 import {
   Button,
   cn,
@@ -34,6 +33,7 @@ import {
 } from '@cbrl/design'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { useMoneyFormat } from '../money'
 import { TransactionsLink } from '../transactions-link'
 
 export const LIGHT_CLASSES: Record<Light, string> = {
@@ -145,7 +145,12 @@ export function useBudgetMonth(
   return found ?? { month, incomeCents: 0, byBudgetGroup: {}, version: versionFor(month, versions) }
 }
 
-function cellTitle(budgetGroup: BudgetGroup, month: BudgetMonth, cell: BudgetGroupCell): string {
+function cellTitle(
+  budgetGroup: BudgetGroup,
+  month: BudgetMonth,
+  cell: BudgetGroupCell,
+  formatMoney: (cents: number) => string,
+): string {
   if (month.version !== null && !hasIncome(month)) {
     return `${budgetGroup.name} em ${monthLabel(month.month)}: sem renda prevista, não dá para medir o grupo (${formatMoney(cell.plannedCents)} planejado).`
   }
@@ -182,6 +187,7 @@ export function TrafficLight({
   before: number
   className?: string
 }) {
+  const { money, amount } = useMoneyFormat()
   const [measure, { width }] = useElementSize()
   const measured = monthColumnsFor(width)
   // Unmeasured: every column, fitted by CSS (`COLUMN_FIT_CLASSES`).
@@ -266,9 +272,9 @@ export function TrafficLight({
                     fit(i),
                     m.month === today && 'bg-muted/60',
                   )}
-                  title={`Renda: ${formatMoney(m.incomeCents)}`}
+                  title={`Renda: ${money(m.incomeCents)}`}
                 >
-                  {formatAmountFromCents(m.incomeCents)}
+                  {amount(m.incomeCents)}
                 </TableCell>
               ))}
             </TableRow>
@@ -291,7 +297,7 @@ export function TrafficLight({
                 </TableCell>
                 {months.map((m, i) => {
                   const cell = budgetGroupCell(budgetGroup, m)
-                  const label = cellTitle(budgetGroup, m, cell)
+                  const label = cellTitle(budgetGroup, m, cell, money)
                   return (
                     <TableCell
                       key={m.month}

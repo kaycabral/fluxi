@@ -208,11 +208,18 @@ export function itemReadiness(item: PluggyItem): ItemReadiness {
  */
 export const COVERED_DAYS = 360
 
-export function coveredFrom(today: string): string {
+export function coveredFrom(today: string, days: number = COVERED_DAYS): string {
   const d = new Date(`${today}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() - COVERED_DAYS)
+  d.setUTCDate(d.getUTCDate() - days)
   return d.toISOString().slice(0, 10)
 }
+
+/**
+ * The on-demand refresh only re-reads this many days: the daily sync already
+ * stored the whole window, and what changes between two syncs (new, pending
+ * that settled, reversals, card purchases posted late) is recent.
+ */
+export const REFRESH_DAYS = 35
 
 export const toCents = (value: number): number => Math.round(Math.abs(value) * 100)
 

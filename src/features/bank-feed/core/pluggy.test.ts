@@ -14,6 +14,7 @@ import {
   pluggyIdentitySchema,
   pluggyItemSchema,
   pluggyTransactionSchema,
+  REFRESH_DAYS,
   spaceNameOf,
   toFeedAccount,
   toFeedTransaction,
@@ -193,6 +194,10 @@ describe('coveredFrom', () => {
   it('starts 360 days before today, across years', () => {
     expect(coveredFrom('2026-11-25')).toBe('2025-11-30')
     expect(coveredFrom('2026-01-10')).toBe('2025-01-15')
+  })
+
+  it('takes a shorter window for the on-demand refresh', () => {
+    expect(coveredFrom('2026-12-21', REFRESH_DAYS)).toBe('2026-11-16')
   })
 })
 

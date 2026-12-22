@@ -18,6 +18,7 @@ import {
   spaceNameOf,
   toFeedAccount,
   toFeedTransaction,
+  transactionDay,
 } from './pluggy'
 
 const tx = (over: Record<string, unknown> = {}) =>
@@ -404,5 +405,17 @@ describe('party key', () => {
     expect(a).not.toContain('12345678909')
     expect(await partyKeyOf(pix('DEBIT', '123.456.789-09', null), 't'.repeat(32))).not.toBe(a)
     expect(await partyKeyOf(tx(), secret)).toBeNull()
+  })
+})
+
+describe('transactionDay', () => {
+  it('keeps a bare day sent as UTC midnight', () => {
+    expect(transactionDay('2026-12-05T00:00:00.000Z')).toBe('2026-12-05')
+    expect(transactionDay('2026-12-05')).toBe('2026-12-05')
+  })
+
+  it('reads an instant in São Paulo (a Pix at 21h11 stays on its day)', () => {
+    expect(transactionDay('2026-12-03T00:11:00.000Z')).toBe('2026-12-02')
+    expect(transactionDay('2026-12-05T03:46:00.000Z')).toBe('2026-12-05')
   })
 })

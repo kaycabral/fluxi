@@ -354,6 +354,23 @@ export async function partyKeyOf(tx: PluggyTransaction, secret: string): Promise
 }
 
 /**
+ * The day of a Pluggy `date` in São Paulo. A bare day comes as UTC midnight
+ * and is kept; an instant (a Pix at 21h11 is `00:11Z` of the next day) is
+ * read in America/Sao_Paulo, as the bank's statement shows it.
+ */
+export function transactionDay(date: string): string {
+  if (/^\d{4}-\d{2}-\d{2}(T00:00:00(\.0+)?(Z|[+-]00:?00))?$/.test(date)) return date.slice(0, 10)
+  const at = new Date(date)
+  if (Number.isNaN(at.getTime())) return date.slice(0, 10)
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(at)
+}
+
+/**
  * The direction comes from `type`, never from the sign of `amount`: Pluggy
  * normalizes card purchases to DEBIT while their `amount` stays positive.
  */
@@ -362,7 +379,7 @@ export function toFeedTransaction(tx: PluggyTransaction): FeedTransactionRow {
   const card = tx.creditCardMetadata
   return {
     externalId: tx.id,
-    date: tx.date.slice(0, 10),
+    date: transactionDay(tx.date),
     amountCents: (tx.type === 'DEBIT' ? -1 : 1) * toCents(value),
     description: tx.description.trim(),
     status: tx.status ?? 'POSTED',

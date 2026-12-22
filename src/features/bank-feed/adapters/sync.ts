@@ -9,6 +9,7 @@ import {
   itemStatusOf,
   partyKeyOf,
   PLUGGY_SOURCE,
+  REFRESH_DAYS,
   spaceNameOf,
   toFeedAccount,
   toFeedTransaction,
@@ -252,6 +253,12 @@ export type SyncRun = {
   today: string
   /** `FLUXI_HOLDER_KEY_SECRET`; null = companies get no `holder_key`. */
   holderKeySecret?: string | null
+  /**
+   * Read (and trust "missing = removed") only this many days back; omitted =
+   * the whole Open Finance window ({@link COVERED_DAYS}). The on-demand
+   * refresh passes {@link REFRESH_DAYS}.
+   */
+  days?: number
 }
 
 /** What the sync keeps of an item's holders: kinds and companies' keys, never documents. */
@@ -386,16 +393,19 @@ async function resolveItem(
 
 /** Store one item's accounts and transactions in its space; returns their summaries. */
 async function syncItemAccounts(
-  { db, pluggy, userId, today, holderKeySecret = null }: SyncRun,
+  { db, pluggy, userId, today, holderKeySecret = null, days }: SyncRun,
   resolved: ResolvedItem & { spaceId: string },
   item: number,
 ): Promise<AccountSummary[]> {
   const out: AccountSummary[] = []
+  const from = coveredFrom(today, days)
+  // The full window reads everything (rows at its edge are kept anyway).
+  const dateFrom = days === undefined ? undefined : from
   for (const account of resolved.accounts) {
     const key = resolved.holders.keys.get(account.id) ?? null
     const feed = toFeedAccount(account, resolved.connector, key)
     const rows = await Promise.all(
-      (await pluggy.listTransactions(account.id)).map(async (tx) => ({
+      (await pluggy.listTransactions(account.id, dateFrom)).map(async (tx) => ({
         ...toFeedTransaction(tx),
         // The document leaves only as this keyed hash; no secret, no party.
         partyKey: holderKeySecret === null ? null : await partyKeyOf(tx, holderKeySecret),
@@ -405,7 +415,7 @@ async function syncItemAccounts(
     const counts = await syncFeedAccount(
       db,
       { userId, spaceId: resolved.spaceId },
-      { source: PLUGGY_SOURCE, account: feed, transactions: rows, coveredFrom: coveredFrom(today) },
+      { source: PLUGGY_SOURCE, account: feed, transactions: rows, coveredFrom: from },
     )
     out.push({
       item,
@@ -599,7 +609,8 @@ export async function handleSyncRequest(
       clientId: env.pluggyClientId,
       clientSecret: env.pluggyClientSecret,
     })
-    if (await wantsRefresh(request)) {
+    const refresh = await wantsRefresh(request)
+    if (refresh) {
       const accepted = await refreshItems(pluggy, env.itemIds)
       log(`pluggy-sync: on-demand refresh, ${accepted}/${env.itemIds.length} items accepted`)
     }
@@ -610,6 +621,7 @@ export async function handleSyncRequest(
       itemIds: env.itemIds,
       today: saoPauloDay(now()),
       holderKeySecret: env.holderKeySecret,
+      ...(refresh ? { days: REFRESH_DAYS } : {}),
     })
     if (env.holderKeySecret === null) {
       log(

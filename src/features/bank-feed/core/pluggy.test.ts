@@ -14,9 +14,11 @@ import {
   pluggyIdentitySchema,
   pluggyItemSchema,
   pluggyTransactionSchema,
+  REFRESH_DAYS,
   spaceNameOf,
   toFeedAccount,
   toFeedTransaction,
+  transactionDay,
 } from './pluggy'
 
 const tx = (over: Record<string, unknown> = {}) =>
@@ -193,6 +195,10 @@ describe('coveredFrom', () => {
   it('starts 360 days before today, across years', () => {
     expect(coveredFrom('2026-11-25')).toBe('2025-11-30')
     expect(coveredFrom('2026-01-10')).toBe('2025-01-15')
+  })
+
+  it('takes a shorter window for the on-demand refresh', () => {
+    expect(coveredFrom('2026-12-21', REFRESH_DAYS)).toBe('2026-11-16')
   })
 })
 
@@ -399,5 +405,21 @@ describe('party key', () => {
     expect(a).not.toContain('12345678909')
     expect(await partyKeyOf(pix('DEBIT', '123.456.789-09', null), 't'.repeat(32))).not.toBe(a)
     expect(await partyKeyOf(tx(), secret)).toBeNull()
+  })
+})
+
+describe('transactionDay', () => {
+  it('keeps a bare day sent as UTC midnight', () => {
+    expect(transactionDay('2026-12-05T00:00:00.000Z')).toBe('2026-12-05')
+    expect(transactionDay('2026-12-05')).toBe('2026-12-05')
+  })
+
+  it('reads an instant in São Paulo (a Pix at 21h11 stays on its day)', () => {
+    expect(transactionDay('2026-12-03T00:11:00.000Z')).toBe('2026-12-02')
+    expect(transactionDay('2026-12-05T03:46:00.000Z')).toBe('2026-12-05')
+  })
+
+  it('falls back to the leading day when the instant does not parse', () => {
+    expect(transactionDay('2026-12-05Tgarbage')).toBe('2026-12-05')
   })
 })

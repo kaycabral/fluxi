@@ -91,6 +91,8 @@ export function TagsField({
   onChange: (tags: string[]) => void
 }) {
   const [draft, setDraft] = useState('')
+  // Opens on typing or ↓, never on focus alone: the open list covers the
+  // buttons below it (Duplicar), and a tap there picked a tag instead.
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
   const listId = useId()
@@ -144,7 +146,6 @@ export function TagsField({
           autoComplete="off"
           value={draft}
           placeholder="Ex.: viagem, casa"
-          onFocus={() => setOpen(true)}
           onChange={(e) => {
             setDraft(e.target.value)
             setActive(-1)

@@ -46,7 +46,8 @@ async function request(url: string, init: RequestInit): Promise<unknown> {
 export type PluggyClient = {
   getItem(itemId: string): Promise<PluggyItem>
   listAccounts(itemId: string): Promise<PluggyAccount[]>
-  listTransactions(accountId: string): Promise<PluggyTransaction[]>
+  /** Every transaction of the account; only those dated `dateFrom` (YYYY-MM-DD) on, when given. */
+  listTransactions(accountId: string, dateFrom?: string): Promise<PluggyTransaction[]>
   /** `companyName`/`documentType` of the item's identity only; null when Pluggy has none. */
   getIdentity(itemId: string): Promise<PluggyIdentity | null>
   /**
@@ -110,10 +111,11 @@ export async function createPluggyClient(
         return null
       }
     },
-    async listTransactions(accountId) {
+    async listTransactions(accountId, dateFrom) {
       const out: PluggyTransaction[] = []
       // Cursor pagination: `next` is a ready-made query string for /v2/transactions.
-      let next: string | null = `?accountId=${encodeURIComponent(accountId)}`
+      const since = dateFrom === undefined ? '' : `&dateFrom=${encodeURIComponent(dateFrom)}`
+      let next: string | null = `?accountId=${encodeURIComponent(accountId)}${since}`
       while (next !== null) {
         const page = transactionsPageSchema.parse(await get(`/v2/transactions${next}`))
         out.push(...page.results.map((r) => pluggyTransactionSchema.parse(r)))

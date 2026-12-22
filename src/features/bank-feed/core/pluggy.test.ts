@@ -418,4 +418,8 @@ describe('transactionDay', () => {
     expect(transactionDay('2026-12-03T00:11:00.000Z')).toBe('2026-12-02')
     expect(transactionDay('2026-12-05T03:46:00.000Z')).toBe('2026-12-05')
   })
+
+  it('falls back to the leading day when the instant does not parse', () => {
+    expect(transactionDay('2026-12-05Tgarbage')).toBe('2026-12-05')
+  })
 })

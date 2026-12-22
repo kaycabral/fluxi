@@ -9,8 +9,8 @@ import {
   itemStatusOf,
   partyKeyOf,
   PLUGGY_SOURCE,
-  REFRESH_DAYS,
   spaceNameOf,
+  syncWindowDays,
   toFeedAccount,
   toFeedTransaction,
   type HolderType,
@@ -255,8 +255,8 @@ export type SyncRun = {
   holderKeySecret?: string | null
   /**
    * Read (and trust "missing = removed") only this many days back; omitted =
-   * the whole Open Finance window ({@link COVERED_DAYS}). The on-demand
-   * refresh passes {@link REFRESH_DAYS}.
+   * the whole Open Finance window ({@link COVERED_DAYS}). See
+   * {@link syncWindowDays}.
    */
   days?: number
 }
@@ -609,6 +609,7 @@ export async function handleSyncRequest(
       clientId: env.pluggyClientId,
       clientSecret: env.pluggyClientSecret,
     })
+    const today = saoPauloDay(now())
     const refresh = await wantsRefresh(request)
     if (refresh) {
       const accepted = await refreshItems(pluggy, env.itemIds)
@@ -619,9 +620,9 @@ export async function handleSyncRequest(
       pluggy,
       userId: env.userId,
       itemIds: env.itemIds,
-      today: saoPauloDay(now()),
+      today,
       holderKeySecret: env.holderKeySecret,
-      ...(refresh ? { days: REFRESH_DAYS } : {}),
+      days: syncWindowDays(today, refresh),
     })
     if (env.holderKeySecret === null) {
       log(

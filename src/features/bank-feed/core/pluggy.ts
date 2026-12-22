@@ -215,11 +215,23 @@ export function coveredFrom(today: string, days: number = COVERED_DAYS): string 
 }
 
 /**
- * The on-demand refresh only re-reads this many days: the daily sync already
- * stored the whole window, and what changes between two syncs (new, pending
- * that settled, reversals, card purchases posted late) is recent.
+ * Every sync but the weekly full one re-reads only this many days: what
+ * changes between two syncs (new, pending that settled under a new id, card
+ * purchases posted at the bill's close) is recent; a reversal of an older
+ * purchase arrives as a new transaction dated today.
  */
-export const REFRESH_DAYS = 35
+export const RECENT_DAYS = 35
+
+/**
+ * The window a sync reads: the whole Open Finance window on Sundays (it
+ * reconciles anything older and re-reads history after a parsing change),
+ * the recent days otherwise and always for the on-demand refresh.
+ * `undefined` = the whole window ({@link COVERED_DAYS}).
+ */
+export function syncWindowDays(today: string, refresh: boolean): number | undefined {
+  const sunday = new Date(`${today}T00:00:00Z`).getUTCDay() === 0
+  return sunday && !refresh ? undefined : RECENT_DAYS
+}
 
 export const toCents = (value: number): number => Math.round(Math.abs(value) * 100)
 

@@ -1,25 +1,31 @@
-import { saveCalendarPrefsAction } from '@/features/ledger/adapters/actions/calendar-prefs'
 import {
   changeDayAction,
   createEntryAction,
   deleteEntryAction,
 } from '@/features/ledger/adapters/actions/entries'
 import { markPaidAction, unmarkPaidAction } from '@/features/ledger/adapters/actions/payments'
-import { DEFAULT_CALENDAR_PREFS, type CalendarPrefs } from '@/features/ledger/core/calendar-prefs'
-import type { CalendarViewMode } from '@/features/ledger/core/calendar-views'
-import { EMPTY_SEARCH_QUERY, type SearchQuery } from '@/features/ledger/core/search'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  CALENDAR_PREFS_COOKIE,
+  DEFAULT_CALENDAR_PREFS,
+  parseCalendarPrefs,
+  type CalendarPrefs,
+} from '@/features/ledger/core/calendar-prefs'
+import { VIEW_SLUGS, type CalendarViewMode } from '@/features/ledger/core/calendar-views'
+import { EMPTY_SEARCH_QUERY, searchParamsOf, type SearchQuery } from '@/features/ledger/core/search'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ComponentProps } from 'react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CalendarView } from './calendar-view'
 import { useCalendar } from './calendar/context'
 import { chipCapacity } from './calendar/month-grid'
+import { LEDGER_FRESH_MS } from './calendar/use-fresh-ledger'
 import { LedgerShell } from './ledger-shell'
 import { IDS, sampleData, sampleRefs } from './test-fixtures'
 
-const replace = vi.fn<(href: string, options?: unknown) => void>()
 const push = vi.fn<(href: string, options?: unknown) => void>()
+const refresh = vi.fn<() => void>()
 vi.mock('@/features/ledger/adapters/actions/categorize', () => ({
   findSimilarAction: vi.fn(() =>
     Promise.resolve({ ok: true, data: { reference: null, candidates: [] } }),
@@ -37,8 +43,39 @@ vi.mock('@/features/ledger/adapters/actions/undo', () => ({
   undoAction: vi.fn(),
   forgetUndoAction: vi.fn(),
 }))
+// The App Router's link needs Next's bundler; outside it `next/link` is the
+// Pages one, which ignores clicks here. Same contract: `onNavigate` may cancel.
+vi.mock('next/link', () => ({
+  default: ({
+    href,
+    prefetch: _prefetch,
+    onNavigate,
+    onClick,
+    children,
+    ...props
+  }: Omit<ComponentProps<'a'>, 'href'> & {
+    href: string
+    prefetch?: boolean
+    onNavigate?: (event: { preventDefault: () => void }) => void
+  }) => (
+    <a
+      {...props}
+      href={href}
+      onClick={(event) => {
+        onClick?.(event)
+        event.preventDefault()
+        let cancelled = false
+        onNavigate?.({ preventDefault: () => (cancelled = true) })
+        if (!cancelled) push(href)
+      }}
+    >
+      {children}
+    </a>
+  ),
+}))
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace, push, refresh: vi.fn() }),
+  useRouter: () => ({ replace: vi.fn(), push, refresh }),
+  useSearchParams: () => new URLSearchParams(location.search),
 }))
 vi.mock('@/features/ledger/adapters/actions/entries', () => ({
   createEntryAction: vi.fn(),
@@ -49,9 +86,6 @@ vi.mock('@/features/ledger/adapters/actions/entries', () => ({
 vi.mock('@/features/ledger/adapters/actions/payments', () => ({
   markPaidAction: vi.fn(),
   unmarkPaidAction: vi.fn(),
-}))
-vi.mock('@/features/ledger/adapters/actions/calendar-prefs', () => ({
-  saveCalendarPrefsAction: vi.fn(),
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -70,18 +104,25 @@ function renderCalendar({
   data = sampleData(),
   prefs = {},
 }: Options = {}) {
+  const filters = searchParamsOf({ ...EMPTY_SEARCH_QUERY, ...query })
+  history.replaceState(null, '', `/calendario?modo=${VIEW_SLUGS[view]}&data=${date}&${filters}`)
   return render(
     <LedgerShell refs={sampleRefs()}>
       <CalendarView
         data={data}
-        view={view}
-        date={date}
-        query={{ ...EMPTY_SEARCH_QUERY, ...query }}
         today="2026-12-15"
         prefs={{ ...DEFAULT_CALENDAR_PREFS, view, ...prefs }}
       />
     </LedgerShell>,
   )
+}
+
+/** Where the calendar is: it moves on the client, never through the router. */
+const url = () => location.pathname + location.search
+const title = () => screen.getByRole('heading', { level: 1 })
+const savedPrefs = () => {
+  const cookie = document.cookie.split('; ').find((c) => c.startsWith(`${CALENDAR_PREFS_COOKIE}=`))
+  return parseCalendarPrefs(decodeURIComponent(cookie?.split('=')[1] ?? ''))
 }
 
 /** A day of the month grid or of the column views, by its number in December 2026. */
@@ -98,9 +139,13 @@ beforeEach(() => {
   vi.mocked(changeDayAction).mockResolvedValue({ ok: true })
   vi.mocked(markPaidAction).mockResolvedValue({ ok: true })
   vi.mocked(unmarkPaidAction).mockResolvedValue({ ok: true })
-  vi.mocked(saveCalendarPrefsAction).mockResolvedValue(null)
 })
-afterEach(() => vi.clearAllMocks())
+afterEach(() => {
+  // Whatever a test did, the calendar never asked the server for a page.
+  expect(push).not.toHaveBeenCalled()
+  vi.clearAllMocks()
+  document.cookie = `${CALENDAR_PREFS_COOKIE}=; Path=/; Max-Age=0`
+})
 
 describe('chipCapacity', () => {
   it('fits the chips under the day header, at least one line; everything until measured', () => {
@@ -160,23 +205,19 @@ describe('CalendarView · month', () => {
       'true',
     )
     await userEvent.click(within(views).getByRole('radio', { name: 'Semana' }))
-    expect(push).toHaveBeenLastCalledWith('/calendario?modo=semana&data=2026-12-15', {
-      scroll: false,
-    })
+    expect(url()).toBe('/calendario?modo=semana&data=2026-12-15')
   })
 
   it('jumps to a date from the calendar picker', async () => {
     renderCalendar()
     await userEvent.click(screen.getByRole('button', { name: 'Ir para a data' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Hoje' }))
-    expect(push).toHaveBeenLastCalledWith('/calendario?modo=mes', { scroll: false })
+    expect(url()).toBe('/calendario?modo=mes')
     await userEvent.click(screen.getByRole('button', { name: 'Ir para a data' }))
     await userEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: /20 de dezembro/ }),
     )
-    expect(push).toHaveBeenLastCalledWith('/calendario?modo=mes&data=2026-12-20', {
-      scroll: false,
-    })
+    expect(url()).toBe('/calendario?modo=mes&data=2026-12-20')
   })
 
   it('links today and the previous/next month, keeping the account', () => {
@@ -209,14 +250,10 @@ describe('CalendarView · month', () => {
     expect(screen.getByRole('menuitem', { name: /^Banco/ })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('menuitem', { name: /^Tipo/ }))
     await userEvent.click(screen.getByRole('menuitemradio', { name: 'Saídas' }))
-    expect(push).toHaveBeenLastCalledWith('/calendario?modo=mes&data=2026-12-15&tipo=expense', {
-      scroll: false,
-    })
+    expect(url()).toBe('/calendario?modo=mes&data=2026-12-15&tipo=expense')
     await userEvent.click(screen.getAllByRole('button', { name: /^Filtros/ })[0] ?? document.body)
     await userEvent.click(screen.getByRole('menuitem', { name: 'Limpar filtros' }))
-    expect(push).toHaveBeenLastCalledWith('/calendario?modo=mes&data=2026-12-15', {
-      scroll: false,
-    })
+    expect(url()).toBe('/calendario?modo=mes&data=2026-12-15')
   })
 
   it('moves one month per wheel gesture', () => {
@@ -224,13 +261,12 @@ describe('CalendarView · month', () => {
     // The wheel bubbles from any day up to the grid.
     const body = dayGroup(10)
     fireEvent.wheel(body, { deltaY: 10 })
-    expect(push).not.toHaveBeenCalled()
+    expect(title()).toHaveTextContent('Dezembro de 2026')
     fireEvent.wheel(body, { deltaY: 60 })
-    expect(push).toHaveBeenLastCalledWith('/calendario?modo=mes&data=2027-01-01', {
-      scroll: false,
-    })
-    fireEvent.wheel(body, { deltaY: -200 })
-    expect(push).toHaveBeenCalledOnce()
+    expect(url()).toBe('/calendario?modo=mes&data=2027-01-01')
+    expect(title()).toHaveTextContent('Janeiro de 2027')
+    fireEvent.wheel(screen.getAllByRole('group')[10] ?? document.body, { deltaY: -200 })
+    expect(title()).toHaveTextContent('Janeiro de 2027')
   })
 
   it('keeps the month when the wheel is inside a popup or its select list', async () => {
@@ -240,7 +276,7 @@ describe('CalendarView · month', () => {
     fireEvent.wheel(form, { deltaY: 200 })
     await userEvent.click(within(form).getByLabelText('Conta'))
     fireEvent.wheel(await screen.findByRole('listbox'), { deltaY: 200 })
-    expect(push).not.toHaveBeenCalled()
+    expect(url()).toContain('data=2026-12-15')
     expect(screen.getByRole('listbox')).toBeInTheDocument()
   })
 
@@ -545,20 +581,64 @@ describe('CalendarView · drag to another day', () => {
   })
 })
 
+describe('CalendarView · moving on the client', () => {
+  it('turns the page on the spot, and back and forward return to where it was', async () => {
+    renderCalendar()
+    await userEvent.click(screen.getByRole('link', { name: 'Próximo' }))
+    expect(title()).toHaveTextContent('Janeiro de 2027')
+    expect(url()).toBe('/calendario?modo=mes&data=2027-01-01')
+    await userEvent.click(screen.getByRole('link', { name: 'Próximo' }))
+    expect(title()).toHaveTextContent('Fevereiro de 2027')
+    act(() => history.back())
+    await waitFor(() => expect(title()).toHaveTextContent('Janeiro de 2027'))
+    act(() => history.back())
+    await waitFor(() => expect(title()).toHaveTextContent('Dezembro de 2026'))
+  })
+
+  it('turns the page while a payment is still being saved', async () => {
+    vi.mocked(markPaidAction).mockReturnValue(new Promise(() => undefined))
+    renderCalendar({ view: 'schedule' })
+    const [toggle] = screen.getAllByRole('button', { name: /^Marcar como pago: / })
+    await userEvent.click(toggle ?? document.body)
+    expect(markPaidAction).toHaveBeenCalled()
+    fireEvent.keyDown(window, { key: 'm' })
+    fireEvent.keyDown(window, { key: 'j' })
+    expect(title()).toHaveTextContent('Janeiro de 2027')
+  })
+
+  it('reloads an old ledger in the background, once, when moving or coming back to the tab', () => {
+    vi.useFakeTimers()
+    try {
+      renderCalendar()
+      fireEvent.keyDown(window, { key: 'j' })
+      fireEvent(document, new Event('visibilitychange'))
+      expect(refresh).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(LEDGER_FRESH_MS)
+      // Leaving the tab asks for nothing.
+      const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+      fireEvent(document, new Event('visibilitychange'))
+      expect(refresh).not.toHaveBeenCalled()
+      visibility.mockRestore()
+      fireEvent(document, new Event('visibilitychange'))
+      fireEvent.keyDown(window, { key: 'j' })
+      expect(refresh).toHaveBeenCalledOnce()
+      vi.advanceTimersByTime(LEDGER_FRESH_MS)
+      fireEvent.keyDown(window, { key: 'k' })
+      expect(refresh).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
 describe('CalendarView · views and preferences', () => {
   it('switches the view from the menu and remembers it', async () => {
     renderCalendar()
     await userEvent.click(screen.getByRole('button', { name: 'Visualização: Mês' }))
     await userEvent.click(await screen.findByRole('menuitemradio', { name: /Semana/ }))
-    expect(push).toHaveBeenCalledWith('/calendario?modo=semana&data=2026-12-15', {
-      scroll: false,
-    })
-    await waitFor(() =>
-      expect(saveCalendarPrefsAction).toHaveBeenCalledWith({
-        ...DEFAULT_CALENDAR_PREFS,
-        view: 'week',
-      }),
-    )
+    expect(url()).toBe('/calendario?modo=semana&data=2026-12-15')
+    expect(savedPrefs()).toEqual({ ...DEFAULT_CALENDAR_PREFS, view: 'week' })
+    expect(screen.getAllByRole('group')).toHaveLength(7)
   })
 
   it('hides weekends, paid entries and shows the ignored ones', async () => {
@@ -617,39 +697,32 @@ describe('CalendarView · views and preferences', () => {
     expect(
       within(details).queryByRole('button', { name: 'Marcar como pago' }),
     ).not.toBeInTheDocument()
-    await waitFor(() =>
-      expect(saveCalendarPrefsAction).toHaveBeenLastCalledWith({
-        view: 'month',
-        weekends: false,
-        paid: false,
-        skipped: true,
-      }),
-    )
+    expect(savedPrefs()).toEqual({
+      view: 'month',
+      weekends: false,
+      paid: false,
+      skipped: true,
+    })
   })
 
   it("answers Google Calendar's shortcuts, not while typing", () => {
     renderCalendar()
     fireEvent.keyDown(window, { key: 'w' })
-    expect(push).toHaveBeenLastCalledWith('/calendario?modo=semana&data=2026-12-15', {
-      scroll: false,
-    })
+    expect(url()).toBe('/calendario?modo=semana&data=2026-12-15')
     fireEvent.keyDown(window, { key: 't' })
-    expect(push).toHaveBeenLastCalledWith('/calendario?modo=mes', { scroll: false })
+    expect(url()).toBe('/calendario?modo=semana')
+    fireEvent.keyDown(window, { key: 'm' })
     fireEvent.keyDown(window, { key: 'j' })
-    expect(push).toHaveBeenLastCalledWith('/calendario?modo=mes&data=2027-01-01', {
-      scroll: false,
-    })
+    expect(url()).toBe('/calendario?modo=mes&data=2027-01-01')
     fireEvent.keyDown(window, { key: 'k' })
-    expect(push).toHaveBeenLastCalledWith('/calendario?modo=mes&data=2026-11-01', {
-      scroll: false,
-    })
+    expect(url()).toBe('/calendario?modo=mes&data=2026-12-01')
     fireEvent.keyDown(window, { key: 'q' })
     fireEvent.keyDown(window, { key: 'm', ctrlKey: true })
     const input = document.createElement('input')
     document.body.append(input)
     fireEvent.keyDown(input, { key: 'd' })
     input.remove()
-    expect(push).toHaveBeenCalledTimes(4)
+    expect(url()).toBe('/calendario?modo=mes&data=2026-12-01')
   })
 
   it('lays out the week as day columns, with the quick add on each', async () => {
@@ -737,12 +810,15 @@ describe('CalendarView · views and preferences', () => {
     expect(today).toHaveFocus()
   })
 
-  it('leaves the focus alone when Hoje is pressed on another year', async () => {
+  it('brings today back with Hoje from another year', async () => {
     renderCalendar({ view: 'year', date: '2025-03-10' })
-    const hoje = screen.getByRole('link', { name: 'Hoje' })
-    await userEvent.click(hoje)
-    // Today isn't on this page, so nothing takes the focus from the link.
-    expect(hoje).toHaveFocus()
+    await userEvent.click(screen.getByRole('link', { name: 'Hoje' }))
+    expect(title()).toHaveTextContent('2026')
+    expect(
+      within(screen.getByRole('region', { name: 'Dezembro' })).getByRole('button', {
+        name: 'terça-feira, 15 de dezembro',
+      }),
+    ).toHaveFocus()
   })
 
   it('says when a day of the year has nothing', async () => {

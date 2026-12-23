@@ -17,6 +17,8 @@ export type CalendarContextValue = {
   date: string
   /** The filters in the URL (`calendarFilterParams`), carried by every calendar link. */
   filters: string
+  /** Move to `view` on `date` (null = today), on the client. */
+  goTo: (view: CalendarViewMode, date: string | null) => void
   today: string
   prefs: CalendarPrefs
   cells: ReadonlyMap<string, DayCell>

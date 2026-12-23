@@ -1,9 +1,9 @@
 'use client'
 
-import { saveCalendarPrefsAction } from '@/features/ledger/adapters/actions/calendar-prefs'
 import { changeDayAction } from '@/features/ledger/adapters/actions/entries'
 import { decisionAccountIds } from '@/features/ledger/core/account-filter'
-import type { CalendarPrefs } from '@/features/ledger/core/calendar-prefs'
+import { CALENDAR_PREFS_COOKIE, type CalendarPrefs } from '@/features/ledger/core/calendar-prefs'
+import { parseCalendarUrl } from '@/features/ledger/core/calendar-url'
 import {
   balanceKnownFrom,
   CALENDAR_VIEWS,
@@ -25,9 +25,9 @@ import {
   calendarFilterParams,
   landingMatches,
   searchAccountIds,
-  type SearchQuery,
 } from '@/features/ledger/core/search'
-import { projectSpan, targetFor, type LedgerData } from '@/features/ledger/core/view'
+import { createTimeline, targetFor, type LedgerData } from '@/features/ledger/core/view'
+import { writeBrowserCookie } from '@/lib/browser-cookie'
 import {
   AppBarActions,
   AppBarButton,
@@ -46,10 +46,9 @@ import {
   SegmentedControlItem,
 } from '@cbrl/design'
 import { CalendarRange, ChevronLeft, ChevronRight, Plus, Settings2 } from 'lucide-react'
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useOptimistic, useState, useTransition } from 'react'
 import { toast } from 'sonner'
+import { CalendarLink } from './calendar/calendar-link'
 import {
   CALENDAR_TODAY_EVENT,
   calendarHref,
@@ -60,6 +59,8 @@ import { DayColumns } from './calendar/day-columns'
 import { MonthGrid } from './calendar/month-grid'
 import { ScheduleList } from './calendar/schedule-list'
 import { applyCalendarSkeletonState } from './calendar/skeleton-state'
+import { openCalendarUrl, useCalendarSearch } from './calendar/use-calendar-url'
+import { useFreshLedger } from './calendar/use-fresh-ledger'
 import { YearGrid } from './calendar/year-grid'
 import { useLedgerUi } from './ledger-shell'
 import { SearchFiltersMenu } from './search-filters-menu'
@@ -78,28 +79,29 @@ const QUICK_ADD_VIEWS: readonly CalendarViewMode[] = ['month', 'week', 'day', 'f
  * schedule and 4 days; weekends, paid and ignored entries can be hidden or
  * shown. The balance shown is the end-of-day balance of the chosen accounts
  * (by default every account).
+ *
+ * The view, the date and the filters live in the URL (`parseCalendarUrl`) and
+ * change on the client, over the ledger already loaded: no server request.
  */
 export function CalendarView({
   data,
-  view,
-  date,
-  query,
   today,
   prefs: initialPrefs,
 }: {
+  /** The whole ledger. */
   data: LedgerData
-  view: CalendarViewMode
-  /** `YYYY-MM-DD` the view shows. */
-  date: string
-  /** The filters ("Filtros"), read from the URL like `/transacoes`. */
-  query: SearchQuery
   /** `YYYY-MM-DD`. */
   today: string
   prefs: CalendarPrefs
 }) {
-  const router = useRouter()
   const { openNew, requestScope, offerUndo } = useLedgerUi()
   const [prefs, setPrefs] = useState(initialPrefs)
+  const search = useCalendarSearch()
+  const { view, date, query } = useMemo(
+    () => parseCalendarUrl(search, { today, lastView: prefs.view }),
+    [search, today, prefs.view],
+  )
+  const refreshIfOld = useFreshLedger(data)
   const [quickDate, setQuickDate] = useState<string | null>(null)
   const [dragged, setDragged] = useState<Landing | null>(null)
   const [moves, addMove] = useOptimistic<DateMove[], DateMove>([], (current, move) => [
@@ -111,10 +113,11 @@ export function CalendarView({
   const chips = activeFilters(query, data)
   const filtered = chips.length > 0
 
+  const timeline = useMemo(() => createTimeline(data), [data])
   const projected = useMemo(() => {
     const { from, to } = viewMonths(view, date)
     const ids = searchAccountIds(query, data.accounts) ?? decisionAccountIds('', data.accounts)
-    const span = projectSpan(data, from, to)
+    const span = timeline.span(from, to)
     const shown = span.filter((m) => m.month >= from)
     const all = dayCells(shown, ids, data, balanceKnownFrom(span, ids, today))
     if (!filtered) return all
@@ -126,24 +129,28 @@ export function CalendarView({
         { ...cell, landings: cell.landings.filter(keep), skipped: cell.skipped.filter(keep) },
       ]),
     )
-  }, [data, view, date, query, filtered, today])
+  }, [data, timeline, view, date, query, filtered, today])
   const cells = useMemo(() => withDateMoves(projected, moves), [projected, moves])
   // The next loading skeleton draws this view (see `skeleton-state`).
   useEffect(() => {
     applyCalendarSkeletonState(view, prefs.weekends, date)
   }, [view, prefs.weekends, date])
 
+  /** Remembered in a cookie, so the server (and the loading skeleton) open in the last view. */
   function savePrefs(next: CalendarPrefs) {
     setPrefs(next)
-    startTransition(async () => {
-      await saveCalendarPrefsAction(next)
-    })
+    writeBrowserCookie(CALENDAR_PREFS_COOKIE, JSON.stringify(next), { path: '/' })
+  }
+
+  function open(nextView: CalendarViewMode, nextDate: string | null, nextFilters: string) {
+    openCalendarUrl(calendarHref(nextView, nextDate, nextFilters))
+    refreshIfOld()
   }
 
   function go(nextView: CalendarViewMode, nextDate: string | null) {
     setQuickDate(null)
     if (nextView !== prefs.view) savePrefs({ ...prefs, view: nextView })
-    router.push(calendarHref(nextView, nextDate, filters), { scroll: false })
+    open(nextView, nextDate, filters)
   }
 
   async function moveTo(landing: Landing, target: string) {
@@ -210,6 +217,7 @@ export function CalendarView({
     view,
     date,
     filters,
+    goTo: go,
     today,
     prefs,
     cells,
@@ -229,32 +237,35 @@ export function CalendarView({
       >
         <header className="flex min-h-16 flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 md:px-4">
           <Button variant="outline" size="lg" asChild>
-            <Link
-              href={calendarHref(view, null, filters)}
+            <CalendarLink
+              view={view}
+              date={null}
               aria-keyshortcuts="T"
               onClick={() => window.dispatchEvent(new Event(CALENDAR_TODAY_EVENT))}
             >
               Hoje
-            </Link>
+            </CalendarLink>
           </Button>
           <div className="flex items-center">
             <Button variant="ghost" size="icon-lg" asChild>
-              <Link
-                href={calendarHref(view, shiftDate(view, date, -1), filters)}
+              <CalendarLink
+                view={view}
+                date={shiftDate(view, date, -1)}
                 aria-label="Anterior"
                 aria-keyshortcuts="K"
               >
                 <ChevronLeft />
-              </Link>
+              </CalendarLink>
             </Button>
             <Button variant="ghost" size="icon-lg" asChild>
-              <Link
-                href={calendarHref(view, shiftDate(view, date, 1), filters)}
+              <CalendarLink
+                view={view}
+                date={shiftDate(view, date, 1)}
                 aria-label="Próximo"
                 aria-keyshortcuts="J"
               >
                 <ChevronRight />
-              </Link>
+              </CalendarLink>
             </Button>
           </div>
           <h1 id="calendar-title" className="text-title ml-1 font-medium">
@@ -291,13 +302,8 @@ export function CalendarView({
               query={query}
               chips={chips}
               calendar
-              onChange={(patch) =>
-                router.push(
-                  calendarHref(view, date, calendarFilterParams({ ...query, ...patch })),
-                  { scroll: false },
-                )
-              }
-              onClear={() => router.push(calendarHref(view, date, ''), { scroll: false })}
+              onChange={(patch) => open(view, date, calendarFilterParams({ ...query, ...patch }))}
+              onClear={() => open(view, date, '')}
             />
             <ViewMenu
               view={view}

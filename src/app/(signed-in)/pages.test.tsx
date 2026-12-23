@@ -146,15 +146,9 @@ vi.mock('@/features/ledger/ui/dashboard/dashboard-view', () => ({
   }) => <p>dashboard {`${versions.length}@${today} [${banks.join(',')}]`}</p>,
 }))
 vi.mock('@/features/ledger/ui/calendar-view', () => ({
-  CalendarView: (props: {
-    view: string
-    date: string
-    query: { accounts: readonly string[] }
-    today: string
-    prefs: { view: string; weekends: boolean }
-  }) => (
+  CalendarView: (props: { today: string; prefs: { view: string; weekends: boolean } }) => (
     <p>
-      calendar {`${props.view} ${props.date}/${props.query.accounts.join(',')}@${props.today}`}
+      calendar {`${props.prefs.view}@${props.today}`}
       {props.prefs.weekends ? '' : ' sem fins de semana'}
     </p>
   ),
@@ -269,34 +263,19 @@ describe('painel pages', () => {
     expect(screen.getByText('dashboard 2@2026-12-15 []')).toBeInTheDocument()
   })
 
-  it('calendar reads view, date and filters from the URL and loads what the view needs', async () => {
-    render(
-      await CalendarPage({
-        searchParams: Promise.resolve({ modo: 'semana', data: ['2027-02-27'], conta: 'abc' }),
-      }),
-    )
-    expect(screen.getByText('calendar week 2027-02-27/abc@2026-12-15')).toBeInTheDocument()
-    expect(views.loadLedgerData).toHaveBeenLastCalledWith(
-      SCOPE,
-      { from: '2027-02', to: '2027-02' },
-      '2026-12-15',
-    )
-  })
-
-  it('calendar falls back to old month links, then today, in the last view used', async () => {
+  it('calendar loads the whole ledger once and opens with the saved preferences', async () => {
     prefsCookie = JSON.stringify({ view: 'year', weekends: false })
-    render(await CalendarPage({ searchParams: Promise.resolve({ mes: '2027-02' }) }))
-    expect(
-      screen.getByText('calendar year 2027-02-01/@2026-12-15 sem fins de semana'),
-    ).toBeInTheDocument()
-    prefsCookie = '{nada'
-    render(await CalendarPage({ searchParams: Promise.resolve({ data: 'ontem', modo: 'x' }) }))
-    expect(screen.getByText('calendar month 2026-12-15/@2026-12-15')).toBeInTheDocument()
+    const { unmount } = render(await CalendarPage())
+    expect(screen.getByText('calendar year@2026-12-15 sem fins de semana')).toBeInTheDocument()
     expect(views.loadLedgerData).toHaveBeenLastCalledWith(
       SCOPE,
-      { from: '2026-11', to: '2027-01' },
+      { from: '1900-01', to: '9999-12' },
       '2026-12-15',
     )
+    unmount()
+    prefsCookie = '{nada'
+    render(await CalendarPage())
+    expect(screen.getByText('calendar month@2026-12-15')).toBeInTheDocument()
     prefsCookie = undefined
   })
 
@@ -311,7 +290,7 @@ describe('painel pages', () => {
       await BudgetPage(),
       await GoalsPage(),
       await DashboardPage(),
-      await CalendarPage({ searchParams: Promise.resolve({}) }),
+      await CalendarPage(),
     ]) {
       const { unmount } = render(page)
       expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument()

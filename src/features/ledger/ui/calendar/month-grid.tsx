@@ -11,17 +11,9 @@ import { dayLongLabel } from '@/features/ledger/core/format'
 import { paymentFor } from '@/features/ledger/core/payments'
 import { formatAmountFromCents } from '@cbrl/br/money'
 import { cn, Popover, PopoverContent, PopoverTrigger } from '@cbrl/design'
-import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { QuickAddForm } from '../quick-add'
-import {
-  calendarHref,
-  POPUP_CLASS,
-  POPUP_PLACEMENT,
-  useCalendar,
-  usePopupSide,
-  visibleLandings,
-} from './context'
+import { POPUP_CLASS, POPUP_PLACEMENT, useCalendar, usePopupSide, visibleLandings } from './context'
 import { DayPanel, WEEKDAY_SHORT } from './day-panel'
 import { EventChip } from './event-chip'
 
@@ -73,8 +65,7 @@ export function chipCapacity(rowPx: number | null): number {
  * the rest; the mouse wheel moves to the previous/next month.
  */
 export function MonthGrid() {
-  const { date, filters, prefs, today } = useCalendar()
-  const router = useRouter()
+  const { date, goTo, prefs, today } = useCalendar()
   const month = date.slice(0, 7)
   const weeks = monthWeeks(month).map((week) =>
     prefs.weekends ? week : week.filter((day) => !isWeekend(day)),
@@ -109,7 +100,7 @@ export function MonthGrid() {
     const step = state.delta > 0 ? 1 : -1
     state.delta = 0
     state.lockedUntil = now + 450
-    router.push(calendarHref('month', shiftDate('month', date, step), filters), { scroll: false })
+    goTo('month', shiftDate('month', date, step))
   }
 
   const weekdayLabels = (weeks[0] ?? []).map((day) => WEEKDAY_SHORT[weekdayOf(day)])

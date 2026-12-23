@@ -109,14 +109,14 @@ isOneToOne: false
                   ]
                 },"bank_feed_items": {
                   Row: {
-                    "checked_at": string | null,"consent_expires_at": string | null,"created_at": string,"error_code": string | null,"execution_status": string | null,"institution_health": string | null,"item_id": string,"item_status": string | null,"label": string | null,"last_updated_at": string | null,"next_sync_at": string | null,"refresh_requested_at": string | null,"space_id": string | null,"space_source": string | null,"suggested_space_name": string | null,"updated_at": string,"user_id": string
+                    "checked_at": string | null,"consent_expires_at": string | null,"created_at": string,"error_code": string | null,"execution_status": string | null,"institution_health": string | null,"item_id": string,"item_status": string | null,"label": string | null,"last_updated_at": string | null,"next_sync_at": string | null,"space_id": string | null,"space_source": string | null,"suggested_space_name": string | null,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "checked_at"?: string | null,"consent_expires_at"?: string | null,"created_at"?: string,"error_code"?: string | null,"execution_status"?: string | null,"institution_health"?: string | null,"item_id": string,"item_status"?: string | null,"label"?: string | null,"last_updated_at"?: string | null,"next_sync_at"?: string | null,"refresh_requested_at"?: string | null,"space_id"?: string | null,"space_source"?: string | null,"suggested_space_name"?: string | null,"updated_at"?: string,"user_id": string
+                    "checked_at"?: string | null,"consent_expires_at"?: string | null,"created_at"?: string,"error_code"?: string | null,"execution_status"?: string | null,"institution_health"?: string | null,"item_id": string,"item_status"?: string | null,"label"?: string | null,"last_updated_at"?: string | null,"next_sync_at"?: string | null,"space_id"?: string | null,"space_source"?: string | null,"suggested_space_name"?: string | null,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "checked_at"?: string | null,"consent_expires_at"?: string | null,"created_at"?: string,"error_code"?: string | null,"execution_status"?: string | null,"institution_health"?: string | null,"item_id"?: string,"item_status"?: string | null,"label"?: string | null,"last_updated_at"?: string | null,"next_sync_at"?: string | null,"refresh_requested_at"?: string | null,"space_id"?: string | null,"space_source"?: string | null,"suggested_space_name"?: string | null,"updated_at"?: string,"user_id"?: string
+                    "checked_at"?: string | null,"consent_expires_at"?: string | null,"created_at"?: string,"error_code"?: string | null,"execution_status"?: string | null,"institution_health"?: string | null,"item_id"?: string,"item_status"?: string | null,"label"?: string | null,"last_updated_at"?: string | null,"next_sync_at"?: string | null,"space_id"?: string | null,"space_source"?: string | null,"suggested_space_name"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -737,9 +737,6 @@ isOneToOne: false
 "assign_feed_item":
 { Args: { "p_item_id": string,"p_space_id"?: string,"p_today": string }; Returns: boolean
                            },
-"bank_refresh_available_at":
-{ Args: Record<PropertyKey, never>; Returns: string
-                           },
 "bank_refresh_result":
 { Args: { "p_run": string }; Returns: {
               "created": number,"done": boolean,"ok": boolean
@@ -800,9 +797,6 @@ isOneToOne: false
                            },
 "rename_entries":
 { Args: { "p_description_key"?: string,"p_entry_ids": (string)[],"p_name": string,"p_party_key"?: string,"p_space_id": string }; Returns: undefined
-                           },
-"request_bank_refresh":
-{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "save_budget_version":
 { Args: { "p_space_id": string,"p_starts_month": string,"p_targets": Json,"p_version_id"?: string }; Returns: string

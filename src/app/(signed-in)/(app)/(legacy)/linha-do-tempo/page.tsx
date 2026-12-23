@@ -9,7 +9,7 @@ import { connection } from 'next/server'
 export default async function TimelinePage() {
   await connection()
   const scope = await requirePainelScope()
-  const day = todayIso()
+  const day = await todayIso()
   const today = day.slice(0, 7)
   const window = timelineWindow(today)
   const data = await loadLedgerData(scope, window, day)

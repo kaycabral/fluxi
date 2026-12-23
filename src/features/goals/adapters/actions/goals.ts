@@ -8,10 +8,10 @@ import {
   SESSION_EXPIRED,
   type ActionResult,
 } from '@/features/ledger/core/action-result'
-import { isoDayOf } from '@/features/ledger/core/format'
 import { monthFromDate } from '@/features/ledger/core/month'
 import { firstIssue, idSchema } from '@/features/ledger/core/schemas'
 import { getServerScope } from '@/features/spaces/adapters/scope'
+import { viewerToday } from '@/lib/viewer-day'
 import { revalidatePath } from 'next/cache'
 
 /** Goal actions of `/objetivos`. Inputs are re-validated; the scope comes from the session. */
@@ -27,7 +27,7 @@ export async function saveGoalAction(input: unknown): Promise<ActionResult> {
   if (!scope) return { ok: false, error: SESSION_EXPIRED }
   const parsed = goalInputSchema.safeParse(input)
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) }
-  return done(await saveGoal(scope, parsed.data, monthFromDate(isoDayOf(new Date()))))
+  return done(await saveGoal(scope, parsed.data, monthFromDate(await viewerToday())))
 }
 
 export async function deleteGoalAction(id: unknown): Promise<ActionResult> {

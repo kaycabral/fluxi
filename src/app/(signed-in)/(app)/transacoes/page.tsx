@@ -19,14 +19,15 @@ const ALL_TIME = { from: '1900-01', to: '9999-12' }
 export default async function SearchPage() {
   await connection()
   const scope = await requirePainelScope()
-  const data = await loadLedgerData(scope, ALL_TIME, todayIso())
+  const today = await todayIso()
+  const data = await loadLedgerData(scope, ALL_TIME, today)
 
   return (
     <Main>
       {data.ok ? (
         <SearchView
           data={data.data}
-          today={todayIso()}
+          today={today}
           filtersOwner={`${scope.userId}:${scope.spaceId}`}
         />
       ) : (

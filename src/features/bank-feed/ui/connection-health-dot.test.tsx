@@ -9,7 +9,7 @@ const OK: ConnectionHealth = {
   reason: 'Atualizada hoje às 06:02',
   inProgress: false,
   next: 'Próxima atualização: amanhã às 06:00',
-  checkedAt: '2026-11-26T09:30:00.000Z',
+  updatedAt: '2026-11-26T09:30:00.000Z',
 }
 
 describe('ConnectionHealthDot', () => {
@@ -32,7 +32,7 @@ describe('ConnectionHealthDot', () => {
           reason: 'Atualizando agora…',
           inProgress: true,
           next: null,
-          checkedAt: null,
+          updatedAt: null,
         }}
       />,
     )

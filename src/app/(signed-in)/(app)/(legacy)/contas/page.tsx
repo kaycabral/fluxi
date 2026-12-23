@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: 'Bancos e contas — Fluxi' }
 export default async function AccountsPage() {
   await connection()
   const scope = await requirePainelScope()
-  const today = todayIso()
+  const today = await todayIso()
   const refs = await loadRefs(scope, today)
   const first = today.slice(0, 7)
   const balances = await loadAccountBalances(scope, first, addMonths(first, 12), today)

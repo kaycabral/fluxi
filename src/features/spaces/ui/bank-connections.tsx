@@ -1,5 +1,6 @@
 'use client'
 
+import { useTimeZone } from '@/components/time-zone'
 import {
   connectionHealth,
   NEVER_CHECKED,
@@ -292,6 +293,7 @@ function ConnectionCard({
         : plural(c.feedAccounts.length, 'conta', 'contas')
     if (c.spaceSource === 'auto') summary += ' · espaço escolhido pelo titular'
   }
+  const timeZone = useTimeZone()
   const suggestion = c.spaceId === null ? (c.suggestedSpaceName ?? null) : null
   const header = (
     <SettingsGroup
@@ -299,7 +301,9 @@ function ConnectionCard({
         <span className="flex min-w-0 items-center gap-2">
           <BankLogo name={name} className="shrink-0" />
           <span className="truncate">{name}</span>
-          <ConnectionHealthDot health={connectionHealth(c.status ?? NEVER_CHECKED, new Date())} />
+          <ConnectionHealthDot
+            health={connectionHealth(c.status ?? NEVER_CHECKED, { now: new Date(), timeZone })}
+          />
         </span>
       }
     >

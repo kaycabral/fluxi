@@ -16,7 +16,6 @@ import {
   pluggyTransactionSchema,
   RECENT_DAYS,
   spaceNameOf,
-  syncWindowDays,
   toFeedAccount,
   toFeedTransaction,
   transactionDay,
@@ -422,21 +421,5 @@ describe('transactionDay', () => {
 
   it('falls back to the leading day when the instant does not parse', () => {
     expect(transactionDay('2026-12-05Tgarbage')).toBe('2026-12-05')
-  })
-})
-
-describe('syncWindowDays', () => {
-  it('reads the recent days on weekdays and Saturdays', () => {
-    // Tuesday, then Saturday.
-    expect(syncWindowDays('2026-12-22', false)).toBe(RECENT_DAYS)
-    expect(syncWindowDays('2026-12-26', false)).toBe(RECENT_DAYS)
-  })
-
-  it('reads the whole window on the Sunday sync', () => {
-    expect(syncWindowDays('2026-12-27', false)).toBeUndefined()
-  })
-
-  it('keeps the on-demand refresh short even on Sundays', () => {
-    expect(syncWindowDays('2026-12-27', true)).toBe(RECENT_DAYS)
   })
 })

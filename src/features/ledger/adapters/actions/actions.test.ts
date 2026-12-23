@@ -24,6 +24,7 @@ const SCOPE = { userId: 'session-user', spaceId: 'space-1' }
 vi.mock('@/features/spaces/adapters/scope', () => ({
   getServerScope: async () => ((await getServerUser()) === null ? null : SCOPE),
 }))
+vi.mock('@/lib/viewer-day', () => ({ viewerToday: () => Promise.resolve('2026-12-15') }))
 vi.mock('next/cache', () => ({
   revalidatePath: (path: string, type?: string) => revalidatePath(path, type),
 }))

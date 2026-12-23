@@ -43,12 +43,14 @@ vi.mock('@/features/ledger/adapters/actions/entries', () => ({
   deleteEntryAction: vi.fn(),
   changeDayAction: vi.fn(),
 }))
-const refreshBankBalancesAction = vi.hoisted(() => vi.fn())
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof NextNavigation>()),
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
 }))
-vi.mock('@/features/bank-feed/adapters/actions/refresh', () => ({ refreshBankBalancesAction }))
+vi.mock('@/features/bank-feed/adapters/actions/refresh', () => ({
+  startBankRefreshAction: vi.fn(),
+  bankRefreshResultAction: vi.fn(),
+}))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const PLAN: BudgetVersion = {
@@ -238,7 +240,7 @@ describe('DashboardView', () => {
   it('shows the connection health next to connected banks only', async () => {
     const health = connectionHealth(
       { ...NEVER_CHECKED, itemStatus: 'LOGIN_ERROR', checkedAt: '2026-12-15T09:00:00.000Z' },
-      new Date('2026-12-15T12:00:00.000Z'),
+      { now: new Date('2026-12-15T12:00:00.000Z'), timeZone: 'America/Sao_Paulo' },
     )
     render(
       <LedgerShell refs={sampleRefs()}>
@@ -265,11 +267,11 @@ describe('DashboardView', () => {
     )
   })
 
-  it('says when the connected banks were last read, beside the avatars', () => {
+  it('says when the connected banks were last updated, beside the avatars', () => {
     const at = (checkedAt: string | null) =>
       connectionHealth(
         { ...NEVER_CHECKED, itemStatus: 'UPDATED', lastUpdatedAt: checkedAt, checkedAt },
-        new Date('2026-12-15T12:00:00.000Z'),
+        { now: new Date('2026-12-15T12:00:00.000Z'), timeZone: 'America/Sao_Paulo' },
       )
     const view = (health: Record<string, ReturnType<typeof at>>) => (
       <LedgerShell refs={sampleRefs()}>
@@ -296,41 +298,26 @@ describe('DashboardView', () => {
     expect(within(summary).queryByText(/^Atualizado|^Aguardando/)).toBeNull()
   })
 
-  it("refreshes today's balance on demand, then waits out the cooldown", async () => {
+  it('offers to look for news beside the last update of the connected banks', () => {
     const health = connectionHealth(
-      {
-        ...NEVER_CHECKED,
-        itemStatus: 'UPDATED',
-        lastUpdatedAt: '2020-01-01T09:00:00.000Z',
-        checkedAt: '2020-01-01T09:00:00.000Z',
-      },
-      new Date('2026-12-15T12:00:00.000Z'),
+      { ...NEVER_CHECKED, itemStatus: 'UPDATED', checkedAt: '2026-12-15T09:00:00.000Z' },
+      { now: new Date('2026-12-15T12:00:00.000Z'), timeZone: 'America/Sao_Paulo' },
     )
-    const view = (refreshAvailableAt: string | null) => (
+    const view = (bankHealth: Record<string, typeof health>) => (
       <LedgerShell refs={sampleRefs()}>
         <DashboardView
           data={sampleData()}
           versions={[PLAN]}
           today="2026-12-15"
           connectedBanks={['Nubank Empresas']}
-          bankHealth={{ [connectionBankKey('Nubank Empresas')]: health }}
-          refreshAvailableAt={refreshAvailableAt}
+          bankHealth={bankHealth}
         />
       </LedgerShell>
     )
-    refreshBankBalancesAction.mockResolvedValue({
-      ok: true,
-      availableAt: new Date(Date.now() + 3_600_000).toISOString(),
-    })
-    const { unmount } = render(view(null))
-    await userEvent.click(screen.getByRole('button', { name: 'Atualizar saldo de hoje' }))
-    expect(refreshBankBalancesAction).toHaveBeenCalledOnce()
-    // Spinning while the sync runs: the last check has not moved yet.
-    expect(await screen.findByRole('button', { name: 'Atualizando saldo de hoje' })).toBeDisabled()
-    unmount()
-    // Still cooling down on a later visit: disabled, no text about it.
-    render(view(new Date(Date.now() + 600_000).toISOString()))
-    expect(screen.getByRole('button', { name: 'Atualizar saldo de hoje' })).toBeDisabled()
+    const { rerender } = render(view({ [connectionBankKey('Nubank Empresas')]: health }))
+    expect(screen.getByRole('button', { name: 'Buscar novidades dos bancos' })).toBeEnabled()
+    rerender(view({}))
+    expect(screen.queryByRole('button', { name: 'Buscar novidades dos bancos' })).toBeNull()
   })
 
   it('shows a bank connected in the space with no linked account at R$ 0,00', async () => {

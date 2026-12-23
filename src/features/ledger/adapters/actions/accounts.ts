@@ -25,7 +25,7 @@ import {
   type FormState,
 } from '@/features/ledger/core/action-result'
 import { accountBalancesOn } from '@/features/ledger/core/dashboard'
-import { isoDayOf, parseSignedMoneyInput } from '@/features/ledger/core/format'
+import { parseSignedMoneyInput } from '@/features/ledger/core/format'
 import {
   addAccountSchema,
   archiveAccountSchema,
@@ -38,6 +38,7 @@ import {
 } from '@/features/ledger/core/schemas'
 import type { AccountType, Bank } from '@/features/ledger/core/types'
 import { getServerScope } from '@/features/spaces/adapters/scope'
+import { viewerToday } from '@/lib/viewer-day'
 import { revalidatePath } from 'next/cache'
 import type { z } from 'zod'
 
@@ -125,7 +126,7 @@ export async function loadAccountsAction(): Promise<
 > {
   const scope = await getServerScope()
   if (!scope) return { ok: false, error: SESSION_EXPIRED }
-  const today = isoDayOf(new Date())
+  const today = await viewerToday()
   const month = today.slice(0, 7)
   const [banks, list, connected, hints, projection] = await Promise.all([
     listBanks(scope),

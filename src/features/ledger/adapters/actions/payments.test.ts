@@ -9,6 +9,12 @@ const SCOPE = { userId: 'session-user', spaceId: 'space-1' }
 vi.mock('@/features/spaces/adapters/scope', () => ({
   getServerScope: () => Promise.resolve(SCOPE),
 }))
+vi.mock('server-only', () => ({}))
+let timeZone: string | undefined
+vi.mock('next/headers', () => ({
+  cookies: () =>
+    Promise.resolve({ get: () => (timeZone === undefined ? undefined : { value: timeZone }) }),
+}))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/features/ledger/adapters/payments.write', () => ({
   markOccurrencePaid: (...a: unknown[]) => markOccurrencePaid(...a),
@@ -25,10 +31,18 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   vi.clearAllMocks()
+  timeZone = undefined
 })
 
 describe('markPaidAction', () => {
   it('defaults the paid date to today', async () => {
+    expect(await markPaidAction(KEY)).toEqual({ ok: true })
+    expect(markOccurrencePaid).toHaveBeenCalledWith(SCOPE, { ...KEY, paidOn: '2026-11-26' })
+  })
+
+  it("pays on the viewer's day while São Paulo is already on the next", async () => {
+    vi.setSystemTime(new Date('2026-11-27T03:30:00Z'))
+    timeZone = 'America/Manaus'
     expect(await markPaidAction(KEY)).toEqual({ ok: true })
     expect(markOccurrencePaid).toHaveBeenCalledWith(SCOPE, { ...KEY, paidOn: '2026-11-26' })
   })

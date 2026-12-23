@@ -1,8 +1,9 @@
 'use client'
 
+import { useTimeZone } from '@/components/time-zone'
 import {
-  lastSyncLabel,
-  oldestCheck,
+  lastUpdateLabel,
+  oldestUpdate,
   worstHealth,
   type ConnectionHealth,
 } from '@/features/bank-feed/core/health'
@@ -28,7 +29,7 @@ export const MAX_BANK_AVATARS = 4
  * in the same deterministic color as Conexões), "+N" past `MAX_BANK_AVATARS`; hovering or
  * focusing lists each bank's balance, highest first (`banks` comes sorted), with
  * the connection's health dot next to connected banks. With connected banks,
- * a label beside them says when the Fluxi last read the banks (the oldest
+ * a label beside them says when the banks' data is from (the oldest
  * connection), tinted when one of them needs attention.
  */
 export function BankAvatars({
@@ -38,23 +39,24 @@ export function BankAvatars({
   refresh,
 }: {
   banks: readonly BankBalance[]
-  /** Renders the refresh control beside the last-sync label (connected banks only). */
-  refresh?: (checkedAt: string | null) => ReactNode
+  /** Renders the refresh control beside the last-update label (connected banks only). */
+  refresh?: ReactNode
   /** Connection health by bank id: connected banks show a dot, manual ones none. */
   health?: Readonly<Record<string, ConnectionHealth>>
-  /** `YYYY-MM-DD` in São Paulo, for "hoje"/"ontem" in the last-sync label. */
+  /** `YYYY-MM-DD` of the viewer, for "hoje"/"ontem" in the last-update label. */
   today: string
 }) {
   const connected = banks.flatMap((bank) => health[bank.bankId] ?? [])
   const worst = worstHealth(connected)
-  const checkedAt = oldestCheck(connected.map((h) => h.checkedAt))
-  const sync = connected.length === 0 ? null : syncText(checkedAt, today)
+  const updatedAt = oldestUpdate(connected.map((h) => h.updatedAt))
+  const timeZone = useTimeZone()
+  const sync = connected.length === 0 ? null : syncText(updatedAt, today, timeZone)
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <BankList banks={banks} health={health} />
       {sync !== null && (
         <span
-          title="Quando o Fluxi buscou os dados dos bancos conectados pela última vez"
+          title="De quando são os dados: a atualização mais antiga entre os bancos conectados"
           className={cn(
             'text-muted-foreground text-xs',
             worst?.level === 'warn' && 'text-warning-muted-foreground',
@@ -64,14 +66,14 @@ export function BankAvatars({
           {sync}
         </span>
       )}
-      {sync !== null && refresh?.(checkedAt)}
+      {sync !== null && refresh}
     </span>
   )
 }
 
-function syncText(checkedAt: string | null, today: string): string {
-  if (checkedAt === null) return 'Aguardando a 1ª atualização'
-  return `Atualizado ${lastSyncLabel(checkedAt, today)}`
+function syncText(updatedAt: string | null, today: string, timeZone: string): string {
+  if (updatedAt === null) return 'Aguardando a 1ª atualização'
+  return `Atualizado ${lastUpdateLabel(updatedAt, today, timeZone)}`
 }
 
 function BankList({

@@ -2,9 +2,9 @@
 
 import { loadLedgerData } from '@/features/ledger/adapters/views'
 import { SESSION_EXPIRED } from '@/features/ledger/core/action-result'
-import { isoDayOf } from '@/features/ledger/core/format'
 import type { LedgerData } from '@/features/ledger/core/view'
 import { getServerScope } from '@/features/spaces/adapters/scope'
+import { viewerToday } from '@/lib/viewer-day'
 import type { Read } from './categorize'
 
 /** Every month the database can hold, as on "Transações". */
@@ -17,7 +17,7 @@ const ALL_TIME = { from: '1900-01', to: '9999-12' }
 export async function searchLedgerAction(): Promise<Read<{ data: LedgerData; today: string }>> {
   const scope = await getServerScope()
   if (!scope) return { ok: false, error: SESSION_EXPIRED }
-  const today = isoDayOf(new Date())
+  const today = await viewerToday()
   const data = await loadLedgerData(scope, ALL_TIME, today)
   return data.ok
     ? { ok: true, data: { data: data.data, today } }

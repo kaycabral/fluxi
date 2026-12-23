@@ -26,15 +26,13 @@ export async function expectHydrated(locator: Locator): Promise<void> {
  */
 export async function pageLoadsOf(page: Page, path: string): Promise<string[]> {
   const timeZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)
-  await page
-    .context()
-    .addCookies([
-      {
-        name: TIME_ZONE_COOKIE,
-        value: encodeURIComponent(timeZone),
-        url: new URL(page.url()).origin,
-      },
-    ])
+  await page.context().addCookies([
+    {
+      name: TIME_ZONE_COOKIE,
+      value: encodeURIComponent(timeZone),
+      url: new URL(page.url()).origin,
+    },
+  ])
   await page.reload()
   const loads: string[] = []
   page.on('request', (request) => {

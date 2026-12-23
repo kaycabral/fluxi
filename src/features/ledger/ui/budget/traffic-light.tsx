@@ -13,7 +13,11 @@ import {
 import { formatPercent, monthLabel } from '@/features/ledger/core/format'
 import { GROUP_DOT_CLASSES } from '@/features/ledger/core/labels'
 import { addMonths, monthRange, type Month } from '@/features/ledger/core/month'
-import { budgetGroupMonthQuery, monthQuery } from '@/features/ledger/core/search'
+import {
+  budgetGroupMonthQuery,
+  monthQuery,
+  type AccountsQuery,
+} from '@/features/ledger/core/search'
 import type { BudgetGroup, BudgetVersion } from '@/features/ledger/core/types'
 import { projectWindow, type LedgerData } from '@/features/ledger/core/view'
 import {
@@ -175,6 +179,7 @@ export function TrafficLight({
   today,
   span,
   before,
+  filter,
   className,
 }: {
   data: LedgerData
@@ -185,6 +190,8 @@ export function TrafficLight({
   span: number
   /** Months before today in the default window (and on "Hoje") when the card has room. */
   before: number
+  /** The accounts `data` was narrowed to: the links open Transações on the same ones. */
+  filter?: AccountsQuery
   className?: string
 }) {
   const { money, amount } = useMoneyFormat()
@@ -251,7 +258,7 @@ export function TrafficLight({
                   aria-current={m === today ? 'date' : undefined}
                 >
                   <TransactionsLink
-                    query={monthQuery(m)}
+                    query={{ ...monthQuery(m), ...filter }}
                     className="hover:underline"
                     aria-label={`${monthLabel(m)}: ver as transações do mês`}
                   >
@@ -306,7 +313,10 @@ export function TrafficLight({
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <TransactionsLink
-                            query={budgetGroupMonthQuery(budgetGroup.key, m.month)}
+                            query={{
+                              ...budgetGroupMonthQuery(budgetGroup.key, m.month),
+                              ...filter,
+                            }}
                             aria-label={`${label} Ver transações.`}
                             className={cn(
                               'focus-visible:ring-ring hover:ring-foreground/20 inline-block rounded-full px-2 py-0.5 font-mono text-xs tabular-nums outline-none hover:ring-1 focus-visible:ring-2',

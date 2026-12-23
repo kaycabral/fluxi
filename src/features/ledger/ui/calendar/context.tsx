@@ -44,12 +44,15 @@ export function useCalendar(): CalendarContextValue {
 /** Fired when "Hoje" is pressed, so views can re-reveal today even if the URL didn't change. */
 export const CALENDAR_TODAY_EVENT = 'fluxi:calendar-today'
 
+/** Where the calendar lives. */
+export const CALENDAR_PATH = '/calendario'
+
 /** `/calendario?modo=…&data=…&banco=…`; no `data` means today; `filters` from `calendarFilterParams`. */
 export function calendarHref(view: CalendarViewMode, date: string | null, filters: string) {
   const params = new URLSearchParams({ modo: VIEW_SLUGS[view] })
   if (date !== null) params.set('data', date)
   const rest = filters === '' ? '' : `&${filters}`
-  return `/calendario?${params.toString()}${rest}` as const
+  return `${CALENDAR_PATH}?${params.toString()}${rest}` as const
 }
 
 /** The landings a day shows under the prefs: paid ones only when "Mostrar pagos" is on. */

@@ -57,8 +57,9 @@ const nextConfig: NextConfig = {
     },
     { source: '/painel/conexoes', destination: '/painel#configuracoes/conexoes', permanent: true },
     // The calendar lived at /painel: its old links (`/painel?modo=…`) go on to it,
-    // query included.
-    ...['modo', 'data', 'mes', 'conta'].map((key) => ({
+    // query included. Not `conta`: it filters the dashboard now, and calendar links
+    // always carried `modo`.
+    ...['modo', 'data', 'mes'].map((key) => ({
       source: '/painel',
       has: [{ type: 'query' as const, key }],
       destination: '/calendario',

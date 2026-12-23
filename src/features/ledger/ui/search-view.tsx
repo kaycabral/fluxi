@@ -26,6 +26,7 @@ import {
   targetFor,
   type LedgerData,
 } from '@/features/ledger/core/view'
+import { setUrlQuery, useUrlQuery } from '@/hooks/use-url-query'
 import {
   Badge,
   Button,
@@ -37,7 +38,6 @@ import {
   type EmptyStateProps,
 } from '@cbrl/design'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ListChecks, Plus, Repeat } from 'lucide-react'
-import { useSearchParams } from 'next/navigation'
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { BankMark } from './bank-mark'
 import { CategoryIcon } from './category-icon'
@@ -73,7 +73,7 @@ type Props = {
  */
 export function SearchView({ data, today, filtersOwner }: Props) {
   const { openEdit, openNew } = useLedgerUi()
-  const queryKey = useSearchParams().toString()
+  const queryKey = useUrlQuery(TRANSACTIONS_PATH)
   const query = useMemo(() => parseSearchParams(new URLSearchParams(queryKey)), [queryKey])
   // The page number belongs to one query: a new query starts on page 1.
   const [paging, setPaging] = useState({ queryKey, page: 1 })
@@ -87,7 +87,7 @@ export function SearchView({ data, today, filtersOwner }: Props) {
   const update = (patch: Partial<SearchQuery>) => {
     const next = orderedRange({ ...query, ...patch })
     if (filtersOwner !== undefined) saveFilters(filtersOwner, next)
-    history.replaceState(null, '', transactionsHref(next))
+    setUrlQuery(transactionsHref(next), 'replace')
   }
 
   // Coming back to a bare "Transações" (the menu, another page) brings the
@@ -95,7 +95,7 @@ export function SearchView({ data, today, filtersOwner }: Props) {
   useEffect(() => {
     if (filtersOwner === undefined || globalThis.location.search !== '') return
     const saved = savedFilters(filtersOwner)
-    if (saved) history.replaceState(null, '', `${TRANSACTIONS_PATH}?${saved}`)
+    if (saved) setUrlQuery(`${TRANSACTIONS_PATH}?${saved}`, 'replace')
   }, [filtersOwner])
 
   const ctx = useMemo(

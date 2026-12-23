@@ -2,6 +2,7 @@ import { rows } from '@/db'
 import { monthLabel, monthOf } from '@/features/ledger/core/format'
 import { addMonths } from '@/features/ledger/core/month'
 import { expect, test } from '@e2e/fixtures'
+import { expectHydrated, pageLoadsOf } from '@e2e/hydration'
 import { adminClient } from '@e2e/seed'
 
 const THIS_MONTH = monthOf(new Date())
@@ -125,6 +126,38 @@ test.describe('dashboard and budget', () => {
     await expect(firstMonth).toHaveText(monthLabel(addMonths(THIS_MONTH, -1)))
     await page.getByRole('button', { name: 'Hoje' }).click()
     await expect(firstMonth).toHaveText(monthLabel(THIS_MONTH))
+  })
+
+  test('the dashboard filters by bank without asking the server, and a reload keeps it', async ({
+    page,
+    user,
+  }) => {
+    // Every bank chosen is no filter: it takes two to narrow anything.
+    rows(
+      await adminClient()
+        .from('banks')
+        .insert({ user_id: user.id, space_id: user.scope.spaceId, name: 'Outro banco E2E' })
+        .select('id'),
+    )
+    await page.goto('/painel')
+    const loads = await pageLoadsOf(page, '/painel')
+    const filters = page.getByRole('button', { name: /^Filtros/ })
+    await expectHydrated(filters)
+    await filters.click()
+    await page.getByRole('menuitem', { name: /^Banco/ }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'Outro banco E2E' }).click()
+    await expect(page.getByText('Saldo das contas filtradas no fim de cada mês.')).toBeVisible()
+    await expect(page).toHaveURL(/\/painel\?banco=/)
+    expect(loads).toEqual([])
+    await page.reload()
+    await expect(page).toHaveURL(/\/painel\?banco=/)
+    await expect(page.getByRole('button', { name: 'Filtros (1)' })).toBeVisible()
+  })
+
+  test('the dashboard opens filtered by account, not on the calendar', async ({ page }) => {
+    await page.goto('/painel?conta=qualquer')
+    await expect(page).toHaveURL(/\/painel\?conta=qualquer$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Painel' })).toBeVisible()
   })
 
   test('old calendar links on /painel still open the calendar', async ({ page }) => {

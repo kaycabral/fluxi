@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { makeEntry, makeOverride, makePart } from './fixtures'
 import { landingsIn } from './occurrence'
 import type { Account } from './types'
-import { createTimeline, projectSpan, targetFor, type LedgerData } from './view'
+import { createTimeline, narrowToAccounts, projectSpan, targetFor, type LedgerData } from './view'
 
 describe('targetFor', () => {
   it('takes only the parts and overrides of the landing entry', () => {
@@ -69,5 +69,35 @@ describe('createTimeline', () => {
     expect(createTimeline(empty).span('2026-01', '2026-03')).toEqual(
       projectSpan(empty, '2026-01', '2026-03'),
     )
+  })
+})
+
+describe('narrowToAccounts', () => {
+  it('keeps only the side of a transfer that touches the chosen accounts', () => {
+    const data: LedgerData = {
+      banks: [],
+      accounts: [makeAccount('cc', 1000), makeAccount('poup', 50)],
+      categories: [],
+      budgetGroups: [],
+      entries: [
+        makeEntry({ id: 'x', accountId: 'cc', amountCents: -10, startMonth: '2026-12' }),
+        makeEntry({
+          id: 't',
+          kind: 'transfer',
+          accountId: 'cc',
+          toAccountId: 'poup',
+          amountCents: -300,
+          startMonth: '2026-12',
+        }),
+      ],
+      parts: [],
+      overrides: [],
+      payments: [],
+      feed: { connectedAccountIds: [], today: '2026-12-15' },
+    }
+    expect(narrowToAccounts(data, null)).toBe(data)
+    const [month] = projectSpan(narrowToAccounts(data, ['poup']), '2026-12', '2026-12')
+    expect(month?.landings.map((l) => l.entry.id)).toEqual(['t'])
+    expect(month?.closingBalances).toEqual({ poup: 350 })
   })
 })

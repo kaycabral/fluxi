@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event'
 import type * as NextNavigation from 'next/navigation'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LedgerShell } from '../ledger-shell'
-import { sampleData, sampleRefs } from '../test-fixtures'
+import { IDS, sampleData, sampleDataWithBenefit, sampleRefs } from '../test-fixtures'
 import { DashboardView, deltaTrend } from './dashboard-view'
 import { initialTab } from './upcoming-bills'
 
@@ -46,6 +46,7 @@ vi.mock('@/features/ledger/adapters/actions/entries', () => ({
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof NextNavigation>()),
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(location.search),
 }))
 vi.mock('@/features/bank-feed/adapters/actions/refresh', () => ({
   startBankRefreshAction: vi.fn(),
@@ -67,7 +68,10 @@ function renderDashboard(data = sampleData(), versions: BudgetVersion[] = [PLAN]
   )
 }
 
-beforeEach(() => markPaidAction.mockResolvedValue({ ok: true }))
+beforeEach(() => {
+  history.replaceState(null, '', '/painel')
+  markPaidAction.mockResolvedValue({ ok: true })
+})
 afterEach(() => vi.clearAllMocks())
 
 describe('DashboardView', () => {
@@ -449,5 +453,65 @@ describe('initialTab', () => {
     expect(initialTab([{ key: 'nextMonth' }, { key: 'next7' }])).toBe('next7')
     expect(initialTab([{ key: 'nextMonth' }])).toBe('nextMonth')
     expect(initialTab([])).toBe('next7')
+  })
+})
+
+describe('DashboardView · filters', () => {
+  const openFilters = async () =>
+    userEvent.click(screen.getAllByRole('button', { name: /^Filtros/ })[0] ?? document.body)
+
+  it('narrows every card to the chosen bank, in the URL, and clears', async () => {
+    renderDashboard()
+    const all = document.body.textContent
+    expect(screen.getByRole('button', { name: 'Saldo por banco: Nubank, BTG' })).toBeInTheDocument()
+
+    await openFilters()
+    // Only what a balance can be narrowed by.
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toHaveLength(3)
+    await userEvent.click(screen.getByRole('menuitem', { name: /^Banco/ }))
+    // Every bank starts chosen: unticking one keeps the others.
+    await userEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'BTG' }))
+    expect(location.pathname + location.search).toBe(`/painel?banco=${IDS.nu}`)
+    expect(screen.getByLabelText('Saldo por banco: Nubank')).toBeInTheDocument()
+    expect(screen.getByText('Saldo das contas filtradas no fim de cada mês.')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}{Escape}')
+    expect(screen.getByRole('link', { name: /^Calendário/ })).toHaveAttribute(
+      'href',
+      `/calendario?banco=${IDS.nu}`,
+    )
+    expect(screen.getByRole('link', { name: /^dez\/26: ver as transações/ })).toHaveAttribute(
+      'href',
+      `/transacoes?de=2026-12-01&ate=2026-12-31&banco=${IDS.nu}`,
+    )
+
+    await openFilters()
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Limpar filtros' }))
+    expect(location.pathname + location.search).toBe('/painel')
+    expect(document.body.textContent).toBe(all)
+  })
+
+  it('opens filtered from the URL, ignoring banks of another space', () => {
+    history.replaceState(null, '', `/painel?conta=${IDS.nucc}`)
+    const { unmount } = renderDashboard()
+    expect(screen.getByLabelText('Saldo por banco: Nubank')).toBeInTheDocument()
+    unmount()
+    history.replaceState(null, '', '/painel?banco=outro&conta=outra')
+    renderDashboard()
+    expect(screen.getByText('Saldo de todas as contas no fim de cada mês.')).toBeInTheDocument()
+  })
+
+  it('leaves unlinked connected banks out while filtering', () => {
+    history.replaceState(null, '', '/painel?dinheiro=benefit')
+    render(
+      <LedgerShell refs={sampleRefs()}>
+        <DashboardView
+          data={sampleDataWithBenefit()}
+          versions={[PLAN]}
+          today="2026-12-15"
+          connectedBanks={['Itaú']}
+        />
+      </LedgerShell>,
+    )
+    expect(screen.getByLabelText(/^Saldo por banco/)).not.toHaveAccessibleName(/Itaú/)
   })
 })

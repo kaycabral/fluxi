@@ -4,7 +4,7 @@ import { addMonths, diffMonths, monthToDate } from '@/features/ledger/core/month
 import type { Scope } from '@/features/spaces/core/space'
 import { formatAmountFromCents, parseBRLInput } from '@cbrl/br/money'
 import { expect, test } from '@e2e/fixtures'
-import { expectHydrated } from '@e2e/hydration'
+import { expectHydrated, pageLoadsOf } from '@e2e/hydration'
 import { adminClient } from '@e2e/seed'
 import type { Page } from '@playwright/test'
 
@@ -211,6 +211,47 @@ test.describe('ledger critical flow', () => {
     await expect(page.getByRole('button', { name: /42,90 Padaria E2E/ })).toBeVisible()
     await page.getByRole('button', { name: 'Nova transação', exact: true }).click()
     await expect(page.getByRole('dialog', { name: 'Nova transação' })).toBeVisible()
+  })
+
+  test('the calendar moves between dates and views without asking the server', async ({
+    page,
+    user,
+  }) => {
+    await insertEntry(user.scope, {
+      kind: 'expense',
+      description: 'Navegar E2E',
+      amount_cents: -3300,
+      account_id: accountId,
+      start_month: monthToDate(NEXT_MONTH),
+      day: 10,
+      recurrence: 'none',
+    })
+    await page.goto('/calendario?modo=mes')
+    const loads = await pageLoadsOf(page, '/calendario')
+    const next = page.getByRole('link', { name: 'Próximo' })
+    await expectHydrated(next)
+
+    const chip = page.getByRole('button', { name: /33,00 Navegar E2E/ })
+    await next.click()
+    await expect(page).toHaveURL(new RegExp(`data=${NEXT_MONTH}-01`))
+    await expect(chip).toBeVisible()
+    for (const view of ['y', 'w', 'a', 'm']) await page.keyboard.press(view)
+    await page.getByRole('link', { name: 'Hoje' }).click()
+    await expect(page.locator('button[aria-current="date"]')).toBeVisible()
+    await page.goBack()
+    await expect(chip).toBeVisible()
+    expect(loads).toEqual([])
+
+    // A write after moving refreshes the page the calendar is on now.
+    await chip.click()
+    const details = page.getByLabel('Detalhes de Navegar E2E')
+    await details.getByRole('button', { name: 'Marcar como pago' }).click()
+    await expect(details).toContainText('Pago em')
+    await expect(page).toHaveURL(new RegExp(`data=${NEXT_MONTH}-01`))
+
+    // The last view is remembered, and a reload opens on the same date.
+    await page.reload()
+    await expect(chip).toHaveClass(/opacity-50/)
   })
 
   test('mark a bill paid in A pagar, then see it paid in the day by day', async ({

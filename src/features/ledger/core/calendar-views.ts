@@ -8,8 +8,9 @@ import type { Account, Entry, EntryOverride, EntryPart } from './types'
 /**
  * The calendar's view modes, like Google Calendar's: which days a view shows
  * around a date, how it moves (prev/next) and its title. Dates are
- * `YYYY-MM-DD` and the week starts on Sunday. Pure: the page loads the months
- * a view needs ({@link viewMonths}) and the client lays them out.
+ * `YYYY-MM-DD` and the week starts on Sunday. Pure: the page loads the whole
+ * ledger once and the client projects the months a view needs
+ * ({@link viewMonths}), so moving never waits for the server.
  */
 
 export const CALENDAR_VIEWS = ['day', 'week', 'month', 'year', 'schedule', 'four_days'] as const
@@ -257,6 +258,13 @@ export function dayCells(
 ): Map<string, DayCell> {
   const cells = new Map<string, DayCell>()
   const active = archivedFilter(source.accounts ?? [])
+  // Only entries with an ignored occurrence can show one: skip the rest of a long ledger.
+  const ignored = new Set(
+    source.overrides.filter((o) => o.skipped && !o.deleted).map((o) => o.entryId),
+  )
+  const skippable = source.entries.filter(
+    (entry) => ignored.has(entry.id) && active(entry) && entryMatchesAccounts(entry, ids),
+  )
   for (const result of results) {
     const grid = calendarMonth(result, ids)
     for (const day of grid.days) {
@@ -268,8 +276,7 @@ export function dayCells(
         endBalanceCents: knownFrom !== null && date < knownFrom ? null : day.endBalanceCents,
       })
     }
-    for (const entry of source.entries) {
-      if (!active(entry) || !entryMatchesAccounts(entry, ids)) continue
+    for (const entry of skippable) {
       for (const landing of skippedLandingsIn(
         entry,
         source.parts,

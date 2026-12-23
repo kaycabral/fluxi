@@ -10,8 +10,8 @@ import {
 import { daysInMonth } from '@/features/ledger/core/month'
 import { paymentFor } from '@/features/ledger/core/payments'
 import { cn, EmptyState } from '@cbrl/design'
-import Link from 'next/link'
-import { calendarHref, useCalendar, visibleLandings } from './context'
+import { CalendarLink } from './calendar-link'
+import { useCalendar, visibleLandings } from './context'
 import { EventChip } from './event-chip'
 
 const MONTHS_SHORT = [
@@ -49,7 +49,7 @@ const MONTHS_LONG = [
  * to the end of the loaded window; past days are faded, like Google Calendar.
  */
 export function ScheduleList() {
-  const { date, filters, cells, prefs, data, today } = useCalendar()
+  const { date, cells, prefs, data, today } = useCalendar()
   const { to } = viewMonths('schedule', date)
   const last = `${to}-${String(daysInMonth(to)).padStart(2, '0')}`
   const days: string[] = []
@@ -106,12 +106,13 @@ export function ScheduleList() {
       <p className="text-muted-foreground px-3 py-4 text-sm">
         Mostrando transações até {Number(last.slice(8, 10))}{' '}
         {MONTHS_LONG[Number(last.slice(5, 7)) - 1]} {last.slice(0, 4)}.{' '}
-        <Link
+        <CalendarLink
           className="text-interactive font-medium hover:underline"
-          href={calendarHref('schedule', shiftDate('schedule', date, 1), filters)}
+          view="schedule"
+          date={shiftDate('schedule', date, 1)}
         >
           Ver mais
-        </Link>
+        </CalendarLink>
       </p>
     </div>
   )

@@ -4,7 +4,7 @@ import { addMonths, diffMonths, monthToDate } from '@/features/ledger/core/month
 import type { Scope } from '@/features/spaces/core/space'
 import { formatAmountFromCents, parseBRLInput } from '@cbrl/br/money'
 import { expect, test } from '@e2e/fixtures'
-import { expectHydrated } from '@e2e/hydration'
+import { expectHydrated, pageLoadsOf } from '@e2e/hydration'
 import { adminClient } from '@e2e/seed'
 import type { Page } from '@playwright/test'
 
@@ -227,12 +227,9 @@ test.describe('ledger critical flow', () => {
       recurrence: 'none',
     })
     await page.goto('/calendario?modo=mes')
+    const loads = await pageLoadsOf(page, '/calendario')
     const next = page.getByRole('link', { name: 'Próximo' })
     await expectHydrated(next)
-    const requests: string[] = []
-    page.on('request', (request) => {
-      if (new URL(request.url()).pathname === '/calendario') requests.push(request.url())
-    })
 
     const chip = page.getByRole('button', { name: /33,00 Navegar E2E/ })
     await next.click()
@@ -243,7 +240,7 @@ test.describe('ledger critical flow', () => {
     await expect(page.locator('button[aria-current="date"]')).toBeVisible()
     await page.goBack()
     await expect(chip).toBeVisible()
-    expect(requests).toEqual([])
+    expect(loads).toEqual([])
 
     // A write after moving refreshes the page the calendar is on now.
     await chip.click()

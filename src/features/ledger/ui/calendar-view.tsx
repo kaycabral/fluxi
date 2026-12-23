@@ -27,6 +27,7 @@ import {
   searchAccountIds,
 } from '@/features/ledger/core/search'
 import { createTimeline, targetFor, type LedgerData } from '@/features/ledger/core/view'
+import { setUrlQuery, useUrlQuery } from '@/hooks/use-url-query'
 import { writeBrowserCookie } from '@/lib/browser-cookie'
 import {
   AppBarActions,
@@ -50,6 +51,7 @@ import { useEffect, useMemo, useOptimistic, useState, useTransition } from 'reac
 import { toast } from 'sonner'
 import { CalendarLink } from './calendar/calendar-link'
 import {
+  CALENDAR_PATH,
   CALENDAR_TODAY_EVENT,
   calendarHref,
   CalendarProvider,
@@ -59,7 +61,6 @@ import { DayColumns } from './calendar/day-columns'
 import { MonthGrid } from './calendar/month-grid'
 import { ScheduleList } from './calendar/schedule-list'
 import { applyCalendarSkeletonState } from './calendar/skeleton-state'
-import { openCalendarUrl, useCalendarSearch } from './calendar/use-calendar-url'
 import { useFreshLedger } from './calendar/use-fresh-ledger'
 import { YearGrid } from './calendar/year-grid'
 import { useLedgerUi } from './ledger-shell'
@@ -96,7 +97,7 @@ export function CalendarView({
 }) {
   const { openNew, requestScope, offerUndo } = useLedgerUi()
   const [prefs, setPrefs] = useState(initialPrefs)
-  const search = useCalendarSearch()
+  const search = useUrlQuery(CALENDAR_PATH)
   const { view, date, query } = useMemo(
     () => parseCalendarUrl(search, { today, lastView: prefs.view }),
     [search, today, prefs.view],
@@ -142,15 +143,17 @@ export function CalendarView({
     writeBrowserCookie(CALENDAR_PREFS_COOKIE, JSON.stringify(next), { path: '/' })
   }
 
-  function open(nextView: CalendarViewMode, nextDate: string | null, nextFilters: string) {
-    openCalendarUrl(calendarHref(nextView, nextDate, nextFilters))
+  /** Filters narrow what is on screen: no history entry, like `/transacoes`. */
+  function filterBy(nextFilters: string) {
+    setUrlQuery(calendarHref(view, date, nextFilters), 'replace')
     refreshIfOld()
   }
 
   function go(nextView: CalendarViewMode, nextDate: string | null) {
     setQuickDate(null)
     if (nextView !== prefs.view) savePrefs({ ...prefs, view: nextView })
-    open(nextView, nextDate, filters)
+    setUrlQuery(calendarHref(nextView, nextDate, filters), 'push')
+    refreshIfOld()
   }
 
   async function moveTo(landing: Landing, target: string) {
@@ -301,9 +304,9 @@ export function CalendarView({
               data={data}
               query={query}
               chips={chips}
-              calendar
-              onChange={(patch) => open(view, date, calendarFilterParams({ ...query, ...patch }))}
-              onClear={() => open(view, date, '')}
+              screen="calendar"
+              onChange={(patch) => filterBy(calendarFilterParams({ ...query, ...patch }))}
+              onClear={() => filterBy('')}
             />
             <ViewMenu
               view={view}

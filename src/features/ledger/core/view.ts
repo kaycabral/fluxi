@@ -63,6 +63,20 @@ export function projectSpan(data: LedgerData, from: Month, to: Month): MonthResu
   })
 }
 
+/**
+ * The ledger as if only the accounts `ids` existed (null = every account):
+ * the others leave every total, balance and list exactly as archived ones do
+ * (`archivedFilter`), so a transfer to one of them moves only the side kept.
+ */
+export function narrowToAccounts(data: LedgerData, ids: readonly string[] | null): LedgerData {
+  if (ids === null) return data
+  const kept = new Set(ids)
+  return {
+    ...data,
+    accounts: data.accounts.map((a) => (kept.has(a.id) ? a : { ...a, archived: true })),
+  }
+}
+
 /** {@link projectSpan} for one ledger, projecting each month only once. */
 export type Timeline = { span: (from: Month, to: Month) => MonthResult[] }
 

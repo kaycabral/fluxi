@@ -510,6 +510,27 @@ export function landingMatches(landing: Landing, query: SearchQuery, ctx: Search
   return matches(landing, query, searchAccountIds(query, ctx.accounts), ctx)
 }
 
+/** Which accounts a balance covers: the dashboard's filters. */
+export type AccountsQuery = Pick<SearchQuery, 'banks' | 'accounts' | 'money'>
+
+/**
+ * The dashboard's filters in a URL query: accounts only, a balance has no
+ * category or status. Banks and accounts not in the ledger are dropped (the
+ * URL of another space would read as an empty wallet).
+ */
+export function parseAccountsQuery(
+  search: string,
+  ledger: { banks: readonly Pick<Bank, 'id'>[]; accounts: readonly Pick<Account, 'id'>[] },
+): SearchQuery {
+  const { banks, accounts, money } = parseSearchParams(new URLSearchParams(search))
+  return {
+    ...EMPTY_SEARCH_QUERY,
+    banks: banks.filter((id) => ledger.banks.some((b) => b.id === id)),
+    accounts: accounts.filter((id) => ledger.accounts.some((a) => a.id === id)),
+    money,
+  }
+}
+
 /** The filters the calendar keeps in its URL: no text, order or period (the calendar picks the dates). */
 export function calendarFilterParams(query: SearchQuery): string {
   return searchParamsOf({ ...query, text: '', sort: 'asc', from: '', to: '' })

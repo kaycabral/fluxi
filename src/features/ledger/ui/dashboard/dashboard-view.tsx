@@ -19,9 +19,19 @@ import {
 import { monthLabel, monthLongLabel } from '@/features/ledger/core/format'
 import { GROUP_DOT_CLASSES } from '@/features/ledger/core/labels'
 import { addMonths, type Month } from '@/features/ledger/core/month'
-import { budgetGroupMonthQuery } from '@/features/ledger/core/search'
+import {
+  activeFilters,
+  budgetGroupMonthQuery,
+  EMPTY_SEARCH_QUERY,
+  parseAccountsQuery,
+  searchAccountIds,
+  searchParamsOf,
+  type AccountsQuery,
+  type SearchQuery,
+} from '@/features/ledger/core/search'
 import type { BudgetGroup, BudgetVersion } from '@/features/ledger/core/types'
-import { projectWindow, type LedgerData } from '@/features/ledger/core/view'
+import { narrowToAccounts, projectWindow, type LedgerData } from '@/features/ledger/core/view'
+import { setUrlQuery, useUrlQuery } from '@/hooks/use-url-query'
 import {
   Button,
   Card,
@@ -42,9 +52,10 @@ import {
 } from '@cbrl/design'
 import { ArrowRight, Eye, EyeOff } from 'lucide-react'
 import Link from 'next/link'
-import { useMemo } from 'react'
+import { useDeferredValue, useMemo } from 'react'
 import { BUDGET_WINDOW, TrafficLight, useBudgetMonth } from '../budget/traffic-light'
 import { HideValuesProvider, Money, useHideValuesPreference, useMoneyFormat } from '../money'
+import { SearchFiltersMenu } from '../search-filters-menu'
 import { TransactionsLink } from '../transactions-link'
 import { BankAvatars } from './bank-avatars'
 import { RefreshBalanceButton } from './refresh-balance-button'
@@ -180,9 +191,11 @@ const BAR_ALERT = { warn: 'bg-warning', bad: 'bg-destructive' } as const
 function BudgetGroupsThisMonth({
   budgetGroups,
   month,
+  filter,
 }: {
   budgetGroups: readonly BudgetGroup[]
   month: BudgetMonth
+  filter: AccountsQuery
 }) {
   const label = `Grupos em ${monthLabel(month.month)}`
   const { money, amount } = useMoneyFormat()
@@ -211,7 +224,7 @@ function BudgetGroupsThisMonth({
                   )}
                 />
                 <TransactionsLink
-                  query={budgetGroupMonthQuery(budgetGroup.key, month.month)}
+                  query={{ ...budgetGroupMonthQuery(budgetGroup.key, month.month), ...filter }}
                   aria-label={`${budgetGroup.name}: ver transações de ${monthLabel(month.month)}`}
                   className="truncate underline-offset-4 hover:underline"
                 >
@@ -258,7 +271,8 @@ function budgetSummary(
 /**
  * "Painel": the quick look. Balance cards, the traffic light of the budget,
  * the bills coming up, the month-end balance ahead and each budget group this month.
- * Everything over every account (filter in Transações/Calendário to narrow).
+ * Over every account, or those of the filters (bank, account, money), which
+ * narrow every card alike.
  */
 type DashboardProps = {
   data: LedgerData
@@ -298,8 +312,11 @@ export function DashboardView(props: DashboardProps) {
   )
 }
 
+/** Where the dashboard lives. */
+const DASHBOARD_PATH = '/painel'
+
 function Dashboard({
-  data,
+  data: ledger,
   versions,
   today,
   connectedBanks = [],
@@ -307,6 +324,26 @@ function Dashboard({
   hideToggle,
 }: DashboardProps & { hideToggle: React.ReactNode }) {
   const month = today.slice(0, 7)
+  const search = useUrlQuery(DASHBOARD_PATH)
+  const query = useMemo(() => parseAccountsQuery(search, ledger), [search, ledger])
+  const chips = activeFilters(query, ledger)
+  // The menu answers at once; the cards follow at lower priority.
+  const applied = useDeferredValue(query)
+  const filter: AccountsQuery = {
+    banks: applied.banks,
+    accounts: applied.accounts,
+    money: applied.money,
+  }
+  const accountIds = useMemo(
+    () => searchAccountIds(applied, ledger.accounts),
+    [applied, ledger.accounts],
+  )
+  const data = useMemo(() => narrowToAccounts(ledger, accountIds), [ledger, accountIds])
+  const filtered = accountIds !== null
+  const show = (next: SearchQuery) => {
+    const params = searchParamsOf(next)
+    setUrlQuery(params === '' ? DASHBOARD_PATH : `${DASHBOARD_PATH}?${params}`, 'replace')
+  }
   const results = useMemo(() => projectWindow(data, month, addMonths(month, 11)), [data, month])
   // The window starts at the current month, so it is always projected.
   const snapshot = balanceSnapshot(results, today) ?? {
@@ -322,16 +359,32 @@ function Dashboard({
   const monthEndDelta = snapshot.monthEndCents - snapshot.todayCents
   const banks = withConnectedBanks(
     bankBalancesOn(results, today, data.accounts, data.banks),
-    connectedBanks,
+    // Not linked to any account: outside every filter.
+    filtered ? [] : connectedBanks,
   )
 
   const { money, amount } = useMoneyFormat()
 
   // Phones: the app bar shows the title.
   const header = (
-    <Typography variant="pageTitle" as="h1" className="max-md:sr-only">
-      Painel
-    </Typography>
+    <div className="flex items-center justify-between gap-2 max-md:contents">
+      <Typography variant="pageTitle" as="h1" className="max-md:sr-only">
+        Painel
+      </Typography>
+      {ledger.accounts.length > 0 && (
+        // Phones: the filters live on the app bar, portaled from here.
+        <div className="max-md:hidden">
+          <SearchFiltersMenu
+            data={ledger}
+            query={query}
+            chips={chips}
+            screen="dashboard"
+            onChange={(patch) => show({ ...query, ...patch })}
+            onClear={() => show(EMPTY_SEARCH_QUERY)}
+          />
+        </div>
+      )}
+    </div>
   )
 
   if (data.accounts.length === 0) {
@@ -415,6 +468,7 @@ function Dashboard({
               today={month}
               span={BUDGET_WINDOW.span}
               before={BUDGET_WINDOW.before}
+              filter={filter}
             />
           </CardContent>
         </Card>
@@ -428,10 +482,12 @@ function Dashboard({
             <CardTitle asChild>
               <h2>Saldo projetado</h2>
             </CardTitle>
-            <CardDescription>Saldo de todas as contas no fim de cada mês.</CardDescription>
+            <CardDescription>
+              Saldo {filtered ? 'das contas filtradas' : 'de todas as contas'} no fim de cada mês.
+            </CardDescription>
             <CardAction>
               <Button variant="ghost" size="sm" asChild>
-                <Link href="/calendario">
+                <Link href={filtered ? `/calendario?${searchParamsOf(applied)}` : '/calendario'}>
                   Calendário <ArrowRight />
                 </Link>
               </Button>
@@ -453,7 +509,7 @@ function Dashboard({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <BudgetGroupsThisMonth budgetGroups={budgetGroups} month={budget} />
+            <BudgetGroupsThisMonth budgetGroups={budgetGroups} month={budget} filter={filter} />
           </CardContent>
         </Card>
       </div>

@@ -45,8 +45,15 @@ const isStatus = (v: string): v is StatusFilter => STATUS.some((o) => o.value ==
 const isMoney = (v: string): v is MoneyFilter => MONEY.some((o) => o.value === v)
 const isSort = (v: string): v is SortOrder => v === 'asc' || v === 'desc'
 
+/** The filters each screen offers (the calendar picks the dates; a balance is of accounts only). */
+const SCREEN_FILTERS = {
+  transactions: null,
+  calendar: ['kind', 'banks', 'accounts', 'money', 'category', 'budgetGroup', 'tag', 'status'],
+  dashboard: ['banks', 'accounts', 'money'],
+} as const satisfies Record<string, readonly string[] | null>
+
 /**
- * Filters of `/transacoes` on the DS `FilterMenu` (the Claude app's filter
+ * Filters of `/transacoes`, the calendar and the dashboard on the DS `FilterMenu` (the Claude app's filter
  * menu): "Selecionar" on top, then each filter as a drill-in showing its
  * value. The URL stays the source of truth: every change goes through
  * `onChange`.
@@ -55,7 +62,7 @@ export function SearchFiltersMenu({
   data,
   query,
   chips,
-  calendar = false,
+  screen = 'transactions',
   today = '',
   range,
   selecting = false,
@@ -67,8 +74,8 @@ export function SearchFiltersMenu({
   query: SearchQuery
   /** Filters in use (search text aside). */
   chips: readonly ActiveFilter[]
-  /** The calendar's menu: no order, period nor "Selecionar" (the calendar picks the dates). */
-  calendar?: boolean
+  /** Which screen's filters to offer. */
+  screen?: keyof typeof SCREEN_FILTERS
   today?: string
   /** Bounds of the custom period's date pickers. */
   range?: { min: string; max: string }
@@ -110,7 +117,7 @@ export function SearchFiltersMenu({
       label: 'Período',
       from: query.from,
       to: query.to,
-      presets: calendar ? [] : periodPresets(today),
+      presets: screen === 'transactions' ? periodPresets(today) : [],
       min: range?.min,
       max: range?.max,
       onChange: (from, to) => onChange({ from, to }),
@@ -208,7 +215,8 @@ export function SearchFiltersMenu({
     },
   ]
 
-  const filters = calendar ? all.filter((f) => f.key !== 'sort' && f.key !== 'period') : all
+  const keys: readonly string[] | null = SCREEN_FILTERS[screen]
+  const filters = keys === null ? all : all.filter((f) => keys.includes(f.key))
 
   return (
     <FilterMenu

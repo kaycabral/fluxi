@@ -5,16 +5,19 @@ import {
   connectionHealth,
   connectionStatusOf,
   healthByBank,
-  lastSyncLabel,
+  lastUpdateLabel,
   NEVER_CHECKED,
-  oldestCheck,
+  oldestUpdate,
   updatedLabel,
+  updateLines,
   worstHealth,
   type ConnectionStatus,
 } from './health'
 
 // 2026-11-26 10:00 in São Paulo (UTC-3).
 const NOW = new Date('2026-11-26T13:00:00.000Z')
+const SP = 'America/Sao_Paulo'
+const CLOCK = { now: NOW, timeZone: SP }
 
 const healthy: ConnectionStatus = {
   itemStatus: 'UPDATED',
@@ -28,7 +31,8 @@ const healthy: ConnectionStatus = {
   checkedAt: '2026-11-26T09:30:00.000Z',
 }
 
-const health = (patch: Partial<ConnectionStatus>) => connectionHealth({ ...healthy, ...patch }, NOW)
+const health = (patch: Partial<ConnectionStatus>) =>
+  connectionHealth({ ...healthy, ...patch }, CLOCK)
 
 describe('connectionHealth', () => {
   it('is ok when UPDATED and fresh, with the next update', () => {
@@ -37,7 +41,7 @@ describe('connectionHealth', () => {
       reason: 'Atualizada hoje às 06:02',
       inProgress: false,
       next: 'Próxima atualização: amanhã às 06:00',
-      checkedAt: '2026-11-26T09:30:00.000Z',
+      updatedAt: '2026-11-26T09:02:00.000Z',
     })
   })
 
@@ -145,7 +149,7 @@ describe('connectionHealth', () => {
 describe('updatedLabel', () => {
   it('counts calendar days in São Paulo', () => {
     // 01:00 UTC on the 26th is still the 25th in São Paulo.
-    expect(updatedLabel(new Date('2026-11-26T01:00:00.000Z'), NOW)).toBe('ontem às 22:00')
+    expect(updatedLabel(new Date('2026-11-26T01:00:00.000Z'), NOW, SP)).toBe('ontem às 22:00')
   })
 })
 
@@ -172,6 +176,19 @@ describe('connectionStatusOf', () => {
   })
 })
 
+describe('updateLines', () => {
+  it("tells each bank's last and next update in the viewer's time zone", () => {
+    const connections = [
+      { institution: 'Itaú', status: healthy },
+      { institution: null, status: { ...healthy, nextSyncAt: null } },
+    ]
+    expect(updateLines(connections, { now: NOW, timeZone: 'America/Manaus' })).toEqual([
+      'Itaú: Atualizada hoje às 05:02. Próxima atualização: amanhã às 05:00',
+      'Banco: Atualizada hoje às 05:02',
+    ])
+  })
+})
+
 describe('healthByBank', () => {
   it('keys linked banks by id (worst wins), unlinked ones by institution, skips the rest', () => {
     const byBank = healthByBank(
@@ -189,7 +206,7 @@ describe('healthByBank', () => {
         },
         { bankIds: [], institution: null, status: healthy },
       ],
-      NOW,
+      CLOCK,
     )
     expect(Object.keys(byBank).sort()).toEqual(['b1', 'b2', connectionBankKey('Nubank Empresas')])
     expect(byBank.b1?.level).toBe('ok')
@@ -213,27 +230,29 @@ describe('worstHealth', () => {
   })
 })
 
-describe('lastSyncLabel', () => {
+describe('lastUpdateLabel', () => {
   it('says today and yesterday with the time, the full date past that', () => {
     // 06:00 in São Paulo.
-    expect(lastSyncLabel('2026-11-26T09:00:00.000Z', '2026-11-26')).toBe('hoje, 06:00')
-    expect(lastSyncLabel('2026-11-26T09:00:00.000Z', '2026-11-27')).toBe('ontem, 06:00')
-    expect(lastSyncLabel('2026-11-26T09:00:00.000Z', '2026-11-29')).toBe('26/11 às 06:00')
-    expect(lastSyncLabel('2025-12-30T09:00:00.000Z', '2026-01-05')).toBe('30/12/2025 às 06:00')
+    expect(lastUpdateLabel('2026-11-26T09:00:00.000Z', '2026-11-26', SP)).toBe('hoje, 06:00')
+    expect(lastUpdateLabel('2026-11-26T09:00:00.000Z', '2026-11-27', SP)).toBe('ontem, 06:00')
+    expect(lastUpdateLabel('2026-11-26T09:00:00.000Z', '2026-11-29', SP)).toBe('26/11 às 06:00')
+    expect(lastUpdateLabel('2025-12-30T09:00:00.000Z', '2026-01-05', SP)).toBe(
+      '30/12/2025 às 06:00',
+    )
   })
 
   it('uses the São Paulo day, not UTC', () => {
     // 02:30 UTC on the 27th is 23:30 of the 26th in São Paulo.
-    expect(lastSyncLabel('2026-11-27T02:30:00.000Z', '2026-11-27')).toBe('ontem, 23:30')
+    expect(lastUpdateLabel('2026-11-27T02:30:00.000Z', '2026-11-27', SP)).toBe('ontem, 23:30')
   })
 })
 
-describe('oldestCheck', () => {
+describe('oldestUpdate', () => {
   it('is the oldest instant, or null when one was never read', () => {
-    expect(oldestCheck(['2026-11-26T09:00:00.000Z', '2026-11-25T09:00:00.000Z'])).toBe(
+    expect(oldestUpdate(['2026-11-26T09:00:00.000Z', '2026-11-25T09:00:00.000Z'])).toBe(
       '2026-11-25T09:00:00.000Z',
     )
-    expect(oldestCheck(['2026-11-26T09:00:00.000Z', null])).toBeNull()
-    expect(oldestCheck([])).toBeNull()
+    expect(oldestUpdate(['2026-11-26T09:00:00.000Z', null])).toBeNull()
+    expect(oldestUpdate([])).toBeNull()
   })
 })

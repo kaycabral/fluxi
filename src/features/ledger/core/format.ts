@@ -151,7 +151,7 @@ export function monthOf(date: Date, timeZone = 'America/Sao_Paulo'): Month {
   return isoDayOf(date, timeZone).slice(0, 7)
 }
 
-/** `YYYY-MM-DD` of `date` in `timeZone`. */
+/** `YYYY-MM-DD` of `date` in `timeZone`; São Paulo by default, the day the banks use. */
 export function isoDayOf(date: Date, timeZone = 'America/Sao_Paulo'): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone,

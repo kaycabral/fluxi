@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { healthByBank, type ConnectionHealth } from '@/features/bank-feed/core/health'
+import { healthByBank, type Clock, type ConnectionHealth } from '@/features/bank-feed/core/health'
 import type { Month } from '@/features/ledger/core/month'
 import type { BudgetVersion } from '@/features/ledger/core/types'
 import type { LedgerData, LedgerRefs } from '@/features/ledger/core/view'
@@ -71,12 +71,12 @@ export function loadConnectedBanks(scope: Scope): Promise<BackendRead<string[]>>
   return readBackend(() => listUnlinkedConnectedInstitutions(scope), { label: 'connected banks' })
 }
 
-/** Health of the space's connections per "Saldo hoje" bank (`healthByBank`), as of `now`. */
+/** Health of the space's connections per "Saldo hoje" bank (`healthByBank`), told in `clock`. */
 export function loadBankHealth(
   scope: Scope,
-  now: Date,
+  clock: Clock,
 ): Promise<BackendRead<Record<string, ConnectionHealth>>> {
-  return readBackend(async () => healthByBank(await listSpaceConnections(scope), now), {
+  return readBackend(async () => healthByBank(await listSpaceConnections(scope), clock), {
     label: 'connection health',
   })
 }

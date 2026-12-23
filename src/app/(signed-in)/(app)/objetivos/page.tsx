@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: 'Objetivos — Fluxi' }
 export default async function GoalsPage() {
   await connection()
   const scope = await requirePainelScope()
-  const today = todayIso()
+  const today = await todayIso()
   const month = today.slice(0, 7)
   const [data, versions, goals] = await Promise.all([
     loadLedgerData(scope, { from: month, to: month }, today),

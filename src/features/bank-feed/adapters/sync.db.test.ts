@@ -77,7 +77,6 @@ const pluggy: PluggyClient = {
       })),
     ),
   getIdentity: (itemId) => Promise.resolve(fixtures[itemId]?.identity ?? null),
-  updateItem: () => Promise.resolve(false),
   listTransactions: (accountId) =>
     Promise.resolve([
       {
@@ -401,6 +400,44 @@ describe('pluggy-sync handler (Data API)', () => {
     const [stored] = await sql<Feed>`select * from bank_feed_accounts where user_id = ${ANA}`
     expect(stored).toMatchObject({ holderType: 'company', holderKey: null })
     expect(log).toHaveBeenCalledWith(expect.stringContaining('FLUXI_HOLDER_KEY_SECRET missing'))
+  })
+
+  /** A run of ANA's, as `start_bank_refresh` leaves it. */
+  async function openRun(): Promise<string> {
+    const [row] = await sql<{ id: string }>`
+      insert into private.bank_refresh_runs (user_id) values (${ANA}) returning id`
+    if (row === undefined) throw new Error('no run')
+    return row.id
+  }
+  const runOf = async (id: string) =>
+    (
+      await sql<{ ok: boolean | null; created: number }>`
+        select ok, created from private.bank_refresh_runs where id = ${id}`
+    )[0]
+
+  it('reads the recent days, the whole window when asked for it', async () => {
+    await insertItems({ userId: ANA, itemId: 'item-ok', spaceId: anaSpace, spaceSource: 'manual' })
+    const listTransactions = vi.spyOn(pluggy, 'listTransactions')
+    await call(authed).response
+    expect(listTransactions).toHaveBeenLastCalledWith('item-ok-acc-1', '2026-10-21')
+    await call({ ...authed, body: JSON.stringify({ full: true }) }).response
+    expect(listTransactions).toHaveBeenLastCalledWith('item-ok-acc-1', undefined)
+    listTransactions.mockRestore()
+  })
+
+  it('closes the manual run it was called for, whether it worked or not', async () => {
+    const good = await openRun()
+    const res = await call({ ...authed, body: JSON.stringify({ run_id: good }) }).response
+    expect(res.status).toBe(200)
+    expect(await runOf(good)).toEqual({ ok: true, created: 0 })
+    const bad = await openRun()
+    const failed = await handleSyncRequest(
+      new Request('http://fn', { ...authed, body: JSON.stringify({ run_id: bad }) }),
+      env,
+      { log: vi.fn(), createPluggy: () => Promise.reject(new Error('down')) },
+    )
+    expect(failed.status).toBe(500)
+    expect(await runOf(bad)).toEqual({ ok: false, created: 0 })
   })
 
   it('answers 500 without details when the sync fails', async () => {

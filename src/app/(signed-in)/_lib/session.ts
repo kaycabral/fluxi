@@ -1,7 +1,7 @@
 import 'server-only'
 
-import { isoDayOf } from '@/features/ledger/core/format'
 import { getServerScope, type ServerScope } from '@/features/spaces/adapters/scope'
+import { viewerToday } from '@/lib/viewer-day'
 import { redirect } from 'next/navigation'
 
 /**
@@ -14,7 +14,7 @@ export async function requirePainelScope(): Promise<ServerScope> {
   return scope
 }
 
-/** Today in São Paulo as `YYYY-MM-DD`. */
-export function todayIso(): string {
-  return isoDayOf(new Date())
+/** The viewer's today as `YYYY-MM-DD`. */
+export function todayIso(): Promise<string> {
+  return viewerToday()
 }

@@ -9,8 +9,8 @@ import {
   itemStatusOf,
   partyKeyOf,
   PLUGGY_SOURCE,
+  RECENT_DAYS,
   spaceNameOf,
-  syncWindowDays,
   toFeedAccount,
   toFeedTransaction,
   type HolderType,
@@ -256,7 +256,7 @@ export type SyncRun = {
   /**
    * Read (and trust "missing = removed") only this many days back; omitted =
    * the whole Open Finance window ({@link COVERED_DAYS}). See
-   * {@link syncWindowDays}.
+   * {@link RECENT_DAYS}.
    */
   days?: number
 }
@@ -474,56 +474,36 @@ export async function runPluggySync(run: SyncRun): Promise<SyncSummary> {
   return summary
 }
 
-/** Item statuses of a fetch still running at Pluggy. */
-const BUSY_STATUSES = new Set(['UPDATING', 'LOGIN_IN_PROGRESS'])
+/** What a call asks for: `full` reads the whole window, `run_id` is the manual run to close. */
+type SyncRequest = { full: boolean; runId: string | null }
 
-/** How long an on-demand refresh waits for Pluggy before syncing what it has. */
-export const REFRESH_WAIT_MS = 90_000
-const REFRESH_POLL_MS = 5_000
-
-/**
- * The on-demand refresh ("Atualizar saldo de hoje"): asks Pluggy to fetch
- * every item now, then waits (up to {@link REFRESH_WAIT_MS}) for the ones it
- * accepted to leave the busy statuses, so the sync that follows reads fresh
- * data. Items Pluggy refuses (too soon, Meu Pluggy proxies, user action) are
- * synced with what Pluggy already has. Returns how many were accepted.
- */
-export async function refreshItems(
-  pluggy: PluggyClient,
-  itemIds: readonly string[],
-  wait: { sleep: (ms: number) => Promise<void>; maxMs?: number } = {
-    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-  },
-): Promise<number> {
-  const accepted: string[] = []
-  for (const itemId of itemIds) {
-    if (await pluggy.updateItem(itemId)) accepted.push(itemId)
-  }
-  let pending = accepted
-  for (let waited = 0; pending.length > 0 && waited < (wait.maxMs ?? REFRESH_WAIT_MS);) {
-    await wait.sleep(REFRESH_POLL_MS)
-    waited += REFRESH_POLL_MS
-    const still: string[] = []
-    for (const itemId of pending) {
-      const item = await pluggy.getItem(itemId).catch(() => null)
-      if (item !== null && BUSY_STATUSES.has(item.status)) still.push(itemId)
-    }
-    pending = still
-  }
-  return accepted.length
-}
-
-/** Whether the request asks for the on-demand refresh (`{"refresh": true}`). */
-async function wantsRefresh(request: Request): Promise<boolean> {
-  try {
-    const body: unknown = await request.json()
-    return typeof body === 'object' && body !== null && 'refresh' in body && body.refresh === true
-  } catch {
-    return false
+async function syncRequestOf(request: Request): Promise<SyncRequest> {
+  const body: unknown = await request.json().catch(() => null)
+  if (typeof body !== 'object' || body === null) return { full: false, runId: null }
+  const runId = 'run_id' in body && typeof body.run_id === 'string' ? body.run_id : ''
+  return {
+    full: 'full' in body && body.full === true,
+    runId: UUID.test(runId) ? runId : null,
   }
 }
 
-/** `YYYY-MM-DD` of `date` in America/Sao_Paulo (no per-user time zone yet). */
+/** Closes the manual run the app is following. Never throws: the sync itself is already decided. */
+async function finishRun(
+  db: SyncClient,
+  { userId, runId }: { userId: string; runId: string },
+  result: { ok: boolean; created: number },
+  log: (line: string) => void,
+): Promise<void> {
+  const { error } = await db.rpc('bank_sync_finish_run', {
+    p_user: userId,
+    p_run: runId,
+    p_ok: result.ok,
+    p_created: result.created,
+  })
+  if (error) log(`pluggy-sync: run not closed: ${error.code} ${error.message}`)
+}
+
+/** `YYYY-MM-DD` of `date` in America/Sao_Paulo (the banks' day, whatever the user's zone). */
 export function saoPauloDay(date: Date): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Sao_Paulo',
@@ -603,26 +583,24 @@ export async function handleSyncRequest(
   }
   const { env } = parsed
 
+  const { full, runId } = await syncRequestOf(request)
   const db = connect(env.supabaseUrl, env.secretKey)
+  const finish = async (result: { ok: boolean; created: number }) => {
+    if (runId !== null) await finishRun(db, { userId: env.userId, runId }, result, log)
+  }
   try {
     const pluggy = await createPluggy({
       clientId: env.pluggyClientId,
       clientSecret: env.pluggyClientSecret,
     })
-    const today = saoPauloDay(now())
-    const refresh = await wantsRefresh(request)
-    if (refresh) {
-      const accepted = await refreshItems(pluggy, env.itemIds)
-      log(`pluggy-sync: on-demand refresh, ${accepted}/${env.itemIds.length} items accepted`)
-    }
     const summary = await runPluggySync({
       db,
       pluggy,
       userId: env.userId,
       itemIds: env.itemIds,
-      today,
+      today: saoPauloDay(now()),
       holderKeySecret: env.holderKeySecret,
-      days: syncWindowDays(today, refresh),
+      ...(full ? {} : { days: RECENT_DAYS }),
     })
     if (env.holderKeySecret === null) {
       log(
@@ -630,9 +608,12 @@ export async function handleSyncRequest(
       )
     }
     logSummary(summary, log)
+    // A transfer between two connected accounts is one new entry too.
+    await finish({ ok: true, created: summary.ledger.created + summary.ledger.transfers })
     return json(200, { ok: true, ...summary })
   } catch (error) {
     log(`pluggy-sync failed: ${error instanceof Error ? error.message : 'unknown error'}`)
+    await finish({ ok: false, created: 0 })
     return json(500, { ok: false, error: 'sync failed' })
   }
 }

@@ -740,8 +740,16 @@ isOneToOne: false
 "bank_refresh_available_at":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"bank_refresh_result":
+{ Args: { "p_run": string }; Returns: {
+              "created": number,"done": boolean,"ok": boolean
+            }[]
+                           },
 "bank_sync_feed_account":
 { Args: { "p_account": Json,"p_covered_from": string,"p_source": string,"p_space": string,"p_transactions": Json,"p_user": string }; Returns: Json
+                           },
+"bank_sync_finish_run":
+{ Args: { "p_created": number,"p_ok": boolean,"p_run": string,"p_user": string }; Returns: undefined
                            },
 "bank_sync_materialize":
 { Args: { "p_space": string,"p_today": string,"p_user": string }; Returns: Json
@@ -801,6 +809,9 @@ isOneToOne: false
                            },
 "seed_space_defaults":
 { Args: { "sid": string }; Returns: undefined
+                           },
+"start_bank_refresh":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "undo_last_action":
 { Args: { "p_space_id": string,"p_token": string }; Returns: boolean

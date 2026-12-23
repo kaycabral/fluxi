@@ -43,6 +43,10 @@ async function request(url: string, init: RequestInit): Promise<unknown> {
   }
 }
 
+/**
+ * Read only: a Meu Pluggy item follows Meu Pluggy's own 24 h cycle, and `PATCH
+ * /items/{id}` on it is always refused (`MEU_PLUGGY_ITEM_UPDATE_NOT_ALLOWED`).
+ */
 export type PluggyClient = {
   getItem(itemId: string): Promise<PluggyItem>
   listAccounts(itemId: string): Promise<PluggyAccount[]>
@@ -50,12 +54,6 @@ export type PluggyClient = {
   listTransactions(accountId: string, dateFrom?: string): Promise<PluggyTransaction[]>
   /** `companyName`/`documentType` of the item's identity only; null when Pluggy has none. */
   getIdentity(itemId: string): Promise<PluggyIdentity | null>
-  /**
-   * Asks Pluggy to fetch the item from the institution now (`PATCH
-   * /items/{id}`); false when Pluggy refuses (too soon, a Meu Pluggy proxy
-   * item, user action needed). Never throws on a refusal.
-   */
-  updateItem(itemId: string): Promise<boolean>
 }
 
 export async function createPluggyClient(
@@ -72,18 +70,6 @@ export async function createPluggyClient(
     request(`${API}${pathAndQuery}`, { headers: { 'X-API-KEY': auth.apiKey } })
 
   return {
-    async updateItem(itemId) {
-      try {
-        await request(`${API}/items/${encodeURIComponent(itemId)}`, {
-          method: 'PATCH',
-          headers: { 'X-API-KEY': auth.apiKey, 'Content-Type': 'application/json' },
-          body: '{}',
-        })
-        return true
-      } catch {
-        return false
-      }
-    },
     async getItem(itemId) {
       return pluggyItemSchema.parse(await get(`/items/${encodeURIComponent(itemId)}`))
     },

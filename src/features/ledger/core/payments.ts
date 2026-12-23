@@ -10,7 +10,7 @@ import type { Entry, EntryOverride, EntryPart } from './types'
  * already counts every occurrence, paid or not.
  *
  * "Today" is always passed in (`YYYY-MM-DD` in the user's local date; the
- * server computes it in America/Sao_Paulo), so nothing here reads the clock.
+ * server computes it in the viewer's time zone), so nothing here reads the clock.
  */
 
 export type OccurrencePayment = {

@@ -263,14 +263,12 @@ function budgetSummary(
 type DashboardProps = {
   data: LedgerData
   versions: readonly BudgetVersion[]
-  /** `YYYY-MM-DD` in São Paulo. */
+  /** `YYYY-MM-DD` of the viewer. */
   today: string
   /** Institutions connected in the space with no linked account (shown at R$ 0,00). */
   connectedBanks?: readonly string[]
   /** Connection health per bank id (connected banks only; see `healthByBank`). */
   bankHealth?: Readonly<Record<string, ConnectionHealth>>
-  /** When "Atualizar saldo de hoje" may run again (ISO); null = now. */
-  refreshAvailableAt?: string | null
 }
 
 /** The dashboard; the eye on the balance card masks every amount (kept in this browser). */
@@ -306,7 +304,6 @@ function Dashboard({
   today,
   connectedBanks = [],
   bankHealth = {},
-  refreshAvailableAt = null,
   hideToggle,
 }: DashboardProps & { hideToggle: React.ReactNode }) {
   const month = today.slice(0, 7)
@@ -365,9 +362,7 @@ function Dashboard({
                 banks={banks}
                 health={bankHealth}
                 today={today}
-                refresh={(checkedAt) => (
-                  <RefreshBalanceButton availableAt={refreshAvailableAt} checkedAt={checkedAt} />
-                )}
+                refresh={<RefreshBalanceButton />}
               />
             ) : undefined
           }

@@ -6,6 +6,8 @@ vi.mock('server-only', () => ({}))
 
 const getServerScope = vi.fn<() => Promise<{ userId: string; spaceId: string } | null>>()
 vi.mock('@/features/spaces/adapters/scope', () => ({ getServerScope: () => getServerScope() }))
+const viewerToday = vi.fn<() => Promise<string>>()
+vi.mock('@/lib/viewer-day', () => ({ viewerToday: () => viewerToday() }))
 const redirect = vi.fn<(url: string) => never>()
 vi.mock('next/navigation', () => ({ redirect: (url: string) => redirect(url) }))
 
@@ -26,7 +28,8 @@ describe('painel session', () => {
     expect(redirect).toHaveBeenCalledWith('/login?next=%2Fpainel')
   })
 
-  it('formats today as an ISO day', () => {
-    expect(todayIso()).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  it("is today in the viewer's time zone", async () => {
+    viewerToday.mockResolvedValue('2026-12-22')
+    await expect(todayIso()).resolves.toBe('2026-12-22')
   })
 })

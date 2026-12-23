@@ -37,7 +37,7 @@ export default async function CalendarPage({
   await connection()
   const scope = await requirePainelScope()
   const params = await searchParams
-  const today = todayIso()
+  const today = await todayIso()
   const prefs = parseCalendarPrefs((await cookies()).get(CALENDAR_PREFS_COOKIE)?.value)
   const view = viewFromSlug(first(params.modo)) ?? prefs.view
   const date = dateOf(params, today)

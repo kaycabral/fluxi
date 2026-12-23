@@ -12,8 +12,7 @@ export const metadata: Metadata = { title: 'A pagar — Fluxi' }
 export default async function PayablesPage() {
   await connection()
   const scope = await requirePainelScope()
-  // The user's local date (São Paulo; no per-user time zone yet).
-  const today = todayIso()
+  const today = await todayIso()
   const window = payablesWindow(today.slice(0, 7))
   const data = await loadLedgerData(scope, window, today)
 

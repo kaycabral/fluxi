@@ -1,7 +1,7 @@
 /**
  * A bank connection's "sign of life": what the sync last read from Pluggy
  * (`bank_feed_items`) turned into a traffic light with a pt-BR reason. Pure:
- * `now` is a parameter; dates are shown in America/Sao_Paulo.
+ * `now` and the viewer's time zone are parameters.
  */
 
 /** Health fields as stored per connection (ISO instants; null = unknown). */
@@ -66,8 +66,8 @@ export type ConnectionHealth = {
   inProgress: boolean
   /** "Próxima atualização: 27/11 às 06:00", when Pluggy scheduled one. */
   next: string | null
-  /** When the Fluxi sync last read the connection (ISO instant); null = never. */
-  checkedAt: string | null
+  /** When Pluggy last fetched it from the bank (ISO instant), as last read; null = never. */
+  updatedAt: string | null
 }
 
 const HOUR = 3_600_000
@@ -92,58 +92,56 @@ const NEEDS_USER_STATUSES = new Set(['LOGIN_ERROR', 'WAITING_USER_INPUT'])
 /** The last execution failed on Pluggy's or the institution's side. */
 const FAILED = new Set(['ERROR', 'SITE_NOT_AVAILABLE', 'CONNECTION_ERROR'])
 
-const TIME_ZONE = 'America/Sao_Paulo'
-
-const dayKey = (date: Date) =>
+const dayKey = (date: Date, timeZone: string) =>
   new Intl.DateTimeFormat('en-CA', {
-    timeZone: TIME_ZONE,
+    timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
   }).format(date)
 
-const hourMinute = (date: Date) =>
+const hourMinute = (date: Date, timeZone: string) =>
   new Intl.DateTimeFormat('pt-BR', {
-    timeZone: TIME_ZONE,
+    timeZone,
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
   }).format(date)
 
-const dayMonth = (date: Date) =>
+const dayMonth = (date: Date, timeZone: string) =>
   new Intl.DateTimeFormat('pt-BR', {
-    timeZone: TIME_ZONE,
+    timeZone,
     day: '2-digit',
     month: '2-digit',
   }).format(date)
 
-const dayMonthYear = (date: Date) =>
+const dayMonthYear = (date: Date, timeZone: string) =>
   new Intl.DateTimeFormat('pt-BR', {
-    timeZone: TIME_ZONE,
+    timeZone,
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
   }).format(date)
 
-/** Calendar days from `a` to `b` in São Paulo. */
-function calendarDays(a: Date, b: Date): number {
-  return Math.round((Date.parse(dayKey(b)) - Date.parse(dayKey(a))) / DAY)
+/** Calendar days from `a` to `b` in `timeZone`. */
+function calendarDays(a: Date, b: Date, timeZone: string): number {
+  return Math.round((Date.parse(dayKey(b, timeZone)) - Date.parse(dayKey(a, timeZone))) / DAY)
 }
 
 /** "hoje às 06:02", "ontem às 06:02", "há 3 dias". */
-export function updatedLabel(at: Date, now: Date): string {
-  const days = calendarDays(at, now)
-  if (days <= 0) return `hoje às ${hourMinute(at)}`
-  if (days === 1) return `ontem às ${hourMinute(at)}`
+export function updatedLabel(at: Date, now: Date, timeZone: string): string {
+  const days = calendarDays(at, now, timeZone)
+  if (days <= 0) return `hoje às ${hourMinute(at, timeZone)}`
+  if (days === 1) return `ontem às ${hourMinute(at, timeZone)}`
   return `há ${days} dias`
 }
 
 /** "hoje às 06:00", "amanhã às 06:00", "27/11 às 06:00". */
-function upcomingLabel(at: Date, now: Date): string {
-  const days = calendarDays(now, at)
-  if (days === 0) return `hoje às ${hourMinute(at)}`
-  if (days === 1) return `amanhã às ${hourMinute(at)}`
-  return `${dayMonth(at)} às ${hourMinute(at)}`
+function upcomingLabel(at: Date, now: Date, timeZone: string): string {
+  const days = calendarDays(now, at, timeZone)
+  if (days === 0) return `hoje às ${hourMinute(at, timeZone)}`
+  if (days === 1) return `amanhã às ${hourMinute(at, timeZone)}`
+  return `${dayMonth(at, timeZone)} às ${hourMinute(at, timeZone)}`
 }
 
 const parse = (value: string | null): Date | null => {
@@ -153,6 +151,9 @@ const parse = (value: string | null): Date | null => {
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/** The moment and the zone health is told in. */
+export type Clock = { now: Date; timeZone: string }
 
 type Verdict = { level: HealthLevel; reason: string; inProgress?: boolean }
 
@@ -175,22 +176,30 @@ function errorOf(status: ConnectionStatus, item: string, now: Date): Verdict | n
 }
 
 /** Working: ok, or late, in progress or about to need attention (warn). */
-function warningOf(status: ConnectionStatus, item: string, checkedAt: Date, now: Date): Verdict {
+function warningOf(
+  status: ConnectionStatus,
+  item: string,
+  checkedAt: Date,
+  { now, timeZone }: Clock,
+): Verdict {
   if (item === 'UPDATING') return { level: 'warn', reason: 'Atualizando agora…', inProgress: true }
   const updated = parse(status.lastUpdatedAt)
   if (item === 'OUTDATED') {
-    const when = updated === null ? '' : ` (última ${updatedLabel(updated, now)})`
+    const when = updated === null ? '' : ` (última ${updatedLabel(updated, now, timeZone)})`
     return {
       level: 'warn',
       reason: `Dados desatualizados: a última atualização não terminou${when}`,
     }
   }
   if (now.getTime() - checkedAt.getTime() > STALE_AFTER_MS) {
-    return { level: 'warn', reason: `Última verificação do Fluxi: ${updatedLabel(checkedAt, now)}` }
+    return {
+      level: 'warn',
+      reason: `Última verificação do Fluxi: ${updatedLabel(checkedAt, now, timeZone)}`,
+    }
   }
   if (updated === null) return { level: 'warn', reason: 'Sem data da última atualização' }
   if (now.getTime() - updated.getTime() > STALE_AFTER_MS) {
-    return { level: 'warn', reason: `Atualizada ${updatedLabel(updated, now)}` }
+    return { level: 'warn', reason: `Atualizada ${updatedLabel(updated, now, timeZone)}` }
   }
   if (status.institutionHealth !== null && status.institutionHealth !== 'ONLINE') {
     return { level: 'warn', reason: 'Instituição instável no momento' }
@@ -200,32 +209,33 @@ function warningOf(status: ConnectionStatus, item: string, checkedAt: Date, now:
   if (days <= CONSENT_WARN_DAYS) {
     return { level: 'warn', reason: `Consentimento vence em ${plural(days, 'dia', 'dias')}` }
   }
-  return { level: 'ok', reason: `Atualizada ${updatedLabel(updated, now)}` }
+  return { level: 'ok', reason: `Atualizada ${updatedLabel(updated, now, timeZone)}` }
 }
 
-export function connectionHealth(status: ConnectionStatus, now: Date): ConnectionHealth {
+export function connectionHealth(status: ConnectionStatus, clock: Clock): ConnectionHealth {
+  const { now, timeZone } = clock
   const nextAt = parse(status.nextSyncAt)
   const next =
     nextAt !== null && nextAt.getTime() > now.getTime()
-      ? `Próxima atualização: ${upcomingLabel(nextAt, now)}`
+      ? `Próxima atualização: ${upcomingLabel(nextAt, now, timeZone)}`
       : null
   const checkedAt = parse(status.checkedAt)
   const item = status.itemStatus
   const verdict: Verdict =
     checkedAt === null || item === null
       ? { level: 'unknown', reason: 'Ainda não verificada pela sincronização' }
-      : (errorOf(status, item, now) ?? warningOf(status, item, checkedAt, now))
+      : (errorOf(status, item, now) ?? warningOf(status, item, checkedAt, clock))
   return {
     level: verdict.level,
     reason: verdict.reason,
     inProgress: verdict.inProgress ?? false,
     next,
-    checkedAt: checkedAt?.toISOString() ?? null,
+    updatedAt: parse(status.lastUpdatedAt)?.toISOString() ?? null,
   }
 }
 
-/** The oldest of `instants` (ISO), null when any is null (never read) or there are none. */
-export function oldestCheck(instants: readonly (string | null)[]): string | null {
+/** The oldest of `instants` (ISO), null when any is null (never fetched) or there are none. */
+export function oldestUpdate(instants: readonly (string | null)[]): string | null {
   if (instants.length === 0 || instants.includes(null)) return null
   return instants.reduce((oldest, at) =>
     at !== null && oldest !== null && at < oldest ? at : oldest,
@@ -233,19 +243,31 @@ export function oldestCheck(instants: readonly (string | null)[]): string | null
 }
 
 /**
- * When the Fluxi last read the banks, for the label next to "Saldo hoje":
- * "hoje, 06:00" and "ontem, 06:00" for the recent days, the full date past
- * that ("23/11 às 06:00", with the year when it is not `today`'s). `today` is
- * `YYYY-MM-DD` in São Paulo, so server and client render the same text.
+ * When the banks' data is from, for the label next to "Saldo hoje": "hoje,
+ * 06:00" and "ontem, 06:00" for the recent days, the full date past that
+ * ("23/11 às 06:00", with the year when it is not `today`'s). `today` is
+ * `YYYY-MM-DD` in `timeZone`, so server and client render the same text.
  */
-export function lastSyncLabel(checkedAt: string, today: string): string {
-  const at = new Date(checkedAt)
-  const day = dayKey(at)
+export function lastUpdateLabel(updatedAt: string, today: string, timeZone: string): string {
+  const at = new Date(updatedAt)
+  const day = dayKey(at, timeZone)
   const days = Math.round((Date.parse(today) - Date.parse(day)) / DAY)
-  if (days <= 0) return `hoje, ${hourMinute(at)}`
-  if (days === 1) return `ontem, ${hourMinute(at)}`
-  const date = day.slice(0, 4) === today.slice(0, 4) ? dayMonth(at) : dayMonthYear(at)
-  return `${date} às ${hourMinute(at)}`
+  if (days <= 0) return `hoje, ${hourMinute(at, timeZone)}`
+  if (days === 1) return `ontem, ${hourMinute(at, timeZone)}`
+  const date =
+    day.slice(0, 4) === today.slice(0, 4) ? dayMonth(at, timeZone) : dayMonthYear(at, timeZone)
+  return `${date} às ${hourMinute(at, timeZone)}`
+}
+
+/** One line per bank for "nothing new": "Itaú: Atualizada hoje às 16:09. Próxima atualização: …". */
+export function updateLines(
+  connections: readonly { institution: string | null; status: ConnectionStatus }[],
+  clock: Clock,
+): string[] {
+  return connections.map((connection) => {
+    const { reason, next } = connectionHealth(connection.status, clock)
+    return `${connection.institution ?? 'Banco'}: ${[reason, next].filter(Boolean).join('. ')}`
+  })
 }
 
 const SEVERITY: Record<HealthLevel, number> = { unknown: 0, ok: 1, warn: 2, error: 3 }
@@ -273,13 +295,13 @@ export function healthByBank(
     institution: string | null
     status: ConnectionStatus
   }[],
-  now: Date,
+  clock: Clock,
 ): Record<string, ConnectionHealth> {
   const byKey = new Map<string, ConnectionHealth[]>()
   const add = (key: string, health: ConnectionHealth) =>
     byKey.set(key, [...(byKey.get(key) ?? []), health])
   for (const connection of connections) {
-    const health = connectionHealth(connection.status, now)
+    const health = connectionHealth(connection.status, clock)
     if (connection.bankIds.length > 0) {
       for (const bankId of connection.bankIds) add(bankId, health)
     } else if (connection.institution !== null) {
@@ -291,7 +313,7 @@ export function healthByBank(
     const worst = worstHealth(healths)
     // A bank fed by several connections is as fresh as the oldest of them.
     if (worst !== null)
-      out[key] = { ...worst, checkedAt: oldestCheck(healths.map((h) => h.checkedAt)) }
+      out[key] = { ...worst, updatedAt: oldestUpdate(healths.map((h) => h.updatedAt)) }
   }
   return out
 }

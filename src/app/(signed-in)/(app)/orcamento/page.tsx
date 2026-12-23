@@ -15,15 +15,16 @@ const ALL_TIME = { from: '1900-01', to: '9999-12' }
 export default async function BudgetPage() {
   await connection()
   const scope = await requirePainelScope()
+  const today = await todayIso()
   const [data, versions] = await Promise.all([
-    loadLedgerData(scope, ALL_TIME, todayIso()),
+    loadLedgerData(scope, ALL_TIME, today),
     loadBudgetVersions(scope),
   ])
 
   return (
     <Main>
       {data.ok && versions.ok ? (
-        <BudgetView data={data.data} versions={versions.data} today={todayIso().slice(0, 7)} />
+        <BudgetView data={data.data} versions={versions.data} today={today.slice(0, 7)} />
       ) : (
         <Unavailable />
       )}

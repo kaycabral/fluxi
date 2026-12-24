@@ -62,8 +62,6 @@ export type SearchQuery = {
   tag: string
   status: StatusFilter
   money: MoneyFilter
-  /** Without a period, the list stops today: `proximas` shows what comes after it. */
-  when: '' | 'proximas'
 }
 
 /** No filter at all: every occurrence, from the start to the end of the ledger. */
@@ -80,7 +78,6 @@ export const EMPTY_SEARCH_QUERY: SearchQuery = {
   tag: '',
   status: '',
   money: '',
-  when: '',
 }
 
 /**
@@ -102,7 +99,6 @@ export const SEARCH_PARAMS = {
   tag: 'tag',
   status: 'status',
   money: 'dinheiro',
-  when: 'ver',
 } as const satisfies Record<keyof SearchQuery, string>
 
 const SEARCH_KEYS = [
@@ -118,7 +114,6 @@ const SEARCH_KEYS = [
   'tag',
   'status',
   'money',
-  'when',
 ] as const satisfies readonly (keyof typeof SEARCH_PARAMS)[]
 
 const ISO_DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
@@ -148,7 +143,6 @@ const searchQuerySchema = z.object({
   tag: z.string().max(40).catch(''),
   status: z.enum(['', 'paid', 'unpaid']).catch(''),
   money: z.enum(['', 'available', 'benefit']).catch(''),
-  when: z.enum(['', 'proximas']).catch(''),
 })
 
 /** A period whose end comes before its start ends on its start instead. */
@@ -378,21 +372,6 @@ export function searchOccurrences(
   )
 }
 
-/**
- * A list without a period, cut at today: up to it in the query's order, and
- * what comes after it soonest first, like a statement and its upcoming items.
- */
-export function splitAtToday(
-  occurrences: readonly Occurrence[],
-  today: string,
-): { past: Occurrence[]; ahead: Occurrence[] } {
-  const past: Occurrence[] = []
-  const ahead: Occurrence[] = []
-  for (const o of occurrences) (landingDay(o.landing) <= today ? past : ahead).push(o)
-  ahead.sort((a, b) => landingDay(a.landing).localeCompare(landingDay(b.landing)))
-  return { past, ahead }
-}
-
 export type ActiveFilter = {
   key:
     | 'text'
@@ -560,7 +539,6 @@ export function calendarFilterParams(query: SearchQuery): string {
     sort: EMPTY_SEARCH_QUERY.sort,
     from: '',
     to: '',
-    when: '',
   })
 }
 

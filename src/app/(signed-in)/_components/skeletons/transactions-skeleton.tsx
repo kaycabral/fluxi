@@ -6,7 +6,6 @@ import {
   MoneySkeleton,
   SKELETON_ROOT,
   TextSkeleton,
-  VisualText,
 } from '@/app/(signed-in)/_components/skeletons/parts'
 import {
   AppBarActions,
@@ -17,9 +16,6 @@ import {
   PageHeader,
   SearchInput,
   Skeleton,
-  Tabs,
-  TabsList,
-  TabsTrigger,
 } from '@cbrl/design'
 import { ListFilter, Plus, Search } from 'lucide-react'
 
@@ -64,16 +60,6 @@ export function TransactionsSkeleton() {
             </>
           }
         />
-        {/* The real tabs primitives, so nothing moves when the list lands. */}
-        <Tabs>
-          <TabsList variant="line">
-            {['Até hoje', 'Próximas'].map((tab) => (
-              <TabsTrigger key={tab} value={tab} disabled tabIndex={-1}>
-                <VisualText text={tab} />
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
         <List
           items={ROWS}
           getKey={(i) => String(i)}

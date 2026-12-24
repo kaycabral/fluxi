@@ -32,7 +32,6 @@ export function parseCalendarUrl(
       sort: EMPTY_SEARCH_QUERY.sort,
       from: '',
       to: '',
-      when: '',
     },
   }
 }

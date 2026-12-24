@@ -5,7 +5,7 @@ import { dayHeading } from '@/features/ledger/core/format'
 import { loadedFrom } from '@/features/ledger/core/history'
 import { budgetGroupTint, paidLabel, RECURRENCE_LABELS } from '@/features/ledger/core/labels'
 import type { Month } from '@/features/ledger/core/month'
-import { paymentFor } from '@/features/ledger/core/payments'
+import { addDays, paymentFor } from '@/features/ledger/core/payments'
 import {
   activeFilters,
   EMPTY_SEARCH_QUERY,
@@ -18,7 +18,6 @@ import {
   searchAccountIds,
   searchOccurrences,
   searchWindow,
-  splitAtToday,
   type Occurrence,
   type SearchQuery,
 } from '@/features/ledger/core/search'
@@ -37,10 +36,6 @@ import {
   cn,
   List,
   PageHeader,
-  Tabs,
-  TabsCount,
-  TabsList,
-  TabsTrigger,
   ToolbarSearch,
   type EmptyStateProps,
 } from '@cbrl/design'
@@ -79,8 +74,8 @@ type Props = {
 
 /**
  * "Transações": every occurrence of the ledger as a flat list, like a bank
- * statement: from today back, newest first, with what comes next under
- * "Próximas" (a chosen period shows as it is, uncut). A live search box and the
+ * statement: from today back, newest first (a chosen period shows whole, the
+ * days ahead included). A live search box and the
  * other filters behind a "Filtros" button. Runs on the client over the loaded
  * ledger, which grows back to the first transaction behind the screen; the query lives in the URL
  * (`SEARCH_PARAMS`), replaced in place: no history entry, no server request.
@@ -144,9 +139,11 @@ export function SearchView({ data: opened, today, filtersOwner }: Props) {
   const chips = activeFilters(query, ctx).filter((c) => c.key !== 'text')
   const filtered = searchAccountIds(applied, data.accounts) !== null
   const hasPeriod = applied.from !== '' || applied.to !== ''
-  const { past, ahead } = useMemo(() => splitAtToday(occurrences, today), [occurrences, today])
-  const tab = applied.when === 'proximas' ? 'ahead' : 'past'
-  const listed = hasPeriod ? occurrences : { past, ahead }[tab]
+  // Like a statement, the list stops today unless a period says otherwise.
+  const listed = useMemo(
+    () => (hasPeriod ? occurrences : occurrences.filter((o) => landingDay(o.landing) <= today)),
+    [occurrences, hasPeriod, today],
+  )
   const pageCount = Math.max(1, Math.ceil(listed.length / PAGE_SIZE))
   const current = Math.min(page, pageCount)
   const visible = listed.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)
@@ -163,11 +160,10 @@ export function SearchView({ data: opened, today, filtersOwner }: Props) {
   // while searching or filtering, on the last page, or with a period before them.
   const incomplete =
     !loadedFrom(data, applied.from === '' ? EVERYTHING : applied.from.slice(0, 7)) &&
-    (hasPeriod || tab === 'past') &&
     (anyFilter || current === pageCount)
 
   const label = (id: string | null) => shortAccountLabel(id, data.accounts, data.banks)
-  const clearFilters = () => update({ ...EMPTY_SEARCH_QUERY, text: query.text, when: query.when })
+  const clearFilters = () => update({ ...EMPTY_SEARCH_QUERY, text: query.text })
 
   return (
     // One column that may shrink below its content: the list rows truncate
@@ -214,30 +210,6 @@ export function SearchView({ data: opened, today, filtersOwner }: Props) {
           </>
         }
       />
-      {(!hasPeriod || incomplete) && (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          {!hasPeriod && (
-            <Tabs
-              value={query.when === 'proximas' ? 'ahead' : 'past'}
-              onValueChange={(next) => update({ when: next === 'ahead' ? 'proximas' : '' })}
-            >
-              <TabsList variant="line" aria-label="Transações">
-                <TabsTrigger value="past">Até hoje</TabsTrigger>
-                <TabsTrigger value="ahead">
-                  Próximas <TabsCount>{ahead.length}</TabsCount>
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
-          )}
-          {incomplete && (
-            <HistoryStatus
-              failed={history.failed}
-              onRetry={history.retry}
-              label={anyFilter ? 'Buscando nas mais antigas…' : 'Carregando as mais antigas…'}
-            />
-          )}
-        </div>
-      )}
       <List<Occurrence>
         items={visible}
         getKey={({ landing }, index) =>
@@ -253,10 +225,10 @@ export function SearchView({ data: opened, today, filtersOwner }: Props) {
             : emptyList({
                 anyFilter,
                 hasAccounts: data.accounts.length > 0,
-                otherTab:
-                  hasPeriod || occurrences.length === 0
+                showAhead:
+                  occurrences.length === 0
                     ? null
-                    : { tab, open: () => update({ when: tab === 'past' ? 'proximas' : '' }) },
+                    : () => update({ from: addDays(today, 1), to: '', sort: 'asc' }),
                 start: (kind) => openNew({ values: { kind } }),
                 clear: () => update(EMPTY_SEARCH_QUERY),
               })
@@ -354,6 +326,14 @@ export function SearchView({ data: opened, today, filtersOwner }: Props) {
           }
         }}
       />
+      {/* Below the list, so nothing on screen moves when the older months arrive. */}
+      {incomplete && (
+        <HistoryStatus
+          failed={history.failed}
+          onRetry={history.retry}
+          label={anyFilter ? 'Buscando nas mais antigas…' : 'Carregando as mais antigas…'}
+        />
+      )}
       {selecting && (
         <SelectionBar
           entryIds={[...selected]}
@@ -440,27 +420,22 @@ const STARTERS = [
 function emptyList({
   anyFilter,
   hasAccounts,
-  otherTab,
+  showAhead,
   start,
   clear,
 }: {
   anyFilter: boolean
   hasAccounts: boolean
-  /** This tab is empty but the other one is not: the way there. */
-  otherTab: { tab: 'past' | 'ahead'; open: () => void } | null
+  /** Nothing up to today, but something after it: the way there. */
+  showAhead: (() => void) | null
   start: (kind: (typeof STARTERS)[number]['kind']) => void
   clear: () => void
 }): EmptyStateProps {
-  if (otherTab !== null) {
-    return otherTab.tab === 'past'
-      ? {
-          title: anyFilter ? 'Nada até hoje com esses filtros.' : 'Nada até hoje.',
-          action: { label: 'Ver próximas', onClick: otherTab.open },
-        }
-      : {
-          title: anyFilter ? 'Nada pela frente com esses filtros.' : 'Nada pela frente.',
-          action: { label: 'Ver até hoje', onClick: otherTab.open },
-        }
+  if (showAhead !== null) {
+    return {
+      title: anyFilter ? 'Nada até hoje com esses filtros.' : 'Nada até hoje.',
+      action: { label: 'Ver as próximas', onClick: showAhead },
+    }
   }
   if (anyFilter) {
     return {

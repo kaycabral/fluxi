@@ -178,6 +178,27 @@ export function firstLandingMonth(entries: readonly Pick<Entry, 'startMonth'>[])
   return first
 }
 
+/**
+ * The active entries that can land in a month, in input order. A one-off whole
+ * entry only lands in its own month: a long history is mostly those, so each
+ * month looks at its own few and not at the whole ledger.
+ */
+function entriesByMonth(input: ProjectionInput): (month: Month) => Entry[] {
+  const split = new Set(input.parts.map((p) => p.entryId))
+  const everyMonth: [number, Entry][] = []
+  const own = new Map<Month, [number, Entry][]>()
+  input.entries.filter(archivedFilter(input.accounts)).forEach((entry, index) => {
+    if (entry.recurrence !== 'none' || split.has(entry.id)) everyMonth.push([index, entry])
+    else {
+      const month = own.get(entry.startMonth)
+      if (month === undefined) own.set(entry.startMonth, [[index, entry]])
+      else month.push([index, entry])
+    }
+  })
+  return (month) =>
+    [...everyMonth, ...(own.get(month) ?? [])].sort(([a], [b]) => a - b).map(([, entry]) => entry)
+}
+
 /** Month-by-month totals and per-account balances. */
 export function projectMonths(input: ProjectionInput): MonthResult[] {
   const archived = new Set(input.accounts.filter((a) => a.archived === true).map((a) => a.id))
@@ -186,12 +207,11 @@ export function projectMonths(input: ProjectionInput): MonthResult[] {
   )
   const snapshot = (): Balances => Object.fromEntries(balances)
   const counts = feedFilter(input.feed)
-  const active = archivedFilter(input.accounts)
+  const inMonth = entriesByMonth(input)
 
   return [...input.months].sort().map((month) => {
     const landings = orderLandings(
-      input.entries
-        .filter(active)
+      inMonth(month)
         .flatMap((entry) => landingsIn(entry, input.parts, input.overrides, month))
         .filter(counts),
     )

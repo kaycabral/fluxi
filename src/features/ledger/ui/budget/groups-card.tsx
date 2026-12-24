@@ -16,6 +16,7 @@ import {
   type Targets,
 } from '@/features/ledger/core/budget'
 import { formatMoney, formatPercent, monthLabel } from '@/features/ledger/core/format'
+import { loadedFrom } from '@/features/ledger/core/history'
 import { GROUP_DOT_CLASSES } from '@/features/ledger/core/labels'
 import type { Month } from '@/features/ledger/core/month'
 import type { BudgetGroup, BudgetVersion } from '@/features/ledger/core/types'
@@ -52,7 +53,7 @@ import {
   SelectValue,
 } from '@cbrl/design'
 import { CalendarPlus, MoreHorizontal, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BudgetGroupMenu, BudgetGroupName, ColorPicker, NewBudgetGroupRow } from './group-controls'
 import { useAction, versionLabel } from './shared'
 import { useBudgetMonth } from './traffic-light'
@@ -68,11 +69,14 @@ export function BudgetGroupsCard({
   versions,
   today,
   data,
+  onShow,
 }: {
   budgetGroups: readonly BudgetGroup[]
   versions: readonly BudgetVersion[]
   today: Month
   data: LedgerData
+  /** Told the month beside the groups, so it gets loaded (`useMonthsHistory`). */
+  onShow?: (month: Month) => void
 }) {
   const sorted = sortVersions(versions)
   const inForce = versionFor(today, sorted) ?? sorted.at(-1)
@@ -89,6 +93,7 @@ export function BudgetGroupsCard({
       isCurrent={version.id === inForce.id}
       today={today}
       data={data}
+      onShow={onShow}
       onSelect={setSelectedStart}
     />
   )
@@ -109,6 +114,7 @@ function VersionEditor({
   isCurrent,
   today,
   data,
+  onShow,
   onSelect,
 }: {
   budgetGroups: readonly BudgetGroup[]
@@ -117,12 +123,16 @@ function VersionEditor({
   isCurrent: boolean
   today: Month
   data: LedgerData
+  onShow?: (month: Month) => void
   onSelect: (startsMonth: Month | undefined) => void
 }) {
   // The numbers beside each group follow the selected version: today while it is in force,
   // otherwise its first month (also when the only version starts after today).
   const inForceNow = isCurrent && version.startsMonth <= today
-  const current = useBudgetMonth(data, sorted, inForceNow ? today : version.startsMonth)
+  const month = inForceNow ? today : version.startsMonth
+  const current = useBudgetMonth(data, sorted, month)
+  const loaded = loadedFrom(data, month)
+  useEffect(() => onShow?.(month), [month, onShow])
   const [targets, setTargets] = useState<Targets>(version.targets)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
@@ -279,13 +289,23 @@ function VersionEditor({
                 </div>
                 <p
                   className="text-muted-foreground pl-5.5 text-xs"
-                  title={`${budgetGroup.goal === 'minimum' ? 'Guardar ao menos' : 'Até'} ${formatMoney(Math.round((income * bps) / 10000))}; planejado em ${monthLabel(current.month)}: ${formatMoney(cell.plannedCents)}`}
+                  title={
+                    loaded
+                      ? `${budgetGroup.goal === 'minimum' ? 'Guardar ao menos' : 'Até'} ${formatMoney(Math.round((income * bps) / 10000))}; planejado em ${monthLabel(current.month)}: ${formatMoney(cell.plannedCents)}`
+                      : undefined
+                  }
                 >
-                  {budgetGroup.goal === 'minimum' ? 'guardar ao menos' : 'até'}{' '}
-                  {formatAmountFromCents(Math.round((income * bps) / 10000))} · planejado em{' '}
-                  {monthLabel(current.month)} {formatAmountFromCents(cell.plannedCents)} (
-                  {formatPercent(cell.ratio)}) · até{' '}
-                  {formatPercent(maxBpsFor(targets, budgetGroup.key) / 10000)}
+                  {loaded ? (
+                    <>
+                      {budgetGroup.goal === 'minimum' ? 'guardar ao menos' : 'até'}{' '}
+                      {formatAmountFromCents(Math.round((income * bps) / 10000))} · planejado em{' '}
+                      {monthLabel(current.month)} {formatAmountFromCents(cell.plannedCents)} (
+                      {formatPercent(cell.ratio)})
+                    </>
+                  ) : (
+                    <>carregando {monthLabel(month)}…</>
+                  )}{' '}
+                  · até {formatPercent(maxBpsFor(targets, budgetGroup.key) / 10000)}
                 </p>
               </li>
             )

@@ -6,6 +6,8 @@ import type { LedgerData } from '@/features/ledger/core/view'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, Typography } from '@cbrl/design'
 import { BudgetGroupsCard } from './budget/groups-card'
 import { BUDGET_WINDOW, TrafficLight } from './budget/traffic-light'
+import { HistoryStatus } from './history-status'
+import { useMonthsHistory } from './use-ledger-history'
 
 /**
  * "Orçamento": the monthly traffic light, full width with the dashboard
@@ -14,7 +16,7 @@ import { BUDGET_WINDOW, TrafficLight } from './budget/traffic-light'
  * on hover), below the budget groups and their targets per budget version.
  */
 export function BudgetView({
-  data,
+  data: opened,
   versions,
   today,
 }: {
@@ -23,6 +25,7 @@ export function BudgetView({
   /** Current month. */
   today: Month
 }) {
+  const { data, failed, retry, showMonth } = useMonthsHistory(opened, today)
   return (
     <>
       {/* Phones: the app bar shows the title. */}
@@ -35,6 +38,7 @@ export function BudgetView({
           versions={versions}
           today={today}
           data={data}
+          onShow={showMonth}
         />
         <Card className="min-w-0">
           <CardHeader>
@@ -47,12 +51,14 @@ export function BudgetView({
             </CardDescription>
           </CardHeader>
           <CardContent className="min-w-0">
+            {failed && <HistoryStatus failed onRetry={retry} />}
             <TrafficLight
               data={data}
               versions={versions}
               today={today}
               span={BUDGET_WINDOW.span}
               before={BUDGET_WINDOW.before}
+              onShow={showMonth}
             />
           </CardContent>
         </Card>

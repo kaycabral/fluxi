@@ -22,6 +22,8 @@ export type CalendarContextValue = {
   today: string
   prefs: CalendarPrefs
   cells: ReadonlyMap<string, DayCell>
+  /** Months on screen are still being read: an empty day may not be empty. */
+  pending: boolean
   /** The quick add is open on this day. */
   quickDate: string | null
   openQuick: (date: string | null) => void

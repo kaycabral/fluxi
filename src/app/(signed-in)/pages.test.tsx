@@ -22,6 +22,9 @@ const views = {
   loadRefs: vi.fn<() => Promise<Read<unknown>>>(),
   loadLedgerData:
     vi.fn<(scope: unknown, window: unknown, today: string) => Promise<Read<unknown>>>(),
+  loadLedgerSince:
+    vi.fn<(scope: unknown, since: string, today: string) => Promise<Read<unknown>>>(),
+  loadBills: vi.fn<(scope: unknown, today: string) => Promise<Read<unknown>>>(),
   loadBudgetVersions: vi.fn<(scope: unknown) => Promise<Read<unknown>>>(),
   loadAccountBalances:
     vi.fn<
@@ -37,6 +40,8 @@ vi.mock('@/features/ledger/adapters/actions/search', () => ({
 vi.mock('@/features/ledger/adapters/views', () => ({
   loadRefs: () => views.loadRefs(),
   loadLedgerData: (u: unknown, w: unknown, t: string) => views.loadLedgerData(u, w, t),
+  loadLedgerSince: (u: unknown, s: string, t: string) => views.loadLedgerSince(u, s, t),
+  loadBills: (u: unknown, t: string) => views.loadBills(u, t),
   loadBudgetVersions: (u: unknown) => views.loadBudgetVersions(u),
   loadConnectedBanks: () => connectedBanks(),
   loadBankHealth: () => Promise.resolve({ ok: true, data: {} }),
@@ -139,11 +144,18 @@ vi.mock('@/features/ledger/ui/dashboard/dashboard-view', () => ({
     versions,
     today,
     connectedBanks: banks,
+    bills,
   }: {
     versions: unknown[]
     today: string
     connectedBanks: string[]
-  }) => <p>dashboard {`${versions.length}@${today} [${banks.join(',')}]`}</p>,
+    bills: unknown
+  }) => (
+    <p>
+      dashboard{' '}
+      {`${versions.length}@${today} [${banks.join(',')}] ${bills === null ? 'sem contas' : 'contas ok'}`}
+    </p>
+  ),
 }))
 vi.mock('@/features/ledger/ui/calendar-view', () => ({
   CalendarView: (props: { today: string; prefs: { view: string; weekends: boolean } }) => (
@@ -181,11 +193,16 @@ vi.mock('./_components/app-sidebar', () => ({
   ),
 }))
 
+const openCalendar = (query: Record<string, string> = {}) =>
+  CalendarPage({ searchParams: Promise.resolve(query) })
+
 const ok = <T,>(data: T): Read<T> => ({ ok: true, data })
 
 beforeEach(() => {
   views.loadRefs.mockResolvedValue(ok(sampleRefs()))
   views.loadLedgerData.mockResolvedValue(ok(sampleData()))
+  views.loadLedgerSince.mockResolvedValue(ok(sampleData()))
+  views.loadBills.mockResolvedValue(ok({ entries: [], parts: [], overrides: [], payments: [] }))
   views.loadBudgetVersions.mockResolvedValue(ok([{}, {}]))
   loadGoals.mockResolvedValue(ok([{}]))
   views.loadAccountBalances.mockResolvedValue(ok({ firstMonth: '2026-11' }))
@@ -230,14 +247,10 @@ describe('painel pages', () => {
     )
   })
 
-  it('budget loads the whole ledger and the budget versions', async () => {
+  it('budget opens on this month with the budget versions', async () => {
     render(await BudgetPage())
     expect(screen.getByText('budget 2@2026-12')).toBeInTheDocument()
-    expect(views.loadLedgerData).toHaveBeenCalledWith(
-      SCOPE,
-      { from: '1900-01', to: '9999-12' },
-      '2026-12-15',
-    )
+    expect(views.loadLedgerSince).toHaveBeenCalledWith(SCOPE, '2026-12', '2026-12-15')
   })
 
   it('goals load the ledger up to this month, the budget versions and the goals', async () => {
@@ -251,37 +264,41 @@ describe('painel pages', () => {
     expect(loadGoals).toHaveBeenCalledWith(SCOPE)
   })
 
-  it('dashboard loads the whole ledger and the budget versions with today', async () => {
+  it('dashboard opens on this month and reads the bills on their own', async () => {
     render(await DashboardPage())
-    expect(screen.getByText('dashboard 2@2026-12-15 [Nubank]')).toBeInTheDocument()
+    expect(screen.getByText('dashboard 2@2026-12-15 [Nubank] contas ok')).toBeInTheDocument()
+    expect(views.loadLedgerSince).toHaveBeenCalledWith(SCOPE, '2026-12', '2026-12-15')
+    expect(views.loadBills).toHaveBeenCalledWith(SCOPE, '2026-12-15')
     expect(views.loadBudgetVersions).toHaveBeenCalledWith(SCOPE)
   })
 
-  it('dashboard still renders when the connected banks cannot be read', async () => {
+  it('dashboard still renders when the connected banks or the bills cannot be read', async () => {
     connectedBanks.mockResolvedValueOnce({ ok: false })
+    views.loadBills.mockResolvedValueOnce({ ok: false })
     render(await DashboardPage())
-    expect(screen.getByText('dashboard 2@2026-12-15 []')).toBeInTheDocument()
+    expect(screen.getByText('dashboard 2@2026-12-15 [] sem contas')).toBeInTheDocument()
   })
 
-  it('calendar loads the whole ledger once and opens with the saved preferences', async () => {
+  it('calendar opens on the months of its view, with the saved preferences', async () => {
     prefsCookie = JSON.stringify({ view: 'year', weekends: false })
-    const { unmount } = render(await CalendarPage())
+    const { unmount } = render(await openCalendar())
     expect(screen.getByText('calendar year@2026-12-15 sem fins de semana')).toBeInTheDocument()
-    expect(views.loadLedgerData).toHaveBeenLastCalledWith(
-      SCOPE,
-      { from: '1900-01', to: '9999-12' },
-      '2026-12-15',
-    )
+    expect(views.loadLedgerSince).toHaveBeenLastCalledWith(SCOPE, '2026-01', '2026-12-15')
     unmount()
     prefsCookie = '{nada'
-    render(await CalendarPage())
+    render(await openCalendar())
     expect(screen.getByText('calendar month@2026-12-15')).toBeInTheDocument()
+    // The grid shows the last days of the month before.
+    expect(views.loadLedgerSince).toHaveBeenLastCalledWith(SCOPE, '2026-11', '2026-12-15')
+    await openCalendar({ modo: 'dia', data: '2024-03-10' })
+    expect(views.loadLedgerSince).toHaveBeenLastCalledWith(SCOPE, '2024-03', '2026-12-15')
     prefsCookie = undefined
   })
 
   it('degrades every page when the backend is unavailable', async () => {
     views.loadRefs.mockResolvedValue({ ok: false })
     views.loadLedgerData.mockResolvedValue({ ok: false })
+    views.loadLedgerSince.mockResolvedValue({ ok: false })
     for (const page of [
       await TimelinePage(),
       await PayablesPage(),
@@ -290,7 +307,7 @@ describe('painel pages', () => {
       await BudgetPage(),
       await GoalsPage(),
       await DashboardPage(),
-      await CalendarPage(),
+      await openCalendar(),
     ]) {
       const { unmount } = render(page)
       expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument()

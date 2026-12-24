@@ -786,6 +786,12 @@ isOneToOne: false
 "health_check":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"ledger_open_bills":
+{ Args: { "p_from": string,"p_space_id": string,"p_to": string }; Returns: Json
+                           },
+"ledger_window":
+{ Args: { "p_before"?: string,"p_from": string,"p_space_id": string }; Returns: Json
+                           },
 "map_feed_account":
 { Args: { "p_feed_account_id": string,"p_target": Json,"p_today": string }; Returns: string
                            },

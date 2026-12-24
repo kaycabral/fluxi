@@ -18,6 +18,7 @@ import {
   type DateMove,
 } from '@/features/ledger/core/calendar-views'
 import { describeOccurrenceChange } from '@/features/ledger/core/entry-form'
+import { calendarTarget, firstFoldedDay, loadedFrom } from '@/features/ledger/core/history'
 import type { Landing } from '@/features/ledger/core/occurrence'
 import type { EditScope } from '@/features/ledger/core/scoped-edit'
 import {
@@ -63,8 +64,10 @@ import { ScheduleList } from './calendar/schedule-list'
 import { applyCalendarSkeletonState } from './calendar/skeleton-state'
 import { useFreshLedger } from './calendar/use-fresh-ledger'
 import { YearGrid } from './calendar/year-grid'
+import { HistoryStatus } from './history-status'
 import { useLedgerUi } from './ledger-shell'
 import { SearchFiltersMenu } from './search-filters-menu'
+import { useLedgerHistory } from './use-ledger-history'
 
 function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -82,14 +85,15 @@ const QUICK_ADD_VIEWS: readonly CalendarViewMode[] = ['month', 'week', 'day', 'f
  * (by default every account).
  *
  * The view, the date and the filters live in the URL (`parseCalendarUrl`) and
- * change on the client, over the ledger already loaded: no server request.
+ * change on the client, over the ledger already loaded: no server request but for older months, read
+ * ahead in the background (`useLedgerHistory`).
  */
 export function CalendarView({
-  data,
+  data: opened,
   today,
   prefs: initialPrefs,
 }: {
-  /** The whole ledger. */
+  /** The ledger from the months the page opened on; older ones follow in the background. */
   data: LedgerData
   /** `YYYY-MM-DD`. */
   today: string
@@ -102,7 +106,10 @@ export function CalendarView({
     () => parseCalendarUrl(search, { today, lastView: prefs.view }),
     [search, today, prefs.view],
   )
-  const refreshIfOld = useFreshLedger(data)
+  const refreshIfOld = useFreshLedger(opened)
+  const { data, failed, retry } = useLedgerHistory(opened, calendarTarget(view, date, today))
+  const shownFrom = viewMonths(view, date).from
+  const pending = !loadedFrom(data, shownFrom)
   const [quickDate, setQuickDate] = useState<string | null>(null)
   const [dragged, setDragged] = useState<Landing | null>(null)
   const [moves, addMove] = useOptimistic<DateMove[], DateMove>([], (current, move) => [
@@ -119,8 +126,9 @@ export function CalendarView({
     const { from, to } = viewMonths(view, date)
     const ids = searchAccountIds(query, data.accounts) ?? decisionAccountIds('', data.accounts)
     const span = timeline.span(from, to)
-    const shown = span.filter((m) => m.month >= from)
-    const all = dayCells(shown, ids, data, balanceKnownFrom(span, ids, today))
+    const shown = span.filter((m) => m.month >= from && loadedFrom(data, m.month))
+    const known = [balanceKnownFrom(span, ids, today), firstFoldedDay(data, ids) ?? today].sort()
+    const all = dayCells(shown, ids, data, known[0])
     if (!filtered) return all
     // The balance stays that of the accounts; only what each day lists is filtered.
     const keep = (landing: Landing) => landingMatches(landing, query, data)
@@ -224,6 +232,7 @@ export function CalendarView({
     today,
     prefs,
     cells,
+    pending,
     quickDate,
     openQuick,
     dragged,
@@ -235,6 +244,7 @@ export function CalendarView({
     <CalendarProvider value={value}>
       <section
         aria-labelledby="calendar-title"
+        aria-busy={pending || undefined}
         data-fills-viewport=""
         className="flex h-full flex-col"
       >
@@ -274,6 +284,7 @@ export function CalendarView({
           <h1 id="calendar-title" className="text-title ml-1 font-medium">
             {viewTitle(view, date)}
           </h1>
+          {pending && <HistoryStatus failed={failed} onRetry={retry} />}
           <div className="ml-auto flex items-center gap-2">
             <SegmentedControl
               aria-label="Visualização"

@@ -176,15 +176,35 @@ export function UpcomingBills({
   today,
   className,
 }: {
-  data: LedgerData
+  /** The bills' own rows (`loadBills`); null = they could not be read. */
+  data: LedgerData | null
   today: string
   className?: string
 }) {
   const groups = useMemo(() => {
+    if (data === null) return []
     const window = payablesWindow(today.slice(0, 7))
     const landings = projectWindow(data, window.from, window.to).flatMap((m) => m.landings)
     return groupPayables(landings, data.payments, today)
   }, [data, today])
+  if (data === null) {
+    // Never "Nada atrasado" when nobody knows.
+    return (
+      <Card className={cn('min-w-0', className)}>
+        <CardHeader>
+          <CardTitle asChild>
+            <h2>Contas</h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <EmptyState
+            title="Não deu para carregar as contas"
+            description="Recarregue a página para tentar de novo."
+          />
+        </CardContent>
+      </Card>
+    )
+  }
   const byKey = new Map(groups.map((g) => [g.key, g]))
 
   return (

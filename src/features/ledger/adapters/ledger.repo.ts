@@ -133,7 +133,10 @@ async function bankInfo(
   return info
 }
 
-export function entryFromRow(r: BankEntryRow): Entry {
+/** The columns {@link entryFromRow} reads: all of a row but its ownership and dates. */
+type EntryColumns = Omit<BankEntryRow, 'user_id' | 'space_id' | 'created_at' | 'updated_at'>
+
+export function entryFromRow(r: EntryColumns): Entry {
   return {
     id: r.id,
     kind: r.kind,
@@ -158,7 +161,12 @@ export function entryFromRow(r: BankEntryRow): Entry {
   }
 }
 
-export function toPart(r: Tables<'entry_parts'>): EntryPart {
+export function toPart(
+  r: Pick<
+    Tables<'entry_parts'>,
+    'id' | 'entry_id' | 'label' | 'bps' | 'day' | 'next_month' | 'sort'
+  >,
+): EntryPart {
   return {
     id: r.id,
     entryId: r.entry_id,
@@ -170,7 +178,12 @@ export function toPart(r: Tables<'entry_parts'>): EntryPart {
   }
 }
 
-export function toOverride(r: Tables<'entry_overrides'>): EntryOverride {
+export function toOverride(
+  r: Pick<
+    Tables<'entry_overrides'>,
+    'entry_id' | 'month' | 'amount_cents' | 'day' | 'skipped' | 'deleted'
+  >,
+): EntryOverride {
   return {
     entryId: r.entry_id,
     month: monthFromDate(r.month),

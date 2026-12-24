@@ -49,7 +49,7 @@ const MONTHS_LONG = [
  * to the end of the loaded window; past days are faded, like Google Calendar.
  */
 export function ScheduleList() {
-  const { date, cells, prefs, data, today } = useCalendar()
+  const { date, cells, pending, prefs, data, today } = useCalendar()
   const { to } = viewMonths('schedule', date)
   const last = `${to}-${String(daysInMonth(to)).padStart(2, '0')}`
   const days: string[] = []
@@ -102,7 +102,7 @@ export function ScheduleList() {
           </li>
         ))}
       </ol>
-      {rows.length === 0 && <EmptyState title="Nenhuma transação neste período." />}
+      {rows.length === 0 && !pending && <EmptyState title="Nenhuma transação neste período." />}
       <p className="text-muted-foreground px-3 py-4 text-sm">
         Mostrando transações até {Number(last.slice(8, 10))}{' '}
         {MONTHS_LONG[Number(last.slice(5, 7)) - 1]} {last.slice(0, 4)}.{' '}

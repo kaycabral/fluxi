@@ -63,7 +63,7 @@ const PLAN: BudgetVersion = {
 function renderDashboard(data = sampleData(), versions: BudgetVersion[] = [PLAN]) {
   return render(
     <LedgerShell refs={sampleRefs()}>
-      <DashboardView data={data} versions={versions} today="2026-12-15" />
+      <DashboardView data={data} bills={data} versions={versions} today="2026-12-15" />
     </LedgerShell>,
   )
 }
@@ -250,6 +250,7 @@ describe('DashboardView', () => {
       <LedgerShell refs={sampleRefs()}>
         <DashboardView
           data={sampleData()}
+          bills={sampleData()}
           versions={[PLAN]}
           today="2026-12-15"
           connectedBanks={['Nubank Empresas']}
@@ -281,6 +282,7 @@ describe('DashboardView', () => {
       <LedgerShell refs={sampleRefs()}>
         <DashboardView
           data={sampleData()}
+          bills={sampleData()}
           versions={[PLAN]}
           today="2026-12-15"
           connectedBanks={['Nubank Empresas']}
@@ -311,6 +313,7 @@ describe('DashboardView', () => {
       <LedgerShell refs={sampleRefs()}>
         <DashboardView
           data={sampleData()}
+          bills={sampleData()}
           versions={[PLAN]}
           today="2026-12-15"
           connectedBanks={['Nubank Empresas']}
@@ -329,6 +332,7 @@ describe('DashboardView', () => {
       <LedgerShell refs={sampleRefs()}>
         <DashboardView
           data={sampleData()}
+          bills={sampleData()}
           versions={[PLAN]}
           today="2026-12-15"
           connectedBanks={['Nubank Empresas']}
@@ -506,6 +510,7 @@ describe('DashboardView · filters', () => {
       <LedgerShell refs={sampleRefs()}>
         <DashboardView
           data={sampleDataWithBenefit()}
+          bills={sampleDataWithBenefit()}
           versions={[PLAN]}
           today="2026-12-15"
           connectedBanks={['Itaú']}
@@ -513,5 +518,27 @@ describe('DashboardView · filters', () => {
       </LedgerShell>,
     )
     expect(screen.getByLabelText(/^Saldo por banco/)).not.toHaveAccessibleName(/Itaú/)
+  })
+
+  it('lists the bills from their own rows, and never says none when they are unknown', () => {
+    const { unmount } = render(
+      <LedgerShell refs={sampleRefs()}>
+        <DashboardView
+          data={sampleData({ entries: [] })}
+          bills={sampleData()}
+          versions={[PLAN]}
+          today="2026-12-15"
+        />
+      </LedgerShell>,
+    )
+    expect(screen.getByRole('tab', { name: /^Atrasadas/ })).not.toHaveTextContent(/0$/)
+    unmount()
+    render(
+      <LedgerShell refs={sampleRefs()}>
+        <DashboardView data={sampleData()} bills={null} versions={[PLAN]} today="2026-12-15" />
+      </LedgerShell>,
+    )
+    expect(screen.getByText('Não deu para carregar as contas')).toBeInTheDocument()
+    expect(screen.queryByText('Nada atrasado.')).not.toBeInTheDocument()
   })
 })

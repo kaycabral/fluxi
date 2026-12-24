@@ -30,7 +30,12 @@ import {
   type SearchQuery,
 } from '@/features/ledger/core/search'
 import type { BudgetGroup, BudgetVersion } from '@/features/ledger/core/types'
-import { narrowToAccounts, projectWindow, type LedgerData } from '@/features/ledger/core/view'
+import {
+  narrowToAccounts,
+  projectWindow,
+  type LedgerData,
+  type LedgerRows,
+} from '@/features/ledger/core/view'
 import { setUrlQuery, useUrlQuery } from '@/hooks/use-url-query'
 import {
   Button,
@@ -54,9 +59,11 @@ import { ArrowRight, Eye, EyeOff } from 'lucide-react'
 import Link from 'next/link'
 import { useDeferredValue, useMemo } from 'react'
 import { BUDGET_WINDOW, TrafficLight, useBudgetMonth } from '../budget/traffic-light'
+import { HistoryStatus } from '../history-status'
 import { HideValuesProvider, Money, useHideValuesPreference, useMoneyFormat } from '../money'
 import { SearchFiltersMenu } from '../search-filters-menu'
 import { TransactionsLink } from '../transactions-link'
+import { useMonthsHistory } from '../use-ledger-history'
 import { BankAvatars } from './bank-avatars'
 import { RefreshBalanceButton } from './refresh-balance-button'
 import { UpcomingBills } from './upcoming-bills'
@@ -276,6 +283,8 @@ function budgetSummary(
  */
 type DashboardProps = {
   data: LedgerData
+  /** What "Contas" lists, read on its own (see `loadBills`); null = it could not be read. */
+  bills: LedgerRows | null
   versions: readonly BudgetVersion[]
   /** `YYYY-MM-DD` of the viewer. */
   today: string
@@ -316,7 +325,8 @@ export function DashboardView(props: DashboardProps) {
 const DASHBOARD_PATH = '/painel'
 
 function Dashboard({
-  data: ledger,
+  data: opened,
+  bills,
   versions,
   today,
   connectedBanks = [],
@@ -324,6 +334,7 @@ function Dashboard({
   hideToggle,
 }: DashboardProps & { hideToggle: React.ReactNode }) {
   const month = today.slice(0, 7)
+  const { data: ledger, failed, retry, showMonth } = useMonthsHistory(opened, month)
   const search = useUrlQuery(DASHBOARD_PATH)
   const query = useMemo(() => parseAccountsQuery(search, ledger), [search, ledger])
   const chips = activeFilters(query, ledger)
@@ -339,6 +350,14 @@ function Dashboard({
     [applied, ledger.accounts],
   )
   const data = useMemo(() => narrowToAccounts(ledger, accountIds), [ledger, accountIds])
+  // Its own rows under the same accounts: overdue bills never depend on the months loaded.
+  const billsData = useMemo(
+    () =>
+      bills === null
+        ? null
+        : narrowToAccounts({ ...opened, ...bills, history: undefined }, accountIds),
+    [bills, opened, accountIds],
+  )
   const filtered = accountIds !== null
   const show = (next: SearchQuery) => {
     const params = searchParamsOf(next)
@@ -462,6 +481,7 @@ function Dashboard({
             </CardAction>
           </CardHeader>
           <CardContent className="min-w-0">
+            {failed && <HistoryStatus failed onRetry={retry} />}
             <TrafficLight
               data={data}
               versions={versions}
@@ -469,11 +489,12 @@ function Dashboard({
               span={BUDGET_WINDOW.span}
               before={BUDGET_WINDOW.before}
               filter={filter}
+              onShow={showMonth}
             />
           </CardContent>
         </Card>
 
-        <UpcomingBills data={data} today={today} />
+        <UpcomingBills data={billsData} today={today} />
       </div>
 
       <div className="grid items-start gap-4 lg:grid-cols-3">

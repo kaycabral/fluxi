@@ -11,6 +11,7 @@ import {
   type Light,
 } from '@/features/ledger/core/budget'
 import { formatPercent, monthLabel } from '@/features/ledger/core/format'
+import { loadedFrom } from '@/features/ledger/core/history'
 import { GROUP_DOT_CLASSES } from '@/features/ledger/core/labels'
 import { addMonths, monthRange, type Month } from '@/features/ledger/core/month'
 import {
@@ -23,6 +24,7 @@ import { projectWindow, type LedgerData } from '@/features/ledger/core/view'
 import {
   Button,
   cn,
+  Skeleton,
   Table,
   TableBody,
   TableCell,
@@ -36,7 +38,7 @@ import {
   useElementSize,
 } from '@cbrl/design'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useMoneyFormat } from '../money'
 import { TransactionsLink } from '../transactions-link'
 
@@ -139,6 +141,11 @@ export function useBudgetMonths(
   )
 }
 
+/** A month still being read: never shown as if nothing had been spent. */
+function PendingCell() {
+  return <Skeleton className="ml-auto h-4 w-10" />
+}
+
 /** Budget numbers of one month (no spending and no income when nothing lands there). */
 export function useBudgetMonth(
   data: LedgerData,
@@ -180,6 +187,7 @@ export function TrafficLight({
   span,
   before,
   filter,
+  onShow,
   className,
 }: {
   data: LedgerData
@@ -192,6 +200,8 @@ export function TrafficLight({
   before: number
   /** The accounts `data` was narrowed to: the links open Transações on the same ones. */
   filter?: AccountsQuery
+  /** Told the first month on screen, so older months get loaded (`useMonthsHistory`). */
+  onShow?: (first: Month) => void
   className?: string
 }) {
   const { money, amount } = useMoneyFormat()
@@ -207,6 +217,7 @@ export function TrafficLight({
   const [offset, setOffset] = useState(0)
   const first = addMonths(initial, offset)
   const last = addMonths(first, columns - 1)
+  useEffect(() => onShow?.(first), [first, onShow])
   const months = useBudgetMonths(data, versions, first, last)
   const budgetGroups = visibleBudgetGroups(data.budgetGroups, months)
   const range = monthRange(first, last)
@@ -279,9 +290,9 @@ export function TrafficLight({
                     fit(i),
                     m.month === today && 'bg-muted/60',
                   )}
-                  title={`Renda: ${money(m.incomeCents)}`}
+                  title={loadedFrom(data, m.month) ? `Renda: ${money(m.incomeCents)}` : undefined}
                 >
-                  {amount(m.incomeCents)}
+                  {loadedFrom(data, m.month) ? amount(m.incomeCents) : <PendingCell />}
                 </TableCell>
               ))}
             </TableRow>
@@ -303,6 +314,13 @@ export function TrafficLight({
                   </span>
                 </TableCell>
                 {months.map((m, i) => {
+                  if (!loadedFrom(data, m.month)) {
+                    return (
+                      <TableCell key={m.month} className={cn('px-1 text-right', fit(i))}>
+                        <PendingCell />
+                      </TableCell>
+                    )
+                  }
                   const cell = budgetGroupCell(budgetGroup, m)
                   const label = cellTitle(budgetGroup, m, cell, money)
                   return (

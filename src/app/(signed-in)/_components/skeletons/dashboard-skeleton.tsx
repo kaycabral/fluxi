@@ -69,7 +69,7 @@ function Stat({
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Skeleton className="h-6 w-22 rounded-full" />
             <span>
-              <TextSkeleton sample="Aguardando a 1ª atualização" />
+              <TextSkeleton sample="Aguardando a 1ª sincronização" />
             </span>
           </span>
         ) : (

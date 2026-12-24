@@ -29,8 +29,8 @@ export const MAX_BANK_AVATARS = 4
  * in the same deterministic color as Conexões), "+N" past `MAX_BANK_AVATARS`; hovering or
  * focusing lists each bank's balance, highest first (`banks` comes sorted), with
  * the connection's health dot next to connected banks. With connected banks,
- * a label beside them says when the banks' data is from (the oldest
- * connection), tinted when one of them needs attention.
+ * a label beside them says when they were last synced, whether or not anything
+ * came (the banks' own time is in its title), tinted when one needs attention.
  */
 export function BankAvatars({
   banks,
@@ -50,30 +50,30 @@ export function BankAvatars({
   const worst = worstHealth(connected)
   const updatedAt = oldestUpdate(connected.map((h) => h.updatedAt))
   const timeZone = useTimeZone()
-  const sync = connected.length === 0 ? null : syncText(updatedAt, today, timeZone)
+  const checkedAt = oldestUpdate(connected.map((h) => h.checkedAt))
+  const when = (at: string) => lastUpdateLabel(at, today, timeZone)
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <BankList banks={banks} health={health} />
-      {sync !== null && (
+      {connected.length > 0 && (
         <span
-          title="De quando são os dados: a atualização mais antiga entre os bancos conectados"
+          title={
+            updatedAt === null
+              ? undefined
+              : `Dados enviados pelos bancos: ${when(updatedAt)}. Cada banco envia os seus uma vez por dia.`
+          }
           className={cn(
             'text-muted-foreground text-xs',
             worst?.level === 'warn' && 'text-warning-muted-foreground',
             worst?.level === 'error' && 'text-destructive',
           )}
         >
-          {sync}
+          {checkedAt === null ? 'Aguardando a 1ª sincronização' : `Sincronizado ${when(checkedAt)}`}
         </span>
       )}
-      {sync !== null && refresh}
+      {connected.length > 0 && refresh}
     </span>
   )
-}
-
-function syncText(updatedAt: string | null, today: string, timeZone: string): string {
-  if (updatedAt === null) return 'Aguardando a 1ª atualização'
-  return `Atualizado ${lastUpdateLabel(updatedAt, today, timeZone)}`
 }
 
 function BankList({

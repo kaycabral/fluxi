@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 const POLL_MS = 2_000
-const FAILED = 'Não deu para buscar as novidades dos bancos. Tente de novo daqui a pouco.'
+const FAILED = 'Não deu para sincronizar os bancos. Tente de novo daqui a pouco.'
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -26,30 +26,10 @@ async function follow(runId: string, gone: () => boolean): Promise<RefreshState 
   }
 }
 
-function announce(result: RefreshState): void {
-  if (result.state === 'failed') toast.error(result.error)
-  if (result.state !== 'done') return
-  if (result.created > 0) {
-    toast.success(
-      result.created === 1 ? '1 lançamento novo' : `${result.created} lançamentos novos`,
-    )
-    return
-  }
-  toast.info('Nada novo nos bancos', {
-    description: (
-      <ul>
-        {result.banks.map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
-    ),
-  })
-}
-
 /**
- * "Buscar novidades dos bancos": syncs now what Pluggy already has. It cannot
- * make a bank update (Meu Pluggy does it once a day), so the end always says
- * what came: the new entries, or when each bank updates.
+ * "Sincronizar bancos": the hourly sync, now. The end shows in the time beside
+ * it, new entries or not; only a failure interrupts. It reads what Pluggy
+ * already has and cannot make a bank update (Meu Pluggy does it once a day).
  */
 export function RefreshBalanceButton() {
   const router = useRouter()
@@ -72,7 +52,7 @@ export function RefreshBalanceButton() {
       }
       const result = await follow(started.runId, () => gone.current)
       if (result === null) return
-      announce(result)
+      if (result.state === 'failed') toast.error(result.error)
       router.refresh()
     } catch {
       toast.error(FAILED)
@@ -81,7 +61,7 @@ export function RefreshBalanceButton() {
     }
   }
 
-  const label = syncing ? 'Buscando novidades dos bancos' : 'Buscar novidades dos bancos'
+  const label = syncing ? 'Sincronizando bancos' : 'Sincronizar bancos'
   return (
     <Button
       type="button"

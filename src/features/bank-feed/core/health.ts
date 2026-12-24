@@ -68,6 +68,8 @@ export type ConnectionHealth = {
   next: string | null
   /** When Pluggy last fetched it from the bank (ISO instant), as last read; null = never. */
   updatedAt: string | null
+  /** When the sync last read it from Pluggy, new data or not (ISO instant); null = never. */
+  checkedAt: string | null
 }
 
 const HOUR = 3_600_000
@@ -231,6 +233,7 @@ export function connectionHealth(status: ConnectionStatus, clock: Clock): Connec
     inProgress: verdict.inProgress ?? false,
     next,
     updatedAt: parse(status.lastUpdatedAt)?.toISOString() ?? null,
+    checkedAt: checkedAt?.toISOString() ?? null,
   }
 }
 
@@ -243,7 +246,7 @@ export function oldestUpdate(instants: readonly (string | null)[]): string | nul
 }
 
 /**
- * When the banks' data is from, for the label next to "Saldo hoje": "hoje,
+ * When something last happened (the sync, the banks' data), next to "Saldo hoje": "hoje,
  * 06:00" and "ontem, 06:00" for the recent days, the full date past that
  * ("23/11 às 06:00", with the year when it is not `today`'s). `today` is
  * `YYYY-MM-DD` in `timeZone`, so server and client render the same text.
@@ -257,17 +260,6 @@ export function lastUpdateLabel(updatedAt: string, today: string, timeZone: stri
   const date =
     day.slice(0, 4) === today.slice(0, 4) ? dayMonth(at, timeZone) : dayMonthYear(at, timeZone)
   return `${date} às ${hourMinute(at, timeZone)}`
-}
-
-/** One line per bank for "nothing new": "Itaú: Atualizada hoje às 16:09. Próxima atualização: …". */
-export function updateLines(
-  connections: readonly { institution: string | null; status: ConnectionStatus }[],
-  clock: Clock,
-): string[] {
-  return connections.map((connection) => {
-    const { reason, next } = connectionHealth(connection.status, clock)
-    return `${connection.institution ?? 'Banco'}: ${[reason, next].filter(Boolean).join('. ')}`
-  })
 }
 
 const SEVERITY: Record<HealthLevel, number> = { unknown: 0, ok: 1, warn: 2, error: 3 }
@@ -313,7 +305,11 @@ export function healthByBank(
     const worst = worstHealth(healths)
     // A bank fed by several connections is as fresh as the oldest of them.
     if (worst !== null)
-      out[key] = { ...worst, updatedAt: oldestUpdate(healths.map((h) => h.updatedAt)) }
+      out[key] = {
+        ...worst,
+        updatedAt: oldestUpdate(healths.map((h) => h.updatedAt)),
+        checkedAt: oldestUpdate(healths.map((h) => h.checkedAt)),
+      }
   }
   return out
 }

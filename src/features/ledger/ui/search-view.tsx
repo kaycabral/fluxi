@@ -17,6 +17,7 @@ import {
   pickerRange,
   searchAccountIds,
   searchOccurrences,
+  searchParamsOf,
   searchWindow,
   type Occurrence,
   type SearchQuery,
@@ -40,13 +41,13 @@ import {
   type EmptyStateProps,
 } from '@cbrl/design'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ListChecks, Plus, Repeat } from 'lucide-react'
-import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import { BankMark } from './bank-mark'
 import { CategoryIcon } from './category-icon'
 import { HistoryStatus } from './history-status'
 import { useLedgerUi } from './ledger-shell'
 import { Money } from './money'
-import { savedFilters, saveFilters } from './saved-filters'
+import { useRememberedFilters } from './saved-filters'
 import { SearchFiltersMenu } from './search-filters-menu'
 import { SelectionBar, useEntrySelection } from './selection-bar'
 import { TRANSACTIONS_PATH, transactionsHref } from './transactions-link'
@@ -96,19 +97,13 @@ export function SearchView({ data: opened, today, filtersOwner }: Props) {
   // Typing stays instant; filtering a long ledger renders at lower priority.
   const applied = useDeferredValue(query)
 
+  const remember = useRememberedFilters('transacoes', filtersOwner, queryKey)
   const update = (patch: Partial<SearchQuery>) => {
     const next = orderedRange({ ...query, ...patch })
-    if (filtersOwner !== undefined) saveFilters(filtersOwner, next)
+    // The search text belongs to one visit.
+    remember(searchParamsOf({ ...next, text: '' }))
     setUrlQuery(transactionsHref(next), 'replace')
   }
-
-  // Coming back to a bare "Transações" (the menu, another page) brings the
-  // saved filters back into the URL; a link that carries its own query wins.
-  useEffect(() => {
-    if (filtersOwner === undefined || globalThis.location.search !== '') return
-    const saved = savedFilters(filtersOwner)
-    if (saved) setUrlQuery(`${TRANSACTIONS_PATH}?${saved}`, 'replace')
-  }, [filtersOwner])
 
   const ctx = useMemo(
     () => ({

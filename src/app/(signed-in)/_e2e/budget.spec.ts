@@ -152,6 +152,32 @@ test.describe('dashboard and budget', () => {
     await page.reload()
     await expect(page).toHaveURL(/\/painel\?banco=/)
     await expect(page.getByRole('button', { name: 'Filtros (1)' })).toBeVisible()
+
+    // Another screen keeps its own filters; coming back by the menu finds these again.
+    const active = page.getByRole('button', { name: 'Filtros (1)' }).filter({ visible: true })
+    const menu = (name: string) =>
+      page.getByRole('link', { name, exact: true }).filter({ visible: true }).first()
+    await menu('Calendário').click()
+    await expect(page).toHaveURL(/\/calendario$/)
+    await expect(page.getByRole('link', { name: 'Próximo' })).toBeVisible()
+    await expect(active).toHaveCount(0)
+    await menu('Painel').click()
+    await expect(page).toHaveURL(/\/painel\?banco=/)
+    await expect(active).toBeVisible()
+    // The menu again, already there.
+    await menu('Painel').click()
+    await expect(active).toBeVisible()
+    // Opening the app again, and staying clear once cleared.
+    await page.goto('about:blank')
+    await page.goto('/painel')
+    await expect(page).toHaveURL(/\/painel\?banco=/)
+    await expectHydrated(active)
+    await active.click()
+    await page.getByRole('menuitem', { name: 'Limpar filtros' }).click()
+    await expect(page).toHaveURL(/\/painel$/)
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Filtros', exact: true })).toBeVisible()
+    await expect(page).toHaveURL(/\/painel$/)
   })
 
   test('the dashboard opens filtered by account, not on the calendar', async ({ page }) => {

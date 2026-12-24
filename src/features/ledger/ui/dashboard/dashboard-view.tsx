@@ -61,6 +61,7 @@ import { useDeferredValue, useMemo } from 'react'
 import { BUDGET_WINDOW, TrafficLight, useBudgetMonth } from '../budget/traffic-light'
 import { HistoryStatus } from '../history-status'
 import { HideValuesProvider, Money, useHideValuesPreference, useMoneyFormat } from '../money'
+import { useRememberedFilters } from '../saved-filters'
 import { SearchFiltersMenu } from '../search-filters-menu'
 import { TransactionsLink } from '../transactions-link'
 import { useMonthsHistory } from '../use-ledger-history'
@@ -292,6 +293,8 @@ type DashboardProps = {
   connectedBanks?: readonly string[]
   /** Connection health per bank id (connected banks only; see `healthByBank`). */
   bankHealth?: Readonly<Record<string, ConnectionHealth>>
+  /** Whose filters these are (user and space): they are remembered per owner. */
+  filtersOwner?: string
 }
 
 /** The dashboard; the eye on the balance card masks every amount (kept in this browser). */
@@ -331,11 +334,13 @@ function Dashboard({
   today,
   connectedBanks = [],
   bankHealth = {},
+  filtersOwner,
   hideToggle,
 }: DashboardProps & { hideToggle: React.ReactNode }) {
   const month = today.slice(0, 7)
   const { data: ledger, failed, retry, showMonth } = useMonthsHistory(opened, month)
   const search = useUrlQuery(DASHBOARD_PATH)
+  const remember = useRememberedFilters('painel', filtersOwner, search)
   const query = useMemo(() => parseAccountsQuery(search, ledger), [search, ledger])
   const chips = activeFilters(query, ledger)
   // The menu answers at once; the cards follow at lower priority.
@@ -361,6 +366,7 @@ function Dashboard({
   const filtered = accountIds !== null
   const show = (next: SearchQuery) => {
     const params = searchParamsOf(next)
+    remember(params)
     setUrlQuery(params === '' ? DASHBOARD_PATH : `${DASHBOARD_PATH}?${params}`, 'replace')
   }
   const results = useMemo(() => projectWindow(data, month, addMonths(month, 11)), [data, month])

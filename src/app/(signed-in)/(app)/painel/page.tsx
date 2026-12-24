@@ -44,6 +44,7 @@ export default async function DashboardPage() {
           // Optional extra: the dashboard still renders without it.
           connectedBanks={connected.ok ? connected.data : []}
           bankHealth={health.ok ? health.data : {}}
+          filtersOwner={`${scope.userId}:${scope.spaceId}`}
         />
       ) : (
         <Unavailable />

@@ -225,6 +225,13 @@ describe('SearchView', () => {
     expect(days().at(-1)).toMatch(/de dezembro$/)
   })
 
+  it('leads back from an empty Próximas', async () => {
+    renderSearch({ text: 'avulso', when: 'proximas' })
+    expect(screen.getByText('Nada pela frente com esses filtros.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Ver até hoje' }))
+    expect(rows()).toHaveLength(1)
+  })
+
   it('leads to the other tab when only it has something', async () => {
     renderSearch({ text: 'buffet' })
     await userEvent.click(screen.getByRole('button', { name: 'Ver próximas' }))
@@ -270,6 +277,27 @@ describe('SearchView', () => {
       await vi.waitFor(() =>
         expect(screen.queryByText('Buscando nas mais antigas…')).not.toBeInTheDocument(),
       )
+    })
+
+    it('reads the rest behind the latest ones, and says so at the end of the list', async () => {
+      let release = () => {}
+      const gate = new Promise<void>((resolve) => (release = resolve))
+      fetchMock.mockImplementation(async (url) => {
+        await gate
+        const params = new URL(url, 'http://x').searchParams
+        return Response.json(blockOf(whole(), params.get('from') ?? '', params.get('before') ?? ''))
+      })
+      renderSearch({}, windowOf(whole(), '2026-12'))
+      expect(days()[0]).toBe('Hoje')
+      expect(screen.getByText('Carregando as mais antigas…')).toBeInTheDocument()
+      release()
+      expect(await screen.findByRole('button', { name: /Geladeira/ })).toBeInTheDocument()
+    })
+
+    it('waits for the months of an older period, instead of calling it empty', async () => {
+      fetchMock.mockResolvedValue(new Response(null, { status: 503 }))
+      renderSearch({ from: '2024-02-01', to: '2024-02-28' }, windowOf(whole(), '2026-10'))
+      expect(await screen.findByText('Faltam as transações mais antigas')).toBeInTheDocument()
     })
 
     it('says so and tries again when they cannot be read', async () => {

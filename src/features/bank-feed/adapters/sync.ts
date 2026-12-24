@@ -474,33 +474,10 @@ export async function runPluggySync(run: SyncRun): Promise<SyncSummary> {
   return summary
 }
 
-/** What a call asks for: `full` reads the whole window, `run_id` is the manual run to close. */
-type SyncRequest = { full: boolean; runId: string | null }
-
-async function syncRequestOf(request: Request): Promise<SyncRequest> {
+/** `{"full": true}` (the weekly job) reads the whole window. */
+async function asksForAll(request: Request): Promise<boolean> {
   const body: unknown = await request.json().catch(() => null)
-  if (typeof body !== 'object' || body === null) return { full: false, runId: null }
-  const runId = 'run_id' in body && typeof body.run_id === 'string' ? body.run_id : ''
-  return {
-    full: 'full' in body && body.full === true,
-    runId: UUID.test(runId) ? runId : null,
-  }
-}
-
-/** Closes the manual run the app is following. Never throws: the sync itself is already decided. */
-async function finishRun(
-  db: SyncClient,
-  { userId, runId }: { userId: string; runId: string },
-  result: { ok: boolean; created: number },
-  log: (line: string) => void,
-): Promise<void> {
-  const { error } = await db.rpc('bank_sync_finish_run', {
-    p_user: userId,
-    p_run: runId,
-    p_ok: result.ok,
-    p_created: result.created,
-  })
-  if (error) log(`pluggy-sync: run not closed: ${error.code} ${error.message}`)
+  return typeof body === 'object' && body !== null && 'full' in body && body.full === true
 }
 
 /** `YYYY-MM-DD` of `date` in America/Sao_Paulo (the banks' day, whatever the user's zone). */
@@ -583,11 +560,8 @@ export async function handleSyncRequest(
   }
   const { env } = parsed
 
-  const { full, runId } = await syncRequestOf(request)
+  const full = await asksForAll(request)
   const db = connect(env.supabaseUrl, env.secretKey)
-  const finish = async (result: { ok: boolean; created: number }) => {
-    if (runId !== null) await finishRun(db, { userId: env.userId, runId }, result, log)
-  }
   try {
     const pluggy = await createPluggy({
       clientId: env.pluggyClientId,
@@ -608,12 +582,9 @@ export async function handleSyncRequest(
       )
     }
     logSummary(summary, log)
-    // A transfer between two connected accounts is one new entry too.
-    await finish({ ok: true, created: summary.ledger.created + summary.ledger.transfers })
     return json(200, { ok: true, ...summary })
   } catch (error) {
     log(`pluggy-sync failed: ${error instanceof Error ? error.message : 'unknown error'}`)
-    await finish({ ok: false, created: 0 })
     return json(500, { ok: false, error: 'sync failed' })
   }
 }

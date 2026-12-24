@@ -402,19 +402,6 @@ describe('pluggy-sync handler (Data API)', () => {
     expect(log).toHaveBeenCalledWith(expect.stringContaining('FLUXI_HOLDER_KEY_SECRET missing'))
   })
 
-  /** A run of ANA's, as `start_bank_refresh` leaves it. */
-  async function openRun(): Promise<string> {
-    const [row] = await sql<{ id: string }>`
-      insert into private.bank_refresh_runs (user_id) values (${ANA}) returning id`
-    if (row === undefined) throw new Error('no run')
-    return row.id
-  }
-  const runOf = async (id: string) =>
-    (
-      await sql<{ ok: boolean | null; created: number }>`
-        select ok, created from private.bank_refresh_runs where id = ${id}`
-    )[0]
-
   it('reads the recent days, the whole window when asked for it', async () => {
     await insertItems({ userId: ANA, itemId: 'item-ok', spaceId: anaSpace, spaceSource: 'manual' })
     const listTransactions = vi.spyOn(pluggy, 'listTransactions')
@@ -423,21 +410,6 @@ describe('pluggy-sync handler (Data API)', () => {
     await call({ ...authed, body: JSON.stringify({ full: true }) }).response
     expect(listTransactions).toHaveBeenLastCalledWith('item-ok-acc-1', undefined)
     listTransactions.mockRestore()
-  })
-
-  it('closes the manual run it was called for, whether it worked or not', async () => {
-    const good = await openRun()
-    const res = await call({ ...authed, body: JSON.stringify({ run_id: good }) }).response
-    expect(res.status).toBe(200)
-    expect(await runOf(good)).toEqual({ ok: true, created: 0 })
-    const bad = await openRun()
-    const failed = await handleSyncRequest(
-      new Request('http://fn', { ...authed, body: JSON.stringify({ run_id: bad }) }),
-      env,
-      { log: vi.fn(), createPluggy: () => Promise.reject(new Error('down')) },
-    )
-    expect(failed.status).toBe(500)
-    expect(await runOf(bad)).toEqual({ ok: false, created: 0 })
   })
 
   it('moves the last sync time forward even when the bank sent nothing new', async () => {
@@ -450,9 +422,8 @@ describe('pluggy-sync handler (Data API)', () => {
     }
     await call(authed).response
     const first = await checked()
-    const run = await openRun()
-    await call({ ...authed, body: JSON.stringify({ run_id: run }) }).response
-    expect(await runOf(run)).toEqual({ ok: true, created: 0 })
+    const again = await call(authed).response
+    expect(await again.json()).toMatchObject({ ok: true, ledger: { created: 0 } })
     const second = await checked()
     expect(first).not.toBe('')
     expect(second > first).toBe(true)

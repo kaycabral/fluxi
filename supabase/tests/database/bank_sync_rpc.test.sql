@@ -8,8 +8,8 @@ SELECT is(
   (SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname LIKE 'bank\_sync\_%'
      AND p.prosecdef AND p.proconfig @> ARRAY['search_path=""']),
-  5,
-  'the five bank_sync_* functions are SECURITY DEFINER with an empty search_path'
+  4,
+  'the four bank_sync_* functions are SECURITY DEFINER with an empty search_path'
 );
 
 SELECT ok(

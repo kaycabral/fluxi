@@ -1,6 +1,6 @@
 import { viewFromSlug, type CalendarViewMode } from './calendar-views'
 import { isoDaySchema, monthSchema } from './schemas'
-import { parseSearchParams, type SearchQuery } from './search'
+import { EMPTY_SEARCH_QUERY, parseSearchParams, type SearchQuery } from './search'
 
 /** What the calendar's URL says: the view, the day it shows and the filters. */
 export type CalendarUrl = { view: CalendarViewMode; date: string; query: SearchQuery }
@@ -26,6 +26,13 @@ export function parseCalendarUrl(
   return {
     view: viewFromSlug(params.get('modo') ?? '') ?? lastView,
     date: dateOf(params, today),
-    query: { ...parseSearchParams(params), text: '', sort: 'asc', from: '', to: '' },
+    query: {
+      ...parseSearchParams(params),
+      text: '',
+      sort: EMPTY_SEARCH_QUERY.sort,
+      from: '',
+      to: '',
+      when: '',
+    },
   }
 }

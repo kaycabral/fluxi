@@ -2,7 +2,9 @@
 
 import { shortAccountLabel } from '@/features/ledger/core/account-filter'
 import { dayHeading } from '@/features/ledger/core/format'
+import { loadedFrom } from '@/features/ledger/core/history'
 import { budgetGroupTint, paidLabel, RECURRENCE_LABELS } from '@/features/ledger/core/labels'
+import type { Month } from '@/features/ledger/core/month'
 import { paymentFor } from '@/features/ledger/core/payments'
 import {
   activeFilters,
@@ -16,6 +18,7 @@ import {
   searchAccountIds,
   searchOccurrences,
   searchWindow,
+  splitAtToday,
   type Occurrence,
   type SearchQuery,
 } from '@/features/ledger/core/search'
@@ -34,6 +37,10 @@ import {
   cn,
   List,
   PageHeader,
+  Tabs,
+  TabsCount,
+  TabsList,
+  TabsTrigger,
   ToolbarSearch,
   type EmptyStateProps,
 } from '@cbrl/design'
@@ -41,12 +48,14 @@ import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ListChecks, Plus, Repeat }
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { BankMark } from './bank-mark'
 import { CategoryIcon } from './category-icon'
+import { HistoryStatus } from './history-status'
 import { useLedgerUi } from './ledger-shell'
 import { Money } from './money'
 import { savedFilters, saveFilters } from './saved-filters'
 import { SearchFiltersMenu } from './search-filters-menu'
 import { SelectionBar, useEntrySelection } from './selection-bar'
 import { TRANSACTIONS_PATH, transactionsHref } from './transactions-link'
+import { useLedgerHistory } from './use-ledger-history'
 
 const PAGE_SIZE = 50
 
@@ -56,8 +65,11 @@ const KIND_ICONS = {
   transfer: ArrowLeftRight,
 } as const
 
+/** Older than any ledger: the list reads the whole history, block by block. */
+const EVERYTHING: Month = '1900-01'
+
 type Props = {
-  /** The whole ledger (the list filters it on the client). */
+  /** The ledger from the last months on; the older ones follow in the background. */
   data: LedgerData
   /** `YYYY-MM-DD`. */
   today: string
@@ -66,12 +78,17 @@ type Props = {
 }
 
 /**
- * "Transações": every occurrence of the ledger as a flat list, oldest first,
- * with a live search box and the other filters behind a "Filtros" button.
- * Runs on the client over the loaded ledger; the query lives in the URL
+ * "Transações": every occurrence of the ledger as a flat list, like a bank
+ * statement: from today back, newest first, with what comes next under
+ * "Próximas" (a chosen period shows as it is, uncut). A live search box and the
+ * other filters behind a "Filtros" button. Runs on the client over the loaded
+ * ledger, which grows back to the first transaction behind the screen; the query lives in the URL
  * (`SEARCH_PARAMS`), replaced in place: no history entry, no server request.
  */
-export function SearchView({ data, today, filtersOwner }: Props) {
+export function SearchView({ data: opened, today, filtersOwner }: Props) {
+  const history = useLedgerHistory(opened, EVERYTHING)
+  // Older months join at lower priority: they never hold back typing or a click.
+  const data = useDeferredValue(history.data)
   const { openEdit, openNew } = useLedgerUi()
   const queryKey = useUrlQuery(TRANSACTIONS_PATH)
   const query = useMemo(() => parseSearchParams(new URLSearchParams(queryKey)), [queryKey])
@@ -108,8 +125,14 @@ export function SearchView({ data, today, filtersOwner }: Props) {
     }),
     [data],
   )
-  const span = useMemo(() => ledgerSpan(data.entries, today.slice(0, 7)), [data.entries, today])
-  const window = searchWindow(span, applied)
+  const span = useMemo(() => {
+    const whole = ledgerSpan(data.entries, today.slice(0, 7))
+    const since = data.history?.since
+    // Months still being read would list only part of what happened in them.
+    return since === undefined || loadedFrom(data, whole.from) ? whole : { ...whole, from: since }
+  }, [data, today])
+  const wanted = searchWindow(span, applied)
+  const window = { ...wanted, from: loadedFrom(data, wanted.from) ? wanted.from : span.from }
   const results = useMemo(
     () => projectWindow(data, window.from, window.to),
     [data, window.from, window.to],
@@ -120,14 +143,31 @@ export function SearchView({ data, today, filtersOwner }: Props) {
   )
   const chips = activeFilters(query, ctx).filter((c) => c.key !== 'text')
   const filtered = searchAccountIds(applied, data.accounts) !== null
-  const pageCount = Math.max(1, Math.ceil(occurrences.length / PAGE_SIZE))
+  const hasPeriod = applied.from !== '' || applied.to !== ''
+  const { past, ahead } = useMemo(() => splitAtToday(occurrences, today), [occurrences, today])
+  const tab = applied.when === 'proximas' ? 'ahead' : 'past'
+  const listed = hasPeriod ? occurrences : { past, ahead }[tab]
+  const pageCount = Math.max(1, Math.ceil(listed.length / PAGE_SIZE))
   const current = Math.min(page, pageCount)
-  const visible = occurrences.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)
+  const visible = listed.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)
   const anyFilter = query.text.trim() !== '' || chips.length > 0
-  const bounds = useMemo(() => landingBounds(results, span), [results, span])
+  const bounds = useMemo(() => {
+    const found = landingBounds(results, span)
+    // The pickers reach the first transaction even before its month arrives.
+    const first = data.history?.first ?? null
+    return found !== null && first !== null && `${first}-01` < found.first
+      ? { ...found, first: `${first}-01` }
+      : found
+  }, [results, span, data.history])
+  // Older months still to come matter when they could add to what is on screen:
+  // while searching or filtering, on the last page, or with a period before them.
+  const incomplete =
+    !loadedFrom(data, applied.from === '' ? EVERYTHING : applied.from.slice(0, 7)) &&
+    (hasPeriod || tab === 'past') &&
+    (anyFilter || current === pageCount)
 
   const label = (id: string | null) => shortAccountLabel(id, data.accounts, data.banks)
-  const clearFilters = () => update({ ...EMPTY_SEARCH_QUERY, text: query.text })
+  const clearFilters = () => update({ ...EMPTY_SEARCH_QUERY, text: query.text, when: query.when })
 
   return (
     // One column that may shrink below its content: the list rows truncate
@@ -174,17 +214,53 @@ export function SearchView({ data, today, filtersOwner }: Props) {
           </>
         }
       />
+      {(!hasPeriod || incomplete) && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          {!hasPeriod && (
+            <Tabs
+              value={query.when === 'proximas' ? 'ahead' : 'past'}
+              onValueChange={(next) => update({ when: next === 'ahead' ? 'proximas' : '' })}
+            >
+              <TabsList variant="line" aria-label="Transações">
+                <TabsTrigger value="past">Até hoje</TabsTrigger>
+                <TabsTrigger value="ahead">
+                  Próximas <TabsCount>{ahead.length}</TabsCount>
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
+          {incomplete && (
+            <HistoryStatus
+              failed={history.failed}
+              onRetry={history.retry}
+              label={anyFilter ? 'Buscando nas mais antigas…' : 'Carregando as mais antigas…'}
+            />
+          )}
+        </div>
+      )}
       <List<Occurrence>
         items={visible}
         getKey={({ landing }, index) =>
           `${landing.entry.id}-${landing.month}-${landing.part?.id ?? 'whole'}-${index}`
         }
-        empty={emptyList(
-          anyFilter,
-          data.accounts.length > 0,
-          (kind) => openNew({ values: { kind } }),
-          () => update(EMPTY_SEARCH_QUERY),
-        )}
+        empty={
+          incomplete
+            ? {
+                title: history.failed
+                  ? 'Faltam as transações mais antigas'
+                  : 'Buscando nas mais antigas…',
+              }
+            : emptyList({
+                anyFilter,
+                hasAccounts: data.accounts.length > 0,
+                otherTab:
+                  hasPeriod || occurrences.length === 0
+                    ? null
+                    : { tab, open: () => update({ when: tab === 'past' ? 'proximas' : '' }) },
+                start: (kind) => openNew({ values: { kind } }),
+                clear: () => update(EMPTY_SEARCH_QUERY),
+              })
+        }
         pagination={{
           page: current,
           pageCount,
@@ -361,12 +437,31 @@ const STARTERS = [
   { kind: 'transfer', title: 'Transferência', description: 'Dinheiro entre as suas contas.' },
 ] as const
 
-function emptyList(
-  anyFilter: boolean,
-  hasAccounts: boolean,
-  start: (kind: (typeof STARTERS)[number]['kind']) => void,
-  clear: () => void,
-): EmptyStateProps {
+function emptyList({
+  anyFilter,
+  hasAccounts,
+  otherTab,
+  start,
+  clear,
+}: {
+  anyFilter: boolean
+  hasAccounts: boolean
+  /** This tab is empty but the other one is not: the way there. */
+  otherTab: { tab: 'past' | 'ahead'; open: () => void } | null
+  start: (kind: (typeof STARTERS)[number]['kind']) => void
+  clear: () => void
+}): EmptyStateProps {
+  if (otherTab !== null) {
+    return otherTab.tab === 'past'
+      ? {
+          title: anyFilter ? 'Nada até hoje com esses filtros.' : 'Nada até hoje.',
+          action: { label: 'Ver próximas', onClick: otherTab.open },
+        }
+      : {
+          title: anyFilter ? 'Nada pela frente com esses filtros.' : 'Nada pela frente.',
+          action: { label: 'Ver até hoje', onClick: otherTab.open },
+        }
+  }
   if (anyFilter) {
     return {
       title: 'Nenhuma transação corresponde a esses filtros.',

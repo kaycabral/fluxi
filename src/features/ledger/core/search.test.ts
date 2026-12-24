@@ -19,6 +19,7 @@ import {
   searchOccurrences,
   searchParamsOf,
   searchWindow,
+  splitAtToday,
   type SearchContext,
   type SearchQuery,
 } from './search'
@@ -225,19 +226,19 @@ describe('searchOccurrences', () => {
     expect(count({ to: '2026-12-31' })).toBe(4)
   })
 
-  it('sorts newest first on request, and sums what it lists', () => {
-    const desc = searchOccurrences(months, { ...base, sort: 'desc' }, ctx)
-    const days = desc.map((o) => landingDay(o.landing))
-    expect(days).toEqual([...days].sort().reverse())
-    expect(activeFilters({ ...base, sort: 'desc' }, ctx)).toEqual([
-      { key: 'sort', label: 'Mais recentes primeiro' },
+  it('sorts oldest first on request', () => {
+    const asc = searchOccurrences(months, { ...base, sort: 'asc' }, ctx)
+    const days = asc.map((o) => landingDay(o.landing))
+    expect(days).toEqual([...days].sort())
+    expect(activeFilters({ ...base, sort: 'asc' }, ctx)).toEqual([
+      { key: 'sort', label: 'Mais antigas primeiro' },
     ])
   })
 
-  it('filters by day and lists oldest first', () => {
+  it('filters by day and lists newest first', () => {
     const all = searchOccurrences(months, base, ctx)
     const days = all.map((o) => landingDay(o.landing))
-    expect(days).toEqual([...days].sort())
+    expect(days).toEqual([...days].sort().reverse())
     const one = searchOccurrences(months, { ...base, from: days[0] ?? '', to: days[0] ?? '' }, ctx)
     expect(one.length).toBeGreaterThan(0)
     expect(one.every((o) => landingDay(o.landing) === days[0])).toBe(true)
@@ -250,13 +251,24 @@ describe('searchOccurrences', () => {
     ]
     const paid = searchOccurrences(months, { ...base, status: 'paid' }, { ...ctx, payments })
     expect(paid.map((o) => [o.landing.entry.id, o.landing.part?.id ?? null])).toEqual([
-      ['power', null],
       ['salary', 'salary-a'],
+      ['power', null],
     ])
     expect(
       searchOccurrences(months, { ...base, status: 'unpaid' }, { ...ctx, payments }),
     ).toHaveLength(15 - 2)
     expect(searchOccurrences(months, { ...base, status: 'paid' }, ctx)).toEqual([])
+  })
+
+  it('cuts the list at today: back from it, and soonest first after it', () => {
+    const all = searchOccurrences(months, base, ctx)
+    const { past, ahead } = splitAtToday(all, '2026-12-20')
+    const days = (list: typeof all) => list.map((o) => landingDay(o.landing))
+    expect(past.length + ahead.length).toBe(all.length)
+    expect(days(past)[0]).toBe('2026-12-20')
+    expect(days(past)).toEqual([...days(past)].sort().reverse())
+    expect(days(ahead).every((d) => d > '2026-12-20')).toBe(true)
+    expect(days(ahead)).toEqual([...days(ahead)].sort())
   })
 
   it('values a transfer inside the filtered accounts', () => {

@@ -36,8 +36,8 @@ const MONEY: readonly FilterOption[] = [
   { value: 'benefit', label: 'Benefícios' },
 ]
 const SORT: readonly FilterOption[] = [
-  { value: 'asc', label: SORT_LABELS.asc },
   { value: 'desc', label: SORT_LABELS.desc },
+  { value: 'asc', label: SORT_LABELS.asc },
 ]
 
 const isKind = (v: string): v is KindFilter => KIND.some((o) => o.value === v)

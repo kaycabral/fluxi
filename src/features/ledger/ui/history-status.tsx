@@ -3,7 +3,15 @@
 import { Button, Spinner } from '@cbrl/design'
 
 /** Says the months on screen are still arriving, or that they did not. */
-export function HistoryStatus({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
+export function HistoryStatus({
+  failed,
+  onRetry,
+  label = 'Carregando valores…',
+}: {
+  failed: boolean
+  onRetry: () => void
+  label?: string
+}) {
   return (
     <div
       role="status"
@@ -18,7 +26,7 @@ export function HistoryStatus({ failed, onRetry }: { failed: boolean; onRetry: (
         </>
       ) : (
         <>
-          <Spinner className="size-4" /> Carregando valores…
+          <Spinner className="size-4" /> {label}
         </>
       )}
     </div>

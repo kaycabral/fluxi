@@ -226,14 +226,15 @@ describe('painel pages', () => {
     expect(screen.getByText('payables 2025-12..2027-01@2026-12-15')).toBeInTheDocument()
   })
 
-  it('search loads the whole ledger (the query lives in the URL)', async () => {
-    render(await SearchPage())
+  it('search opens on the last months, or from an older period in the URL', async () => {
+    const open = (query = {}) => SearchPage({ searchParams: Promise.resolve(query) })
+    render(await open())
     expect(screen.getByText('search @2026-12-15')).toBeInTheDocument()
-    expect(views.loadLedgerData).toHaveBeenCalledWith(
-      SCOPE,
-      { from: '1900-01', to: '9999-12' },
-      '2026-12-15',
-    )
+    expect(views.loadLedgerSince).toHaveBeenLastCalledWith(SCOPE, '2026-10', '2026-12-15')
+    await open({ de: '2025-03-01' })
+    expect(views.loadLedgerSince).toHaveBeenLastCalledWith(SCOPE, '2025-03', '2026-12-15')
+    await open({ de: '2026-12-01' })
+    expect(views.loadLedgerSince).toHaveBeenLastCalledWith(SCOPE, '2026-10', '2026-12-15')
   })
 
   it('accounts load balances from this month to a year later', async () => {
@@ -302,7 +303,7 @@ describe('painel pages', () => {
     for (const page of [
       await TimelinePage(),
       await PayablesPage(),
-      await SearchPage(),
+      await SearchPage({ searchParams: Promise.resolve({}) }),
       await AccountsPage(),
       await BudgetPage(),
       await GoalsPage(),

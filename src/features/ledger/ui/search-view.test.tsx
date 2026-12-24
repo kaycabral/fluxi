@@ -1,4 +1,5 @@
 import { markPaidAction, unmarkPaidAction } from '@/features/ledger/adapters/actions/payments'
+import { makeEntry } from '@/features/ledger/core/fixtures'
 import {
   EMPTY_SEARCH_QUERY,
   parseSearchParams,
@@ -9,7 +10,14 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LedgerShell } from './ledger-shell'
 import { SearchView } from './search-view'
-import { IDS, sampleData, sampleDataWithBenefit, sampleRefs } from './test-fixtures'
+import {
+  blockOf,
+  IDS,
+  sampleData,
+  sampleDataWithBenefit,
+  sampleRefs,
+  windowOf,
+} from './test-fixtures'
 import { transactionsHref } from './transactions-link'
 
 vi.mock('@/features/ledger/adapters/actions/payments', () => ({
@@ -106,12 +114,21 @@ beforeEach(() => history.replaceState(null, '', '/transacoes'))
 afterEach(() => vi.clearAllMocks())
 
 describe('SearchView', () => {
-  it('lists the whole ledger, oldest first, paged', async () => {
+  it('lists what happened up to today, newest first', () => {
     renderSearch()
+    // Luz lands today; nothing after it is here.
+    expect(days()[0]).toBe('Hoje')
+    expect(days().at(-1)).toBe('Terça-feira, 15 de setembro')
+  })
+
+  it('keeps what comes next in its own tab, soonest first, paged', async () => {
+    renderSearch()
+    await userEvent.click(screen.getByRole('tab', { name: /^Próximas/ }))
+    expect(remembered().when).toBe('proximas')
     expect(screen.getByRole('heading', { name: 'Transações' })).toBeInTheDocument()
     expect(rows()).toHaveLength(50)
     // One heading per day, the date leaves the rows.
-    expect(days()[0]).toBe('Terça-feira, 15 de setembro')
+    expect(days()[0]).toBe('Domingo, 20 de dezembro')
     expect(new Set(days()).size).toBe(days().length)
     expect(rows()[0]?.textContent).not.toMatch(/\d{2}\/\d{2}\/\d{2}/)
     await userEvent.click(screen.getByRole('button', { name: 'Próxima página' }))
@@ -194,11 +211,103 @@ describe('SearchView', () => {
     expect(screen.queryByRole('status', { name: 'Resumo' })).not.toBeInTheDocument()
   })
 
-  it('sorts newest first when asked', async () => {
+  it('sorts oldest first when asked', async () => {
     renderSearch()
-    await pick('Ordenar por', 'Mais recentes primeiro')
-    expect(remembered().sort).toBe('desc')
-    expect(days()[0]).not.toBe('Terça-feira, 15 de setembro')
+    await pick('Ordenar por', 'Mais antigas primeiro')
+    expect(remembered().sort).toBe('asc')
+    expect(days()[0]).toBe('Terça-feira, 15 de setembro')
+  })
+
+  it('shows a chosen period whole, with no tabs', () => {
+    renderSearch({ from: '2026-12-01', to: '2026-12-31' })
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+    expect(days()[0]).toBe('Sexta-feira, 25 de dezembro')
+    expect(days().at(-1)).toMatch(/de dezembro$/)
+  })
+
+  it('leads back from an empty Próximas', async () => {
+    renderSearch({ text: 'avulso', when: 'proximas' })
+    expect(screen.getByText('Nada pela frente com esses filtros.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Ver até hoje' }))
+    expect(rows()).toHaveLength(1)
+  })
+
+  it('leads to the other tab when only it has something', async () => {
+    renderSearch({ text: 'buffet' })
+    await userEvent.click(screen.getByRole('button', { name: 'Ver próximas' }))
+    expect(rows().length).toBeGreaterThan(0)
+    await userEvent.click(screen.getByRole('tab', { name: 'Até hoje' }))
+    expect(remembered()).toEqual({ ...EMPTY_SEARCH_QUERY, text: 'buffet' })
+  })
+
+  describe('with older months still on the server', () => {
+    const whole = () => {
+      const data = sampleData()
+      const old = makeEntry({
+        id: 'old',
+        description: 'Geladeira',
+        recurrence: 'none',
+        accountId: IDS.cc,
+        startMonth: '2024-02',
+        amountCents: -250000,
+      })
+      return { ...data, entries: [old, ...data.entries] }
+    }
+    const fetchMock = vi.fn<(url: string) => Promise<Response>>()
+    beforeEach(() => {
+      vi.stubGlobal('fetch', fetchMock)
+    })
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    it('never says nothing was found before reading them all', async () => {
+      let release = () => {}
+      const gate = new Promise<void>((resolve) => (release = resolve))
+      fetchMock.mockImplementation(async (url) => {
+        await gate
+        const params = new URL(url, 'http://x').searchParams
+        return Response.json(blockOf(whole(), params.get('from') ?? '', params.get('before') ?? ''))
+      })
+      renderSearch({ text: 'geladeira' }, windowOf(whole(), '2026-10'))
+      expect(screen.getAllByText('Buscando nas mais antigas…').length).toBeGreaterThan(0)
+      expect(screen.queryByText(/Nenhuma transação/)).not.toBeInTheDocument()
+      release()
+      expect(await screen.findByRole('button', { name: /Geladeira/ })).toBeInTheDocument()
+      await vi.waitFor(() =>
+        expect(screen.queryByText('Buscando nas mais antigas…')).not.toBeInTheDocument(),
+      )
+    })
+
+    it('reads the rest behind the latest ones, and says so at the end of the list', async () => {
+      let release = () => {}
+      const gate = new Promise<void>((resolve) => (release = resolve))
+      fetchMock.mockImplementation(async (url) => {
+        await gate
+        const params = new URL(url, 'http://x').searchParams
+        return Response.json(blockOf(whole(), params.get('from') ?? '', params.get('before') ?? ''))
+      })
+      renderSearch({}, windowOf(whole(), '2026-12'))
+      expect(days()[0]).toBe('Hoje')
+      expect(screen.getByText('Carregando as mais antigas…')).toBeInTheDocument()
+      release()
+      expect(await screen.findByRole('button', { name: /Geladeira/ })).toBeInTheDocument()
+    })
+
+    it('waits for the months of an older period, instead of calling it empty', async () => {
+      fetchMock.mockResolvedValue(new Response(null, { status: 503 }))
+      renderSearch({ from: '2024-02-01', to: '2024-02-28' }, windowOf(whole(), '2026-10'))
+      expect(await screen.findByText('Faltam as transações mais antigas')).toBeInTheDocument()
+    })
+
+    it('says so and tries again when they cannot be read', async () => {
+      fetchMock.mockResolvedValue(new Response(null, { status: 503 }))
+      renderSearch({ text: 'geladeira' }, windowOf(whole(), '2026-10'))
+      expect(await screen.findByText('Faltam as transações mais antigas')).toBeInTheDocument()
+      const tries = fetchMock.mock.calls.length
+      await userEvent.click(screen.getByRole('button', { name: /Tentar de novo/ }))
+      await vi.waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(tries))
+    })
   })
 
   it('reaches far-future days', () => {
@@ -303,7 +412,7 @@ describe('SearchView', () => {
   })
 
   it('lists only benefit occurrences with Benefícios', () => {
-    renderSearch({ money: 'benefit' }, sampleDataWithBenefit())
+    renderSearch({ money: 'benefit', when: 'proximas' }, sampleDataWithBenefit())
     expect(screen.getAllByText('Mercado VA').length).toBeGreaterThan(0)
     expect(screen.queryByText('Luz')).not.toBeInTheDocument()
   })

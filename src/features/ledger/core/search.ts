@@ -35,12 +35,12 @@ export const MONEY_LABELS: Record<Exclude<MoneyFilter, ''>, string> = {
 /** `YYYY-MM-DD`, or `''` for an open end. */
 export type IsoDayOrEmpty = string
 
-/** Date order of the list: oldest first (default, the calendar's natural order) or newest first. */
+/** Date order of the list: newest first (default, like a bank statement) or oldest first. */
 export type SortOrder = 'desc' | 'asc'
 
 export const SORT_LABELS: Record<SortOrder, string> = {
   desc: 'Mais recentes primeiro',
-  asc: 'Mais antigos primeiro',
+  asc: 'Mais antigas primeiro',
 }
 
 export type SearchQuery = {
@@ -62,12 +62,14 @@ export type SearchQuery = {
   tag: string
   status: StatusFilter
   money: MoneyFilter
+  /** Without a period, the list stops today: `proximas` shows what comes after it. */
+  when: '' | 'proximas'
 }
 
 /** No filter at all: every occurrence, from the start to the end of the ledger. */
 export const EMPTY_SEARCH_QUERY: SearchQuery = {
   text: '',
-  sort: 'asc',
+  sort: 'desc',
   from: '',
   to: '',
   kind: '',
@@ -78,6 +80,7 @@ export const EMPTY_SEARCH_QUERY: SearchQuery = {
   tag: '',
   status: '',
   money: '',
+  when: '',
 }
 
 /**
@@ -99,6 +102,7 @@ export const SEARCH_PARAMS = {
   tag: 'tag',
   status: 'status',
   money: 'dinheiro',
+  when: 'ver',
 } as const satisfies Record<keyof SearchQuery, string>
 
 const SEARCH_KEYS = [
@@ -114,6 +118,7 @@ const SEARCH_KEYS = [
   'tag',
   'status',
   'money',
+  'when',
 ] as const satisfies readonly (keyof typeof SEARCH_PARAMS)[]
 
 const ISO_DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
@@ -132,7 +137,7 @@ const idList = z
 
 const searchQuerySchema = z.object({
   text: z.string().max(120).catch(''),
-  sort: z.enum(['asc', 'desc']).catch('asc'),
+  sort: z.enum(['asc', 'desc']).catch('desc'),
   from: z.union([z.literal(''), z.string().regex(ISO_DAY)]).catch(''),
   to: z.union([z.literal(''), z.string().regex(ISO_DAY)]).catch(''),
   kind: z.enum(['', 'income', 'expense', 'transfer']).catch(''),
@@ -143,6 +148,7 @@ const searchQuerySchema = z.object({
   tag: z.string().max(40).catch(''),
   status: z.enum(['', 'paid', 'unpaid']).catch(''),
   money: z.enum(['', 'available', 'benefit']).catch(''),
+  when: z.enum(['', 'proximas']).catch(''),
 })
 
 /** A period whose end comes before its start ends on its start instead. */
@@ -372,6 +378,21 @@ export function searchOccurrences(
   )
 }
 
+/**
+ * A list without a period, cut at today: up to it in the query's order, and
+ * what comes after it soonest first, like a statement and its upcoming items.
+ */
+export function splitAtToday(
+  occurrences: readonly Occurrence[],
+  today: string,
+): { past: Occurrence[]; ahead: Occurrence[] } {
+  const past: Occurrence[] = []
+  const ahead: Occurrence[] = []
+  for (const o of occurrences) (landingDay(o.landing) <= today ? past : ahead).push(o)
+  ahead.sort((a, b) => landingDay(a.landing).localeCompare(landingDay(b.landing)))
+  return { past, ahead }
+}
+
 export type ActiveFilter = {
   key:
     | 'text'
@@ -533,7 +554,14 @@ export function parseAccountsQuery(
 
 /** The filters the calendar keeps in its URL: no text, order or period (the calendar picks the dates). */
 export function calendarFilterParams(query: SearchQuery): string {
-  return searchParamsOf({ ...query, text: '', sort: 'asc', from: '', to: '' })
+  return searchParamsOf({
+    ...query,
+    text: '',
+    sort: EMPTY_SEARCH_QUERY.sort,
+    from: '',
+    to: '',
+    when: '',
+  })
 }
 
 /**

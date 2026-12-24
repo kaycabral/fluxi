@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  earlier,
   loadedFrom,
   nextBlockFrom,
   withBlock,
@@ -83,7 +84,7 @@ export function useLedgerHistory(initial: LedgerData, target: Month): LedgerHist
   if (current !== state) setState(current)
 
   const { growing, shown } = current
-  const goal = [target, startOf(shown)].sort()[0] ?? target
+  const goal = earlier(target, startOf(shown))
   const failed = current.failedFor === goal
   const from = nextBlockFrom(growing, goal)
 

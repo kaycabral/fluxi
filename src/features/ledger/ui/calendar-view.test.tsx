@@ -236,6 +236,26 @@ describe('CalendarView · month', () => {
     )
   })
 
+  it('opens as it was left, on today and in the last view', async () => {
+    localStorage.setItem('fluxi:calendario:filtros:u:s', `banco=${IDS.nu}`)
+    history.replaceState(null, '', '/calendario')
+    render(
+      <LedgerShell refs={sampleRefs()}>
+        <CalendarView
+          data={sampleData()}
+          today="2026-12-15"
+          prefs={DEFAULT_CALENDAR_PREFS}
+          filtersOwner="u:s"
+        />
+      </LedgerShell>,
+    )
+    expect(await screen.findByRole('button', { name: 'Filtros (1)' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Filtros (1)' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Limpar filtros' }))
+    expect(localStorage.getItem('fluxi:calendario:filtros:u:s')).toBe('')
+    localStorage.clear()
+  })
+
   it('lists only what the filters keep, with the same filters on every link', async () => {
     renderCalendar({ query: { kind: 'income' } })
     expect(

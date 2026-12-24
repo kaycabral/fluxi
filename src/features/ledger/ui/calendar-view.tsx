@@ -66,6 +66,7 @@ import { useFreshLedger } from './calendar/use-fresh-ledger'
 import { YearGrid } from './calendar/year-grid'
 import { HistoryStatus } from './history-status'
 import { useLedgerUi } from './ledger-shell'
+import { useRememberedFilters } from './saved-filters'
 import { SearchFiltersMenu } from './search-filters-menu'
 import { useLedgerHistory } from './use-ledger-history'
 
@@ -92,16 +93,20 @@ export function CalendarView({
   data: opened,
   today,
   prefs: initialPrefs,
+  filtersOwner,
 }: {
   /** The ledger from the months the page opened on; older ones follow in the background. */
   data: LedgerData
   /** `YYYY-MM-DD`. */
   today: string
   prefs: CalendarPrefs
+  /** Whose filters these are (user and space): they are remembered per owner. */
+  filtersOwner?: string
 }) {
   const { openNew, requestScope, offerUndo } = useLedgerUi()
   const [prefs, setPrefs] = useState(initialPrefs)
   const search = useUrlQuery(CALENDAR_PATH)
+  const remember = useRememberedFilters('calendario', filtersOwner, search)
   const { view, date, query } = useMemo(
     () => parseCalendarUrl(search, { today, lastView: prefs.view }),
     [search, today, prefs.view],
@@ -153,6 +158,7 @@ export function CalendarView({
 
   /** Filters narrow what is on screen: no history entry, like `/transacoes`. */
   function filterBy(nextFilters: string) {
+    remember(nextFilters)
     setUrlQuery(calendarHref(view, date, nextFilters), 'replace')
     refreshIfOld()
   }

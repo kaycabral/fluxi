@@ -34,7 +34,13 @@ export default async function CalendarPage({
   const data = await loadLedgerSince(scope, viewMonths(view, date).from, today)
 
   return data.ok ? (
-    <CalendarView key={scope.spaceId} data={data.data} today={today} prefs={prefs} />
+    <CalendarView
+      key={scope.spaceId}
+      data={data.data}
+      today={today}
+      prefs={prefs}
+      filtersOwner={`${scope.userId}:${scope.spaceId}`}
+    />
   ) : (
     <main className="p-6">
       <Unavailable />

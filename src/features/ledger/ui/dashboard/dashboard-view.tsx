@@ -66,7 +66,6 @@ import { SearchFiltersMenu } from '../search-filters-menu'
 import { TransactionsLink } from '../transactions-link'
 import { useMonthsHistory } from '../use-ledger-history'
 import { BankAvatars } from './bank-avatars'
-import { RefreshBalanceButton } from './refresh-balance-button'
 import { UpcomingBills } from './upcoming-bills'
 
 function Stat({
@@ -436,12 +435,7 @@ function Dashboard({
           action={hideToggle}
           hint={
             banks.length > 0 ? (
-              <BankAvatars
-                banks={banks}
-                health={bankHealth}
-                today={today}
-                refresh={<RefreshBalanceButton />}
-              />
+              <BankAvatars banks={banks} health={bankHealth} today={today} />
             ) : undefined
           }
         />

@@ -56,10 +56,6 @@ const PERSONAL = {
   archived: false,
 } as const
 const SCOPE = { userId: 'u1', spaceId: 's1', space: PERSONAL, spaces: [PERSONAL] }
-vi.mock('@/features/bank-feed/adapters/actions/refresh', () => ({
-  startBankRefreshAction: vi.fn(),
-  bankRefreshResultAction: vi.fn(),
-}))
 vi.mock('@/app/(signed-in)/_lib/session', () => ({
   requirePainelScope: () => Promise.resolve(SCOPE),
   todayIso: () => Promise.resolve('2026-12-15'),

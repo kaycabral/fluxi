@@ -121,10 +121,8 @@ describe('SearchView', () => {
     expect(days().at(-1)).toBe('Terça-feira, 15 de setembro')
   })
 
-  it('keeps what comes next in its own tab, soonest first, paged', async () => {
-    renderSearch()
-    await userEvent.click(screen.getByRole('tab', { name: /^Próximas/ }))
-    expect(remembered().when).toBe('proximas')
+  it('lists the days ahead of a chosen period, paged', async () => {
+    renderSearch({ from: '2026-12-16', sort: 'asc' })
     expect(screen.getByRole('heading', { name: 'Transações' })).toBeInTheDocument()
     expect(rows()).toHaveLength(50)
     // One heading per day, the date leaves the rows.
@@ -218,26 +216,34 @@ describe('SearchView', () => {
     expect(days()[0]).toBe('Terça-feira, 15 de setembro')
   })
 
-  it('shows a chosen period whole, with no tabs', () => {
+  it('shows a chosen period whole', () => {
     renderSearch({ from: '2026-12-01', to: '2026-12-31' })
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
     expect(days()[0]).toBe('Sexta-feira, 25 de dezembro')
     expect(days().at(-1)).toMatch(/de dezembro$/)
   })
 
-  it('leads back from an empty Próximas', async () => {
-    renderSearch({ text: 'avulso', when: 'proximas' })
-    expect(screen.getByText('Nada pela frente com esses filtros.')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Ver até hoje' }))
-    expect(rows()).toHaveLength(1)
+  it('offers what comes next when there is nothing up to today', async () => {
+    renderSearch({ text: 'buffet' })
+    expect(screen.getByText('Nada até hoje com esses filtros.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Ver as próximas' }))
+    expect(remembered()).toMatchObject({ text: 'buffet', from: '2026-12-16', sort: 'asc' })
+    expect(rows().length).toBeGreaterThan(0)
   })
 
-  it('leads to the other tab when only it has something', async () => {
-    renderSearch({ text: 'buffet' })
-    await userEvent.click(screen.getByRole('button', { name: 'Ver próximas' }))
-    expect(rows().length).toBeGreaterThan(0)
-    await userEvent.click(screen.getByRole('tab', { name: 'Até hoje' }))
-    expect(remembered()).toEqual({ ...EMPTY_SEARCH_QUERY, text: 'buffet' })
+  it('starts and ends the selection from the filters menu', async () => {
+    renderSearch()
+    await openFilters()
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Selecionar' }))
+    expect(within(list()).getAllByRole('checkbox').length).toBeGreaterThan(0)
+    await openFilters()
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Concluir seleção' }))
+    expect(within(list()).queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+
+  it('says nothing happened yet when every entry is ahead', () => {
+    const data = sampleData()
+    renderSearch({}, { ...data, entries: data.entries.filter((e) => e.id === IDS.buffet) })
+    expect(screen.getByText('Nada até hoje.')).toBeInTheDocument()
   })
 
   describe('with older months still on the server', () => {
@@ -412,7 +418,7 @@ describe('SearchView', () => {
   })
 
   it('lists only benefit occurrences with Benefícios', () => {
-    renderSearch({ money: 'benefit', when: 'proximas' }, sampleDataWithBenefit())
+    renderSearch({ money: 'benefit', from: '2026-12-01' }, sampleDataWithBenefit())
     expect(screen.getAllByText('Mercado VA').length).toBeGreaterThan(0)
     expect(screen.queryByText('Luz')).not.toBeInTheDocument()
   })

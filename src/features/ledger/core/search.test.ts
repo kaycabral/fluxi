@@ -19,7 +19,6 @@ import {
   searchOccurrences,
   searchParamsOf,
   searchWindow,
-  splitAtToday,
   type SearchContext,
   type SearchQuery,
 } from './search'
@@ -258,17 +257,6 @@ describe('searchOccurrences', () => {
       searchOccurrences(months, { ...base, status: 'unpaid' }, { ...ctx, payments }),
     ).toHaveLength(15 - 2)
     expect(searchOccurrences(months, { ...base, status: 'paid' }, ctx)).toEqual([])
-  })
-
-  it('cuts the list at today: back from it, and soonest first after it', () => {
-    const all = searchOccurrences(months, base, ctx)
-    const { past, ahead } = splitAtToday(all, '2026-12-20')
-    const days = (list: typeof all) => list.map((o) => landingDay(o.landing))
-    expect(past.length + ahead.length).toBe(all.length)
-    expect(days(past)[0]).toBe('2026-12-20')
-    expect(days(past)).toEqual([...days(past)].sort().reverse())
-    expect(days(ahead).every((d) => d > '2026-12-20')).toBe(true)
-    expect(days(ahead)).toEqual([...days(ahead)].sort())
   })
 
   it('values a transfer inside the filtered accounts', () => {

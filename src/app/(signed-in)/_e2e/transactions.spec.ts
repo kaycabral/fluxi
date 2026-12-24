@@ -62,9 +62,7 @@ test.describe('transactions', () => {
     rows(await db.from('banks').delete().eq('user_id', user.id).select('id'))
   })
 
-  test('opens on the latest, reads the old ones behind and keeps the next ones apart', async ({
-    page,
-  }) => {
+  test('opens on the latest, reads the old ones behind and stops today', async ({ page }) => {
     const older = page.waitForResponse((r) => r.url().includes('/api/ledger/older'))
     await page.goto('/transacoes')
     const row = (name: string) =>
@@ -80,7 +78,8 @@ test.describe('transactions', () => {
     expect(names[0]).toContain('Compra passada')
     await expect(row('Compra futura')).toHaveCount(0)
 
-    await page.getByRole('tab', { name: /^Próximas/ }).click()
+    // A period reaches the days ahead.
+    await page.goto(`/transacoes?de=${addMonths(THIS_MONTH, 1)}-01`)
     await expect(row('Compra futura')).toBeVisible()
     await expect(row('Compra passada')).toHaveCount(0)
   })

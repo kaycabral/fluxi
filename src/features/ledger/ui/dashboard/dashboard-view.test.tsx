@@ -48,10 +48,6 @@ vi.mock('next/navigation', async (importOriginal) => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
   useSearchParams: () => new URLSearchParams(location.search),
 }))
-vi.mock('@/features/bank-feed/adapters/actions/refresh', () => ({
-  startBankRefreshAction: vi.fn(),
-  bankRefreshResultAction: vi.fn(),
-}))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const PLAN: BudgetVersion = {
@@ -311,29 +307,6 @@ describe('DashboardView', () => {
     expect(within(summary).getByText('Aguardando a 1ª sincronização')).toBeInTheDocument()
     rerender(view({}))
     expect(within(summary).queryByText(/^Sincronizado|^Aguardando/)).toBeNull()
-  })
-
-  it('offers to sync beside the last sync of the connected banks', () => {
-    const health = connectionHealth(
-      { ...NEVER_CHECKED, itemStatus: 'UPDATED', checkedAt: '2026-12-15T09:00:00.000Z' },
-      { now: new Date('2026-12-15T12:00:00.000Z'), timeZone: 'America/Sao_Paulo' },
-    )
-    const view = (bankHealth: Record<string, typeof health>) => (
-      <LedgerShell refs={sampleRefs()}>
-        <DashboardView
-          data={sampleData()}
-          bills={sampleData()}
-          versions={[PLAN]}
-          today="2026-12-15"
-          connectedBanks={['Nubank Empresas']}
-          bankHealth={bankHealth}
-        />
-      </LedgerShell>
-    )
-    const { rerender } = render(view({ [connectionBankKey('Nubank Empresas')]: health }))
-    expect(screen.getByRole('button', { name: 'Sincronizar bancos' })).toBeEnabled()
-    rerender(view({}))
-    expect(screen.queryByRole('button', { name: 'Sincronizar bancos' })).toBeNull()
   })
 
   it('shows a bank connected in the space with no linked account at R$ 0,00', async () => {

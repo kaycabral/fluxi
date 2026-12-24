@@ -868,6 +868,21 @@ describe('CalendarView · views and preferences', () => {
     expect(await screen.findByLabelText('Detalhes de Luz')).toBeInTheDocument()
   })
 
+  it('leaves paid entries out of the schedule when they are hidden', () => {
+    const data = {
+      ...sampleData(),
+      payments: [{ entryId: IDS.power, month: '2026-12', partId: null, paidOn: '2026-12-15' }],
+    }
+    // The days that list it, one a month.
+    const luz = () =>
+      screen.getAllByRole('listitem').filter((day) => day.textContent?.includes('Luz')).length
+    const { unmount } = renderCalendar({ view: 'schedule', date: '2026-12-01', data })
+    expect(luz()).toBe(12)
+    unmount()
+    renderCalendar({ view: 'schedule', date: '2026-12-01', data, prefs: { paid: false } })
+    expect(luz()).toBe(11)
+  })
+
   it('says so when the schedule has nothing', () => {
     renderCalendar({ view: 'schedule', data: sampleData({ entries: [] }) })
     expect(screen.getByText('Nenhuma transação neste período.')).toBeInTheDocument()

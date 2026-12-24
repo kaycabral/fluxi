@@ -115,6 +115,36 @@ describe('useLedgerHistory', () => {
   })
 })
 
+describe('useLedgerHistory answers', () => {
+  it('takes an unexpected answer (a login page) as a failure', async () => {
+    fetchMock.mockResolvedValue(Response.json({ error: 'nope' }))
+    const opened = windowOf(server, '2026-11')
+    const { result } = renderHook(() => useLedgerHistory(opened, '2026-08'))
+    await waitFor(() => expect(result.current.failed).toBe(true))
+    expect(result.current.data).toBe(opened)
+  })
+
+  it('ignores what arrives after leaving the screen', async () => {
+    for (const late of [
+      (url: string) => Promise.resolve(answer(url)),
+      () => Promise.reject(new Error('aborted')),
+    ]) {
+      let release = () => {}
+      const gate = new Promise<void>((resolve) => (release = resolve))
+      fetchMock.mockImplementation((url) => gate.then(() => late(url)))
+      const opened = windowOf(server, '2026-11')
+      const { result, unmount } = renderHook(() => useLedgerHistory(opened, '2026-08'))
+      unmount()
+      await act(async () => {
+        release()
+        await new Promise((resolve) => setTimeout(resolve, 5))
+      })
+      expect(result.current.data).toBe(opened)
+      expect(result.current.failed).toBe(false)
+    }
+  })
+})
+
 describe('useMonthsHistory', () => {
   it('stays a few months behind the oldest month shown', async () => {
     const opened = windowOf(server, '2026-12')

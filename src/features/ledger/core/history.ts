@@ -108,8 +108,9 @@ export function withBlock(data: LedgerData, block: LedgerBlock): LedgerData | nu
   const fits =
     older.size === history.balances.length &&
     history.balances.every(
+      // An account the older read does not know adds up to NaN, never to `cents`.
       ({ accountId, cents }) =>
-        older.has(accountId) && (older.get(accountId) ?? 0) + (moved.get(accountId) ?? 0) === cents,
+        (older.get(accountId) ?? Number.NaN) + (moved.get(accountId) ?? 0) === cents,
     )
   if (!fits) return null
   return {
@@ -123,6 +124,10 @@ export function withBlock(data: LedgerData, block: LedgerBlock): LedgerData | nu
   }
 }
 
+/** The earlier, and the later, of two months. */
+export const earlier = (a: Month, b: Month): Month => (a < b ? a : b)
+const later = (a: Month, b: Month): Month => (a > b ? a : b)
+
 /** Longest block asked for at once, and the shortest (no request per month walked). */
 export const BLOCK_MONTHS = { min: 3, max: 12 } as const
 
@@ -131,8 +136,9 @@ export function nextBlockFrom(data: Pick<LedgerData, 'history'>, target: Month):
   const { history } = data
   if (history === undefined || loadedFrom(data, target)) return null
   const { since, first } = history
-  const wanted = [target, addMonths(since, -BLOCK_MONTHS.min)].sort()[0] ?? target
-  return [wanted, addMonths(since, -BLOCK_MONTHS.max), first ?? target].sort().at(-1) ?? target
+  if (first === null) return null
+  const wanted = earlier(target, addMonths(since, -BLOCK_MONTHS.min))
+  return later(later(wanted, addMonths(since, -BLOCK_MONTHS.max)), first)
 }
 
 /**

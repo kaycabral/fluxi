@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event'
 import type * as NextNavigation from 'next/navigation'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LedgerShell } from '../ledger-shell'
-import { IDS, sampleData, sampleDataWithBenefit, sampleRefs } from '../test-fixtures'
+import { IDS, sampleData, sampleDataWithBenefit, sampleRefs, windowOf } from '../test-fixtures'
 import { DashboardView, deltaTrend } from './dashboard-view'
 import { initialTab } from './upcoming-bills'
 
@@ -540,5 +540,15 @@ describe('DashboardView · filters', () => {
     )
     expect(screen.getByText('Não deu para carregar as contas')).toBeInTheDocument()
     expect(screen.queryByText('Nada atrasado.')).not.toBeInTheDocument()
+  })
+
+  it('says so when the older months cannot be read', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(null, { status: 503 }))),
+    )
+    renderDashboard(windowOf(sampleData(), '2026-12'))
+    expect(await screen.findByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument()
+    vi.unstubAllGlobals()
   })
 })

@@ -1,4 +1,4 @@
-import { makeEntry } from '@/features/ledger/core/fixtures'
+import { makeEntry, makeOverride } from '@/features/ledger/core/fixtures'
 import {
   accountsBefore,
   calendarTarget,
@@ -42,6 +42,25 @@ describe('the ledger in windows', () => {
     // An account the balances do not know keeps its own opening.
     const unknown = { ...data, history: { ...data.history, balances: [] } }
     expect(accountsBefore(unknown)).toEqual(all.accounts)
+  })
+
+  it('keeps an entry with an override whole, however old', () => {
+    const all = whole()
+    const data = { ...all, overrides: [makeOverride({ entryId: 'old', month: '2024-11' })] }
+    expect(windowOf(data, '2026-11').entries.map((e) => e.id)).toContain('old')
+  })
+
+  it('refuses a block that does not know an account', () => {
+    const block = blockOf(whole(), '2025-03', '2026-11')
+    const [first, ...rest] = block.history.balances
+    if (first === undefined) throw new Error('no balances')
+    const balances = [{ ...first, accountId: 'other' }, ...rest]
+    expect(
+      withBlock(windowOf(whole(), '2026-11'), {
+        ...block,
+        history: { ...block.history, balances },
+      }),
+    ).toBeNull()
   })
 
   it('knows which months are complete', () => {

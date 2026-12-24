@@ -2,9 +2,10 @@ import type { ActionResult } from '@/features/ledger/core/action-result'
 import type { BudgetVersion } from '@/features/ledger/core/types'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type * as NextNavigation from 'next/navigation'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BudgetView } from './budget-view'
-import { sampleData } from './test-fixtures'
+import { sampleData, windowOf } from './test-fixtures'
 
 const actions = {
   createBudgetGroupAction: vi.fn<(input: unknown) => Promise<ActionResult>>(),
@@ -22,6 +23,10 @@ vi.mock('@/features/ledger/adapters/actions/budget', () => ({
   deleteBudgetVersionAction: (i: unknown) => actions.deleteBudgetVersionAction(i),
 }))
 const toast = { success: vi.fn<(m: string) => void>(), error: vi.fn<(m: string) => void>() }
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof NextNavigation>()),
+  useRouter: () => ({ refresh: vi.fn() }),
+}))
 vi.mock('sonner', () => ({
   toast: { success: (m: string) => toast.success(m), error: (m: string) => toast.error(m) },
 }))
@@ -511,5 +516,20 @@ describe('BudgetView · semáforo', () => {
     expect(
       screen.getByLabelText(/^Essencial em mai\/26: .*Sem meta: mês antes da primeira versão/),
     ).toBeInTheDocument()
+  })
+
+  it('never shows a month still being read as one without spending', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(null, { status: 503 }))),
+    )
+    render(
+      <BudgetView data={windowOf(sampleData(), '2026-12')} versions={[OLD, NEW]} today="2026-12" />,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }))
+    expect(screen.queryByLabelText(/^Essencial em nov\/26/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText(/^Essencial em dez\/26/)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument()
+    vi.unstubAllGlobals()
   })
 })

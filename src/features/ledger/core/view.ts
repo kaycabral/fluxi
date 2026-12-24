@@ -1,4 +1,5 @@
 import type { EditTarget } from './entry-form'
+import { accountsBefore, type LedgerHistory } from './history'
 import { addMonths, diffMonths, monthRange, type Month } from './month'
 import type { Landing } from './occurrence'
 import { paymentFor, type OccurrencePayment } from './payments'
@@ -6,7 +7,8 @@ import { firstLandingMonth, projectMonths, type FeedRule, type MonthResult } fro
 import type { Account, Bank, BudgetGroup, Category, Entry, EntryOverride, EntryPart } from './types'
 
 /**
- * What the server hands the client views: the user's ledger over a window.
+ * What the server hands the client views: the user's ledger from
+ * `history.since` on (all of it without a `history`).
  * The views run the pure projection in the browser (it is cheap), so month
  * selection, filters and expansion need no round trip.
  */
@@ -22,7 +24,12 @@ export type LedgerData = {
   payments: OccurrencePayment[]
   /** Bank-fed accounts and today: planned past occurrences on them do not count. */
   feed: FeedRule
+  /** What came before the loaded months; omitted = the whole ledger is here. */
+  history?: LedgerHistory
 }
+
+/** The ledger's own rows, without the reference data around them. */
+export type LedgerRows = Pick<LedgerData, 'entries' | 'parts' | 'overrides' | 'payments'>
 
 /** Reference data the entry sheet needs on every page. */
 export type LedgerRefs = {
@@ -41,6 +48,7 @@ export type LedgerRefs = {
  * Project `[from, to]`. Balances accumulate from each account's opening
  * balance over every entry, so the projection starts at the first month an
  * entry lands in when that is earlier and drops the months before `from`.
+ * Months before `history.since` are incomplete (see `loadedFrom`).
  */
 export function projectWindow(data: LedgerData, from: Month, to: Month): MonthResult[] {
   return projectSpan(data, from, to).filter((m) => m.month >= from)
@@ -57,7 +65,7 @@ export function projectSpan(data: LedgerData, from: Month, to: Month): MonthResu
     entries: data.entries,
     parts: data.parts,
     overrides: data.overrides,
-    accounts: data.accounts,
+    accounts: accountsBefore(data),
     months: monthRange(start, to),
     feed: data.feed,
   })
@@ -86,14 +94,15 @@ export type Timeline = { span: (from: Month, to: Month) => MonthResult[] }
  */
 export function createTimeline(data: LedgerData): Timeline {
   const first = firstLandingMonth(data.entries)
+  const accounts = accountsBefore(data)
   const projected: MonthResult[] = []
 
-  const project = (months: Month[], accounts: Account[]) =>
+  const project = (months: Month[], opening: Account[]) =>
     projectMonths({
       entries: data.entries,
       parts: data.parts,
       overrides: data.overrides,
-      accounts,
+      accounts: opening,
       months,
       feed: data.feed,
     })
@@ -101,8 +110,8 @@ export function createTimeline(data: LedgerData): Timeline {
   /** The accounts as the last projected month leaves them. */
   const carried = (): Account[] => {
     const closing = projected.at(-1)?.closingBalances
-    if (closing === undefined) return data.accounts
-    return data.accounts.map((account) => ({
+    if (closing === undefined) return accounts
+    return accounts.map((account) => ({
       ...account,
       openingBalanceCents: closing[account.id] ?? account.openingBalanceCents,
     }))
@@ -111,12 +120,11 @@ export function createTimeline(data: LedgerData): Timeline {
   return {
     span(from, to) {
       // Nothing lands before the first entry: those months only carry the opening balances.
-      if (first === null || to < first) return project(monthRange(from, to), data.accounts)
+      if (first === null || to < first) return project(monthRange(from, to), accounts)
       const last = projected.at(-1)?.month
       const next = last === undefined ? first : addMonths(last, 1)
       if (next <= to) projected.push(...project(monthRange(next, to), carried()))
-      const before =
-        from < first ? project(monthRange(from, addMonths(first, -1)), data.accounts) : []
+      const before = from < first ? project(monthRange(from, addMonths(first, -1)), accounts) : []
       return [...before, ...projected.filter((m) => m.month <= to)]
     },
   }

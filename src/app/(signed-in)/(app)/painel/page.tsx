@@ -2,9 +2,10 @@ import { Unavailable } from '@/app/(signed-in)/_components/unavailable'
 import { requirePainelScope, todayIso } from '@/app/(signed-in)/_lib/session'
 import {
   loadBankHealth,
+  loadBills,
   loadBudgetVersions,
   loadConnectedBanks,
-  loadLedgerData,
+  loadLedgerSince,
 } from '@/features/ledger/adapters/views'
 import { DashboardView } from '@/features/ledger/ui/dashboard/dashboard-view'
 import { viewerTimeZone } from '@/lib/viewer-day'
@@ -14,19 +15,18 @@ import { connection } from 'next/server'
 
 export const metadata: Metadata = { title: 'Painel — Fluxi' }
 
-/** Every month the database can hold: the traffic light walks any month without a round trip. */
-const ALL_TIME = { from: '1900-01', to: '9999-12' }
-
 /**
- * `/painel`: the dashboard. Old calendar links (`/painel?modo=…`) go on to
+ * `/painel`: the dashboard, over the ledger from this month on (older months
+ * follow behind the screen). The bills are a read of their own. Old calendar links (`/painel?modo=…`) go on to
  * `/calendario` by a `next.config` redirect.
  */
 export default async function DashboardPage() {
   await connection()
   const scope = await requirePainelScope()
   const [today, timeZone] = await Promise.all([todayIso(), viewerTimeZone()])
-  const [data, versions, connected, health] = await Promise.all([
-    loadLedgerData(scope, ALL_TIME, today),
+  const [data, bills, versions, connected, health] = await Promise.all([
+    loadLedgerSince(scope, today.slice(0, 7), today),
+    loadBills(scope, today),
     loadBudgetVersions(scope),
     loadConnectedBanks(scope),
     loadBankHealth(scope, { now: new Date(), timeZone }),
@@ -36,7 +36,9 @@ export default async function DashboardPage() {
     <Main>
       {data.ok && versions.ok ? (
         <DashboardView
+          key={scope.spaceId}
           data={data.data}
+          bills={bills.ok ? bills.data : null}
           versions={versions.data}
           today={today}
           // Optional extra: the dashboard still renders without it.

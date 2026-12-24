@@ -1,10 +1,13 @@
 import 'server-only'
 
 import { healthByBank, type Clock, type ConnectionHealth } from '@/features/bank-feed/core/health'
+import type { LedgerBlock } from '@/features/ledger/core/history'
 import type { Month } from '@/features/ledger/core/month'
+import { payablesWindow } from '@/features/ledger/core/payments'
 import type { BudgetVersion } from '@/features/ledger/core/types'
-import type { LedgerData, LedgerRefs } from '@/features/ledger/core/view'
+import type { LedgerData, LedgerRefs, LedgerRows } from '@/features/ledger/core/view'
 import { readBackend, type BackendRead } from '@cbrl/next/server'
+import { loadLedgerBlock, loadLedgerWindow, loadOpenBills } from './ledger-window.repo'
 import {
   EPOCH,
   listAccounts,
@@ -64,6 +67,59 @@ export function loadLedgerData(
     },
     { label: 'ledger' },
   )
+}
+
+/**
+ * The ledger a screen opens with: everything from `since` on and the balance
+ * the older transactions add up to (`LedgerData.history`); the client asks for
+ * older blocks as it needs them (`loadOlderBlock`). Never starts after the
+ * current month: what is folded is always the past.
+ */
+export function loadLedgerSince(
+  scope: Scope,
+  since: Month,
+  today: string,
+): Promise<BackendRead<LedgerData>> {
+  const month = today.slice(0, 7)
+  return readBackend(
+    async () => {
+      const [banks, accounts, categories, budgetGroups, window] = await Promise.all([
+        listBanks(scope),
+        listAccounts(scope),
+        listCategories(scope),
+        listBudgetGroups(scope),
+        loadLedgerWindow(scope, since < month ? since : month),
+      ])
+      const { connectedAccountIds, ...ledger } = window
+      return {
+        banks,
+        accounts,
+        categories,
+        budgetGroups,
+        ...ledger,
+        feed: { connectedAccountIds, today },
+      }
+    },
+    { label: 'ledger window' },
+  )
+}
+
+/** The plain transactions of `[from, before)` and the balances before them. */
+export function loadOlderBlock(
+  scope: Scope,
+  from: Month,
+  before: Month,
+): Promise<BackendRead<LedgerBlock>> {
+  return readBackend(() => loadLedgerBlock(scope, from, before), { label: 'ledger block' })
+}
+
+/**
+ * What "Contas" on the dashboard needs, asked on its own: which bills are
+ * overdue never depends on the months the screen loaded.
+ */
+export function loadBills(scope: Scope, today: string): Promise<BackendRead<LedgerRows>> {
+  const { from, to } = payablesWindow(today.slice(0, 7))
+  return readBackend(() => loadOpenBills(scope, from, to), { label: 'open bills' })
 }
 
 /** Institutions connected in the space with no linked account ("Saldo hoje" shows them at R$ 0,00). */

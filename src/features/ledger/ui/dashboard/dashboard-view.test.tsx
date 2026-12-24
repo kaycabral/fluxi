@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event'
 import type * as NextNavigation from 'next/navigation'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LedgerShell } from '../ledger-shell'
-import { IDS, sampleData, sampleDataWithBenefit, sampleRefs } from '../test-fixtures'
+import { IDS, sampleData, sampleDataWithBenefit, sampleRefs, windowOf } from '../test-fixtures'
 import { DashboardView, deltaTrend } from './dashboard-view'
 import { initialTab } from './upcoming-bills'
 
@@ -63,7 +63,7 @@ const PLAN: BudgetVersion = {
 function renderDashboard(data = sampleData(), versions: BudgetVersion[] = [PLAN]) {
   return render(
     <LedgerShell refs={sampleRefs()}>
-      <DashboardView data={data} versions={versions} today="2026-12-15" />
+      <DashboardView data={data} bills={data} versions={versions} today="2026-12-15" />
     </LedgerShell>,
   )
 }
@@ -250,6 +250,7 @@ describe('DashboardView', () => {
       <LedgerShell refs={sampleRefs()}>
         <DashboardView
           data={sampleData()}
+          bills={sampleData()}
           versions={[PLAN]}
           today="2026-12-15"
           connectedBanks={['Nubank Empresas']}
@@ -281,6 +282,7 @@ describe('DashboardView', () => {
       <LedgerShell refs={sampleRefs()}>
         <DashboardView
           data={sampleData()}
+          bills={sampleData()}
           versions={[PLAN]}
           today="2026-12-15"
           connectedBanks={['Nubank Empresas']}
@@ -311,6 +313,7 @@ describe('DashboardView', () => {
       <LedgerShell refs={sampleRefs()}>
         <DashboardView
           data={sampleData()}
+          bills={sampleData()}
           versions={[PLAN]}
           today="2026-12-15"
           connectedBanks={['Nubank Empresas']}
@@ -329,6 +332,7 @@ describe('DashboardView', () => {
       <LedgerShell refs={sampleRefs()}>
         <DashboardView
           data={sampleData()}
+          bills={sampleData()}
           versions={[PLAN]}
           today="2026-12-15"
           connectedBanks={['Nubank Empresas']}
@@ -506,6 +510,7 @@ describe('DashboardView · filters', () => {
       <LedgerShell refs={sampleRefs()}>
         <DashboardView
           data={sampleDataWithBenefit()}
+          bills={sampleDataWithBenefit()}
           versions={[PLAN]}
           today="2026-12-15"
           connectedBanks={['Itaú']}
@@ -513,5 +518,37 @@ describe('DashboardView · filters', () => {
       </LedgerShell>,
     )
     expect(screen.getByLabelText(/^Saldo por banco/)).not.toHaveAccessibleName(/Itaú/)
+  })
+
+  it('lists the bills from their own rows, and never says none when they are unknown', () => {
+    const { unmount } = render(
+      <LedgerShell refs={sampleRefs()}>
+        <DashboardView
+          data={sampleData({ entries: [] })}
+          bills={sampleData()}
+          versions={[PLAN]}
+          today="2026-12-15"
+        />
+      </LedgerShell>,
+    )
+    expect(screen.getByRole('tab', { name: /^Atrasadas/ })).not.toHaveTextContent(/0$/)
+    unmount()
+    render(
+      <LedgerShell refs={sampleRefs()}>
+        <DashboardView data={sampleData()} bills={null} versions={[PLAN]} today="2026-12-15" />
+      </LedgerShell>,
+    )
+    expect(screen.getByText('Não deu para carregar as contas')).toBeInTheDocument()
+    expect(screen.queryByText('Nada atrasado.')).not.toBeInTheDocument()
+  })
+
+  it('says so when the older months cannot be read', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(null, { status: 503 }))),
+    )
+    renderDashboard(windowOf(sampleData(), '2026-12'))
+    expect(await screen.findByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument()
+    vi.unstubAllGlobals()
   })
 })

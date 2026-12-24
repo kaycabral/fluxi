@@ -1,6 +1,8 @@
 import { DEFAULT_BUDGET_GROUPS } from '@/features/ledger/core/defaults'
 import { makeEntry, salarySplit } from '@/features/ledger/core/fixtures'
-import type { BudgetGroup } from '@/features/ledger/core/types'
+import type { LedgerBlock, LedgerHistory } from '@/features/ledger/core/history'
+import type { Month } from '@/features/ledger/core/month'
+import type { BudgetGroup, Entry } from '@/features/ledger/core/types'
 import type { LedgerData, LedgerRefs } from '@/features/ledger/core/view'
 
 /** The 6 default budget groups, as the database seeds them. */
@@ -221,5 +223,49 @@ export function sampleRefs(overrides: Partial<LedgerRefs> = {}): LedgerRefs {
     tags: ['casa', 'viagem'],
     today: '2026-12-15',
     ...overrides,
+  }
+}
+
+const isPlain = (data: LedgerData, { id, recurrence }: Entry) =>
+  recurrence === 'none' &&
+  !data.parts.some((p) => p.entryId === id) &&
+  !data.overrides.some((o) => o.entryId === id)
+
+/** `data` as `ledger_window` sends it from `since` on (no bank feed). */
+export function windowOf(data: LedgerData, since: Month): LedgerData & { history: LedgerHistory } {
+  const folded = data.entries.filter((e) => isPlain(data, e) && e.startMonth < since)
+  const effect = (e: Entry, id: string) =>
+    (e.accountId === id ? e.amountCents : 0) - (e.toAccountId === id ? e.amountCents : 0)
+  const days = (id: string) =>
+    folded
+      .filter((e) => e.accountId === id || e.toAccountId === id)
+      .map((e) => `${e.startMonth}-${String(e.day).padStart(2, '0')}`)
+      .sort()
+  return {
+    ...data,
+    entries: data.entries.filter((e) => !folded.includes(e)),
+    payments: data.payments.filter((p) => !folded.some((e) => e.id === p.entryId)),
+    history: {
+      since,
+      first: data.entries.map((e) => e.startMonth).sort()[0] ?? null,
+      balances: data.accounts.map((a) => ({
+        accountId: a.id,
+        cents: folded.reduce((sum, e) => sum + effect(e, a.id), a.openingBalanceCents),
+        firstDay: days(a.id)[0] ?? null,
+      })),
+    },
+  }
+}
+
+/** The older block `[from, before)` of `data`, as `/api/ledger/older` sends it. */
+export function blockOf(data: LedgerData, from: Month, before: Month): LedgerBlock {
+  const entries = data.entries.filter(
+    (e) => isPlain(data, e) && e.startMonth >= from && e.startMonth < before,
+  )
+  return {
+    before,
+    entries,
+    payments: data.payments.filter((p) => entries.some((e) => e.id === p.entryId)),
+    history: windowOf(data, from).history,
   }
 }

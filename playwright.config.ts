@@ -21,16 +21,21 @@ Object.assign(process.env, supabaseEnv, { SUPABASE_SECRET_KEY: local.secretKey }
 // other. Auth is opt-in per test (`test.use({ authAsUser: true })`).
 // CI serves the production build; the env below is set before `next build`, so
 // the NEXT_PUBLIC_* values are inlined for the local stack.
-export default defineConfig(
-  defineE2EConfig({
-    port: E2E_PORT,
-    devCommand: `pnpm exec next dev -p ${E2E_PORT}`,
-    testDir: './src',
-    testMatch: '**/_e2e/**/*.spec.ts',
-    webServerEnv: {
-      ...supabaseEnv,
-      ENABLE_TEST_AUTH: 'true',
-      NEXT_PUBLIC_SITE_URL: BASE_URL,
-    },
-  }),
-)
+const config = defineE2EConfig({
+  port: E2E_PORT,
+  devCommand: `pnpm exec next dev -p ${E2E_PORT}`,
+  testDir: './src',
+  testMatch: '**/_e2e/**/*.spec.ts',
+  webServerEnv: {
+    ...supabaseEnv,
+    ENABLE_TEST_AUTH: 'true',
+    NEXT_PUBLIC_SITE_URL: BASE_URL,
+  },
+})
+
+// The specs count days as the app does without a device time zone (São Paulo).
+// On a UTC runner the browser would already be on the next day from 21h on.
+export default defineConfig({
+  ...config,
+  use: { ...config.use, timezoneId: 'America/Sao_Paulo' },
+})

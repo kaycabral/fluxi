@@ -22,7 +22,7 @@ import { useCalendar } from './calendar/context'
 import { chipCapacity } from './calendar/month-grid'
 import { LEDGER_FRESH_MS } from './calendar/use-fresh-ledger'
 import { LedgerShell } from './ledger-shell'
-import { IDS, sampleData, sampleRefs } from './test-fixtures'
+import { blockOf, IDS, sampleData, sampleRefs, windowOf } from './test-fixtures'
 
 const push = vi.fn<(href: string, options?: unknown) => void>()
 const refresh = vi.fn<() => void>()
@@ -851,5 +851,51 @@ describe('CalendarView · views and preferences', () => {
   it('says so when the schedule has nothing', () => {
     renderCalendar({ view: 'schedule', data: sampleData({ entries: [] }) })
     expect(screen.getByText('Nenhuma transação neste período.')).toBeInTheDocument()
+  })
+})
+
+describe('CalendarView · older months', () => {
+  const whole = sampleData()
+  const fetchMock = vi.fn<(url: string) => Promise<Response>>()
+  beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock)
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('reads them behind the screen: moving there shows them at once', async () => {
+    fetchMock.mockImplementation((url) => {
+      const params = new URL(url, 'http://x').searchParams
+      return Promise.resolve(
+        Response.json(blockOf(whole, params.get('from') ?? '', params.get('before') ?? '')),
+      )
+    })
+    renderCalendar({ data: windowOf(whole, '2026-11') })
+    expect(screen.queryByText('Carregando valores…')).not.toBeInTheDocument()
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    await userEvent.click(screen.getByRole('link', { name: 'Anterior' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Anterior' }))
+    expect(title()).toHaveTextContent('Outubro de 2026')
+    expect(await screen.findAllByText('Luz')).not.toHaveLength(0)
+    expect(screen.queryByText('Carregando valores…')).not.toBeInTheDocument()
+  })
+
+  it('draws the days and says the values are coming, or that they did not', async () => {
+    let answer: (response: Response) => void = () => undefined
+    fetchMock.mockImplementation(() => new Promise((resolve) => (answer = resolve)))
+    renderCalendar({ data: windowOf(whole, '2026-12'), date: '2026-10-10' })
+    expect(screen.getByText('Carregando valores…')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: /, 10 de outubro/ })).toBeInTheDocument()
+    expect(screen.queryByText('Luz')).not.toBeInTheDocument()
+    act(() => answer(new Response(null, { status: 503 })))
+    await userEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }))
+    act(() => answer(Response.json(blockOf(whole, '2026-09', '2026-12'))))
+    expect(await screen.findAllByText('Luz')).not.toHaveLength(0)
+  })
+
+  it('does not call a schedule empty while it is loading', () => {
+    fetchMock.mockImplementation(() => new Promise(() => undefined))
+    const data = windowOf(sampleData({ entries: whole.entries.slice(1, 3) }), '2026-12')
+    renderCalendar({ view: 'schedule', data, date: '2025-01-01' })
+    expect(screen.queryByText('Nenhuma transação neste período.')).not.toBeInTheDocument()
   })
 })

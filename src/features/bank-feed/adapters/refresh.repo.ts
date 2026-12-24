@@ -4,7 +4,7 @@ import { refusalOf } from '@/db'
 import { viewerDb } from '@/lib/db'
 
 /**
- * "Buscar novidades dos bancos": the runs live in the database
+ * "Sincronizar bancos": the runs live in the database
  * (`start_bank_refresh`, `bank_refresh_result`); the app only asks, as the
  * session user.
  */

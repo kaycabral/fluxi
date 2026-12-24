@@ -9,7 +9,6 @@ import {
   NEVER_CHECKED,
   oldestUpdate,
   updatedLabel,
-  updateLines,
   worstHealth,
   type ConnectionStatus,
 } from './health'
@@ -42,6 +41,7 @@ describe('connectionHealth', () => {
       inProgress: false,
       next: 'Próxima atualização: amanhã às 06:00',
       updatedAt: '2026-11-26T09:02:00.000Z',
+      checkedAt: '2026-11-26T09:30:00.000Z',
     })
   })
 
@@ -173,19 +173,6 @@ describe('connectionStatusOf', () => {
       institutionHealth: 'ONLINE',
       checkedAt: '2026-11-26T09:30:00.000Z',
     })
-  })
-})
-
-describe('updateLines', () => {
-  it("tells each bank's last and next update in the viewer's time zone", () => {
-    const connections = [
-      { institution: 'Itaú', status: healthy },
-      { institution: null, status: { ...healthy, nextSyncAt: null } },
-    ]
-    expect(updateLines(connections, { now: NOW, timeZone: 'America/Manaus' })).toEqual([
-      'Itaú: Atualizada hoje às 05:02. Próxima atualização: amanhã às 05:00',
-      'Banco: Atualizada hoje às 05:02',
-    ])
   })
 })
 

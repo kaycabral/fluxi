@@ -272,10 +272,16 @@ describe('DashboardView', () => {
     )
   })
 
-  it('says when the connected banks were last updated, beside the avatars', () => {
+  it('says when the connected banks were last synced, even with nothing new from them', () => {
     const at = (checkedAt: string | null) =>
       connectionHealth(
-        { ...NEVER_CHECKED, itemStatus: 'UPDATED', lastUpdatedAt: checkedAt, checkedAt },
+        {
+          ...NEVER_CHECKED,
+          itemStatus: 'UPDATED',
+          // The bank's own data stays from the day before.
+          lastUpdatedAt: '2026-12-14T09:00:00.000Z',
+          checkedAt,
+        },
         { now: new Date('2026-12-15T12:00:00.000Z'), timeZone: 'America/Sao_Paulo' },
       )
     const view = (health: Record<string, ReturnType<typeof at>>) => (
@@ -295,16 +301,19 @@ describe('DashboardView', () => {
       view({ [connectionBankKey('Nubank Empresas')]: at('2026-12-15T09:00:00.000Z') }),
     )
     const summary = screen.getByRole('region', { name: 'Resumo' })
-    expect(within(summary).getByText('Atualizado hoje, 06:00')).toBeInTheDocument()
+    expect(within(summary).getByText('Sincronizado hoje, 06:00')).toHaveAttribute(
+      'title',
+      expect.stringContaining('ontem, 06:00'),
+    )
     rerender(view({ [connectionBankKey('Nubank Empresas')]: at('2026-12-10T09:00:00.000Z') }))
-    expect(within(summary).getByText('Atualizado 10/12 às 06:00')).toBeInTheDocument()
+    expect(within(summary).getByText('Sincronizado 10/12 às 06:00')).toBeInTheDocument()
     rerender(view({ [connectionBankKey('Nubank Empresas')]: at(null) }))
-    expect(within(summary).getByText('Aguardando a 1ª atualização')).toBeInTheDocument()
+    expect(within(summary).getByText('Aguardando a 1ª sincronização')).toBeInTheDocument()
     rerender(view({}))
-    expect(within(summary).queryByText(/^Atualizado|^Aguardando/)).toBeNull()
+    expect(within(summary).queryByText(/^Sincronizado|^Aguardando/)).toBeNull()
   })
 
-  it('offers to look for news beside the last update of the connected banks', () => {
+  it('offers to sync beside the last sync of the connected banks', () => {
     const health = connectionHealth(
       { ...NEVER_CHECKED, itemStatus: 'UPDATED', checkedAt: '2026-12-15T09:00:00.000Z' },
       { now: new Date('2026-12-15T12:00:00.000Z'), timeZone: 'America/Sao_Paulo' },
@@ -322,9 +331,9 @@ describe('DashboardView', () => {
       </LedgerShell>
     )
     const { rerender } = render(view({ [connectionBankKey('Nubank Empresas')]: health }))
-    expect(screen.getByRole('button', { name: 'Buscar novidades dos bancos' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Sincronizar bancos' })).toBeEnabled()
     rerender(view({}))
-    expect(screen.queryByRole('button', { name: 'Buscar novidades dos bancos' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Sincronizar bancos' })).toBeNull()
   })
 
   it('shows a bank connected in the space with no linked account at R$ 0,00', async () => {

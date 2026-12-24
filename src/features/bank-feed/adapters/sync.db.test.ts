@@ -440,6 +440,24 @@ describe('pluggy-sync handler (Data API)', () => {
     expect(await runOf(bad)).toEqual({ ok: false, created: 0 })
   })
 
+  it('moves the last sync time forward even when the bank sent nothing new', async () => {
+    await insertItems({ userId: ANA, itemId: 'item-ok', spaceId: anaSpace, spaceSource: 'manual' })
+    const checked = async () => {
+      const [row] = await sql<{ at: string }>`
+        select checked_at::text as at from bank_feed_items
+        where user_id = ${ANA} and item_id = 'item-ok'`
+      return row?.at ?? ''
+    }
+    await call(authed).response
+    const first = await checked()
+    const run = await openRun()
+    await call({ ...authed, body: JSON.stringify({ run_id: run }) }).response
+    expect(await runOf(run)).toEqual({ ok: true, created: 0 })
+    const second = await checked()
+    expect(first).not.toBe('')
+    expect(second > first).toBe(true)
+  })
+
   it('answers 500 without details when the sync fails', async () => {
     const log = vi.fn<(line: string) => void>()
     const res = await handleSyncRequest(new Request('http://fn', authed), env, {

@@ -10,6 +10,7 @@ const OK: ConnectionHealth = {
   inProgress: false,
   next: 'Próxima atualização: amanhã às 06:00',
   updatedAt: '2026-11-26T09:30:00.000Z',
+  checkedAt: '2026-11-26T09:30:00.000Z',
 }
 
 describe('ConnectionHealthDot', () => {
@@ -33,6 +34,7 @@ describe('ConnectionHealthDot', () => {
           inProgress: true,
           next: null,
           updatedAt: null,
+          checkedAt: null,
         }}
       />,
     )

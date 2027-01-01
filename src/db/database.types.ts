@@ -949,6 +949,9 @@ isOneToOne: false
 "delete_unused_account":
 { Args: { "p_account_id": string,"p_space_id": string }; Returns: undefined
                            },
+"disconnect_agent":
+{ Args: { "p_client": string }; Returns: undefined
+                           },
 "ensure_own_personal_space":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -1009,6 +1012,11 @@ isOneToOne: false
 "operator_signup_origins":
 { Args: Record<PropertyKey, never>; Returns: {
               "campaign": string,"channel": string,"medium": string,"person": string,"source": string
+            }[]
+                           },
+"own_agents":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "access": string,"client_id": string,"expires_at": string,"last_used_at": string,"name": string
             }[]
                            },
 "own_pluggy_access":

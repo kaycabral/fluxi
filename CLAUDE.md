@@ -28,7 +28,7 @@ Rotas em português, cada tela na raiz (`/painel`, `/transacoes`, `/orcamento`�
 6. **Tipagem sem escape hatches.** Sem `any`, `as any`, `as unknown as X`, `@ts-ignore`.
 7. **Primitivos UI vêm do `@cbrl/design`** (shadcn sobre Radix). Não copiar componente pro app; variante que falta vai pro `@cbrl/design` no toolkit. Exceção: `src/components/ui/form.tsx` (binding do `react-hook-form`, não é primitivo visual).
 8. **Sem merge sem evidência de execução real** (spec E2E, log de `pnpm test` cobrindo o caminho, ou smoke manual descrito no PR).
-9. **Produção se opera pelos MCPs `fluxi` (dados do dono) e `fluxi-admin` (sistema).** Pergunta, bug ou tarefa sobre dados e sistema em produção começa pelas ferramentas deles, nunca por SQL, CLI ou painel do Supabase. Faltou ferramenta: dizer e propor criá-la no servidor (`src/features/agents`), não contornar. MCP fora do ar: dizer, não trocar de caminho. Código e schema seguem por PR e CI.
+9. **Produção se opera pelos MCPs `fluxi` (dados de quem conecta) e `fluxi-admin` (sistema).** Pergunta, bug ou tarefa sobre dados e sistema em produção começa pelas ferramentas deles, nunca por SQL, CLI ou painel do Supabase. Faltou ferramenta: dizer e propor criá-la no servidor (`src/features/agents`), não contornar. MCP fora do ar: dizer, não trocar de caminho. Código e schema seguem por PR e CI.
 
 ## Gates
 

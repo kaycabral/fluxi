@@ -5,8 +5,8 @@ import { expect, test } from '@e2e/fixtures'
 const { apiUrl } = readLocalSupabase()
 
 /**
- * Agents are only for who runs Fluxi, whom the `mcp` function knows. What they
- * do once in is proven in `server.db.test.ts`; here, that no one else gets in.
+ * Anyone connects an agent to their own money. What it does once in, and that
+ * the system stays closed, is proven in `server.db.test.ts`.
  */
 test.describe('connecting an agent', () => {
   test('asks for the login first, and comes back', async ({ page }) => {
@@ -19,13 +19,13 @@ test.describe('connecting an agent', () => {
   test.describe('signed in', () => {
     test.use({ authAsUser: true })
 
-    test('offers nothing to who does not run Fluxi', async ({ page }) => {
+    test('asks anyone what the agent may do, starting from the least', async ({ page }) => {
       const { authorizationId } = await askForAccess(apiUrl, 'Agente de teste')
       await page.goto(`/oauth/consent?authorization_id=${authorizationId}`)
-      await expect(page.getByRole('heading', { name: /não encontrada/i })).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Conectar' })).toBeHidden()
-      await page.goto('/painel#configuracoes')
-      await expect(page.getByText('Agentes de IA')).toBeHidden()
+      await expect(page.getByRole('heading', { name: 'Conectar “Agente de teste”?' })).toBeVisible()
+      await expect(page.getByRole('radio', { name: /^Só consultar/ })).toBeChecked()
+      await page.goto('/painel#configuracoes/agentes')
+      await expect(page.getByRole('link', { name: 'Conectar' })).toBeVisible()
     })
   })
 })

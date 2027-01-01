@@ -1,11 +1,11 @@
 import 'server-only'
 
-import { isSafeReturn, type AgentAccess } from '@/features/agents/core/access'
+import { isAgentAccess, isSafeReturn, type AgentAccess } from '@/features/agents/core/access'
 import type { OwnerAsk } from '@/features/agents/core/schemas'
 import { viewerDb } from '@/lib/db'
 import { FunctionsHttpError } from '@supabase/supabase-js'
 
-/** The OAuth requests of agents, for who runs Fluxi to answer. */
+/** The agents of a person: the OAuth requests to answer, and those already in. */
 
 /** 404 = not theirs to answer; 403 = not without the second factor. */
 async function askServer(userId: string, body: OwnerAsk): Promise<200 | 403 | 404> {
@@ -29,6 +29,30 @@ export const allowAgent = (
   userId: string,
   { clientId, name, access }: { clientId: string; name: string; access: AgentAccess },
 ) => askServer(userId, { ask: 'allow', clientId, name, access })
+
+export type ConnectedAgent = {
+  clientId: string
+  name: string
+  access: AgentAccess
+  expiresAt: string
+  lastUsedAt: string | null
+}
+
+/** The agents `userId` let in, while they still are. */
+export async function listAgents(userId: string): Promise<ConnectedAgent[]> {
+  const { data } = await (await viewerDb(userId)).rpc('own_agents').throwOnError()
+  return data.flatMap(({ client_id, name, access, expires_at, last_used_at }) =>
+    isAgentAccess(access)
+      ? [{ clientId: client_id, name, access, expiresAt: expires_at, lastUsedAt: last_used_at }]
+      : [],
+  )
+}
+
+/** Stops at once, token included; coming back asks the person again. */
+export async function disconnectAgent(userId: string, clientId: string): Promise<void> {
+  const db = await viewerDb(userId)
+  await db.rpc('disconnect_agent', { p_client: clientId }).throwOnError()
+}
 
 /** Someone asking to be let in; `redirectUrl` = they already were. */
 export type AuthorizationRequest =

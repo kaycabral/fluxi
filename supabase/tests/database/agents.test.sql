@@ -1,7 +1,7 @@
 -- Agents (*_agents): an agent's token only works inside a call of the MCP
 -- server, and only as far as the person allowed.
 BEGIN;
-SELECT plan(30);
+SELECT plan(33);
 
 INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
   ('a9000000-0000-4000-8000-000000000001', 'ana-agents@test.local', '{}'),
@@ -30,6 +30,11 @@ SELECT is(
    WHERE has_function_privilege('service_role', f, 'EXECUTE')
      AND NOT has_function_privilege('anon', f, 'EXECUTE') AND NOT has_function_privilege('authenticated', f, 'EXECUTE')),
   9, 'only the server allows agents, opens calls and sees the operation');
+SELECT is(
+  (SELECT count(*)::int FROM unnest(ARRAY['public.own_agents()', 'public.disconnect_agent(text)']) f
+   WHERE has_function_privilege('authenticated', f, 'EXECUTE')
+     AND NOT has_function_privilege('anon', f, 'EXECUTE') AND NOT has_function_privilege('service_role', f, 'EXECUTE')),
+  2, 'each person sees and disconnects their own agents');
 SELECT is(
   (SELECT count(*)::int FROM unnest(ARRAY['anon', 'authenticated', 'service_role']) r,
     unnest(ARRAY['private.agent_grants', 'private.agent_calls', 'private.automatic_choices']) t WHERE has_table_privilege(r, t, 'SELECT')),
@@ -63,6 +68,8 @@ SELECT throws_ok($$SELECT pg_temp.start('ad000000-0000-4000-8000-000000000001', 
 
 SELECT pg_temp.as_session('reader');
 SELECT throws_ok('SELECT public.guard_agent_request()', '42501', NULL, 'a token alone reaches nothing');
+SELECT throws_ok('SELECT * FROM public.own_agents()', '42501', 'not for an agent', 'an agent does not see the others');
+SELECT throws_ok($$SELECT public.disconnect_agent('writer')$$, '42501', 'not for an agent', 'nor disconnects them');
 
 CREATE TEMP TABLE calls AS SELECT pg_temp.start('reader', 'read') AS r, pg_temp.start('writer', 'write') AS w,
   pg_temp.start('ad000000-0000-4000-8000-000000000001', 'operate') AS o;

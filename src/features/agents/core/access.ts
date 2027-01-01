@@ -1,6 +1,6 @@
 /**
- * What the owner lets an agent do. `operate` is apart from the other two: it
- * runs the system and reaches no one's money, while they never run it.
+ * What a person lets an agent do. `operate` is apart from the other two: it
+ * runs the system, only for who runs Fluxi, and reaches no one's money.
  */
 export const AGENT_ACCESS = ['read', 'write', 'operate'] as const
 export type AgentAccess = (typeof AGENT_ACCESS)[number]

@@ -73,13 +73,21 @@ afterAll(async () => {
 })
 
 /** The whole way in: registration, consent, code, token. */
-async function connect(user: TestUser, access: AgentAccess | null): Promise<Agent> {
+async function connect(
+  user: TestUser,
+  access: AgentAccess | null,
+  ownerId = user.id,
+): Promise<Agent> {
   const made = access === 'operate' ? await makeAdminClient() : undefined
   const asking = await askForAccess(BASE, 'Test agent', made)
   const { clientId, authorizationId } = asking
   await user.db.auth.oauth.getAuthorizationDetails(authorizationId)
   if (access !== null) {
-    const allowed = await consent(user, { ask: 'allow', clientId, name: 'Test agent', access })
+    const allowed = await consent(
+      user,
+      { ask: 'allow', clientId, name: 'Test agent', access },
+      ownerId,
+    )
     expect(allowed.status).toBe(200)
   }
   const { data } = await user.db.auth.oauth.approveAuthorization(authorizationId, {
@@ -88,7 +96,7 @@ async function connect(user: TestUser, access: AgentAccess | null): Promise<Agen
   return {
     path: access === 'operate' ? ADMIN : '/mcp',
     clientId,
-    ownerId: user.id,
+    ownerId,
     token: await asking.token(data?.redirect_url ?? ''),
   }
 }
@@ -238,7 +246,8 @@ beforeAll(async () => {
   ;[ana, bia] = await Promise.all([withAccount('agents-ana'), withAccount('agents-bia')])
   reader = await connect(ana, 'read')
   writer = await connect(ana, 'write')
-  stranger = await connect(bia, 'read')
+  // Ana runs Fluxi; Bia is anyone else.
+  stranger = await connect(bia, 'write', ana.id)
   const operate = { ask: 'allow', clientId: 'any', name: 'A', access: 'operate' }
   expect((await consent(ana, operate)).status).toBe(403)
   await confirmWithCode(ana)
@@ -362,11 +371,18 @@ describe('the door', () => {
     expect(await toolNames(reader)).not.toContain('system_health')
   })
 
-  it('is only for who runs Fluxi', async () => {
-    expect((await send(stranger.token, 'tools/list', {}, { ownerId: ana.id })).status).toBe(403)
+  it('opens the system only to who runs Fluxi', async () => {
+    const system = { ownerId: ana.id, path: ADMIN }
+    expect((await send(stranger.token, 'tools/list', {}, system)).status).toBe(403)
     expect((await consent(bia, { ask: 'owner' }, ana.id)).status).toBe(404)
+    await confirmWithCode(bia)
+    const operate = { ask: 'allow', clientId: admin.clientId, name: 'A', access: 'operate' }
+    expect((await consent(bia, operate, ana.id)).status).toBe(404)
+    // Nor does the agent of who runs it serve anyone else.
+    expect((await send(admin.token, 'tools/list', {}, { ...system, ownerId: bia.id })).status).toBe(
+      403,
+    )
     const allow = { ask: 'allow', clientId: reader.clientId, name: 'A', access: 'write' }
-    expect((await consent(bia, allow, ana.id)).status).toBe(404)
     expect((await consent(ana, { ask: 'owner' })).status).toBe(200)
     expect((await consent(ana, { ask: 'other' })).status).toBe(400)
     // Nor does an agent raise its own access.
@@ -388,6 +404,24 @@ describe('the door', () => {
     // As the runbook does, in the panel.
     expect((await adminDb().auth.admin.oauth.deleteClient(gone.clientId)).error).toBeNull()
     expect((await send(gone.token, 'tools/list', {})).status).toBe(401)
+  })
+
+  it('is listed and disconnected by its own person only', async () => {
+    const agent = await connect(bia, 'read', ana.id)
+    const status = () => send(agent.token, 'tools/list', {}, agent).then((r) => r.status)
+    const names = async ({ db }: TestUser) =>
+      (await db.rpc('own_agents').throwOnError()).data.map((a) => a.client_id)
+    expect(await names(bia)).toEqual([stranger.clientId, agent.clientId])
+    expect(await names(ana)).not.toContain(agent.clientId)
+
+    await ana.db.rpc('disconnect_agent', { p_client: agent.clientId }).throwOnError()
+    expect(await status()).toBe(200)
+    await bia.db.rpc('disconnect_agent', { p_client: agent.clientId }).throwOnError()
+    expect(await status()).toBe(401)
+    expect((await adminDb().auth.getUser(agent.token)).error).not.toBeNull()
+    expect(await names(bia)).toEqual([stranger.clientId])
+    const { data } = await bia.db.auth.oauth.listGrants()
+    expect(data?.map((grant) => grant.client.id)).not.toContain(agent.clientId)
   })
 
   it('runs out, and then asks the person again', async () => {
@@ -412,6 +446,19 @@ describe('what it answers', () => {
     expect(await call(stranger, 'list_transactions', { text: 'mercado' })).toMatchObject({
       found: 0,
     })
+  })
+
+  it('changes nothing of anyone else', async () => {
+    const { created } = made.parse(
+      await call(writer, 'create_transaction', { ...expense, description: 'Só da Ana' }),
+    )
+    const target = { id: created, occurrence: '2026-12', apply_to: 'all' }
+    await expect(call(stranger, 'update_transaction', { ...target, amount: 1 })).rejects.toThrow()
+    await expect(
+      call(stranger, 'delete_transaction', { ...target, confirm: true }),
+    ).rejects.toThrow()
+    const { undo } = await call(writer, 'delete_transaction', { ...target, confirm: true })
+    expect(undo).toBeTypeOf('string')
   })
 
   it('says what to choose from instead of guessing', async () => {

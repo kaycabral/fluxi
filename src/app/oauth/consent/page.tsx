@@ -1,6 +1,7 @@
 import { BrandMark } from '@/components/brand-mark'
 import { FluxiBrand } from '@/components/fluxi-brand'
 import { isOwner, readAuthorization } from '@/features/agents/adapters/agents.repo'
+import { ADMIN_CLIENT } from '@/features/agents/core/access'
 import { authorizationIdSchema } from '@/features/agents/core/schemas'
 import { AllowedBefore, ConsentForm } from '@/features/agents/ui/consent-form'
 import { getServerUser } from '@/lib/auth/server'
@@ -34,7 +35,8 @@ function NotAsked() {
 
 /**
  * Where Supabase Auth sends whoever connects an agent (`authorization_url_path`).
- * Agents are only for who runs Fluxi: to anyone else this page does not exist.
+ * The client of the system is only for who runs Fluxi: to anyone else its
+ * request does not exist. The function and the database refuse it too.
  */
 export async function Consent({ searchParams }: { searchParams: SearchParams }) {
   await connection()
@@ -46,7 +48,11 @@ export async function Consent({ searchParams }: { searchParams: SearchParams }) 
     redirect(`/login?next=${encodeURIComponent(here)}`)
   }
   const read = await readBackend(
-    async () => ((await isOwner(user.id)) ? readAuthorization(user.id, asked.data) : 'stranger'),
+    async () => {
+      const asking = await readAuthorization(user.id, asked.data)
+      const ofTheSystem = asking !== null && 'name' in asking && asking.name === ADMIN_CLIENT
+      return ofTheSystem && !(await isOwner(user.id)) ? 'stranger' : asking
+    },
     { label: 'agent authorization' },
   )
   const request = read.ok ? read.data : null

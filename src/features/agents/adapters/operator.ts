@@ -69,14 +69,19 @@ const people = tool({
   name: 'people_connections',
   title: 'Conexões das pessoas',
   description:
-    'Administração: cada pessoa (e-mail mascarado), a chave da Pluggy dela e o estado de cada banco conectado. Sem valores nem transações.',
+    'Administração: cada pessoa (e-mail mascarado), de onde veio ao criar a conta (canal, fonte e link; nulo = anterior a 01/2027 ou não registrado), a chave da Pluggy dela e o estado de cada banco conectado. Sem valores nem transações.',
   access: 'operate',
   input: z.strictObject({
     only_problems: z.boolean().default(false).describe('Só as conexões que não estão bem.'),
     time_zone: timeZoneInput,
   }),
   async run(context, { only_problems: onlyProblems, time_zone: timeZone }) {
-    const { data } = await context.operator.admin.rpc('operator_people').throwOnError()
+    const { admin } = context.operator
+    const [{ data }, origins] = await Promise.all([
+      admin.rpc('operator_people').throwOnError(),
+      admin.rpc('operator_signup_origins').throwOnError(),
+    ])
+    const originOf = new Map(origins.data.map(({ person, ...origin }) => [person, origin]))
     const clock = { now: context.now, timeZone }
     const byPerson = Map.groupBy(data, (row) => row.person)
     return {
@@ -85,6 +90,7 @@ const people = tool({
         person,
         email: rows[0]?.email,
         since: rows[0]?.created_at,
+        came_from: originOf.get(person) ?? null,
         own_pluggy_key: rows[0]?.pluggy_access ?? 'none',
         connections: rows
           // Someone with no bank still has a row, with nothing of a connection in it.

@@ -1,3 +1,4 @@
+import { markNewAccount } from '@/features/account/adapters/new-account'
 import { logger } from '@cbrl/log'
 import { authCallbackRoute } from '@cbrl/supabase/routes'
 
@@ -9,5 +10,6 @@ import { authCallbackRoute } from '@cbrl/supabase/routes'
 export const GET = authCallbackRoute({
   defaultNext: '/painel',
   failurePath: '/login?error=auth',
+  onSession: (user) => markNewAccount(user.created_at),
   onError: (error) => logger.warn('auth code exchange failed', { err: error }),
 })

@@ -1,6 +1,8 @@
 import { AppSidebar } from '@/app/(signed-in)/_components/app-sidebar'
 import { PainelSkeleton } from '@/app/(signed-in)/_components/painel-skeleton'
 import { SIDEBAR_COOKIE, sidebarOpenFrom } from '@/app/(signed-in)/_components/sidebar-state'
+import { isNewAccount } from '@/features/account/adapters/new-account'
+import { SignupOrigin } from '@/features/account/ui/signup-origin'
 import { getServerScope } from '@/features/spaces/adapters/scope'
 import type { MenuAccount } from '@/features/spaces/ui/space-account-menu'
 import { getServerUser } from '@/lib/auth/server'
@@ -42,9 +44,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 export async function SidebarShell({ children }: { children: React.ReactNode }) {
   await connection()
   const defaultOpen = sidebarOpenFrom((await cookies()).get(SIDEBAR_COOKIE)?.value)
-  const [scope, account] = await Promise.all([
+  const [scope, account, newAccount] = await Promise.all([
     readBackend(() => getServerScope(), { label: 'space scope' }),
     loadAccount(),
+    isNewAccount(),
   ])
   const spaces =
     scope.ok && scope.data ? { current: scope.data.space, all: scope.data.spaces } : null
@@ -56,6 +59,7 @@ export async function SidebarShell({ children }: { children: React.ReactNode }) 
       account={account}
     >
       {children}
+      {newAccount ? <SignupOrigin /> : null}
     </AppSidebar>
   )
 }

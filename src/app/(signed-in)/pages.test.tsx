@@ -85,6 +85,11 @@ vi.mock('@/features/spaces/adapters/actions/spaces', () => ({
   assignFeedItemAction: vi.fn(),
 }))
 const getServerUser = vi.fn<() => Promise<{ id: string } | null>>()
+const isNewAccount = vi.fn(() => Promise.resolve(false))
+vi.mock('@/features/account/adapters/new-account', () => ({ isNewAccount: () => isNewAccount() }))
+vi.mock('@/features/account/ui/signup-origin', () => ({
+  SignupOrigin: () => <p>origem do cadastro</p>,
+}))
 vi.mock('@/lib/auth/server', () => ({ getServerUser: () => getServerUser() }))
 type TestProfile = { id: string; displayName: string | null; avatarUrl: string | null }
 const getProfile = vi.fn<() => Promise<TestProfile | null>>()
@@ -396,6 +401,15 @@ describe('painel layouts', () => {
     })
     expect(() => LegacyLayout({ children: null })).toThrow('not found')
     vi.unstubAllEnvs()
+  })
+
+  it('asks where the person came from only when the account is new', async () => {
+    const { unmount } = render(await SidebarShell({ children: null }))
+    expect(screen.queryByText('origem do cadastro')).toBeNull()
+    unmount()
+    isNewAccount.mockResolvedValueOnce(true)
+    render(await SidebarShell({ children: null }))
+    expect(screen.getByText('origem do cadastro')).toBeInTheDocument()
   })
 
   it('the new layout puts the pages in the sidebar shell, as this browser left it', async () => {

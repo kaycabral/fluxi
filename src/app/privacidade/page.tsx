@@ -7,7 +7,8 @@ export const metadata: Metadata = {
 }
 
 const FIRST_PUBLISHED = '24/11/2026'
-const LAST_UPDATED = '30/12/2026'
+const BANK_DATA_ADDED = '30/12/2026'
+const LAST_UPDATED = '01/01/2027'
 const CONTACT_EMAIL = 'privacidade@cbrl.dev'
 const GOOGLE_USER_DATA_POLICY = 'https://developers.google.com/terms/api-services-user-data-policy'
 
@@ -45,6 +46,12 @@ export default function PrivacidadePage() {
           data/hora) mantidas por pouco tempo para segurança e estabilidade do serviço, além de
           métricas de visitas agregadas e anônimas, sem cookies. Base legal: legítimo interesse
           (LGPD Art. 7º, IX).
+        </li>
+        <li>
+          <strong>De onde você veio</strong>: ao criar a conta, guardamos por qual caminho você
+          chegou ao Fluxi (por exemplo, uma busca, uma rede social, um assistente de IA ou o link de
+          uma publicação). Serve para sabermos quais canais funcionam; não guardamos o que você
+          visitou antes nem depois. Base legal: legítimo interesse (LGPD Art. 7º, IX).
         </li>
       </ul>
       <p>
@@ -131,7 +138,10 @@ export default function PrivacidadePage() {
       <h2>Histórico de versões</h2>
       <ul>
         <li>
-          <strong>{LAST_UPDATED}</strong>: inclui os dados bancários recebidos pelo Open Finance.
+          <strong>{LAST_UPDATED}</strong>: inclui por qual caminho a pessoa chegou ao criar a conta.
+        </li>
+        <li>
+          <strong>{BANK_DATA_ADDED}</strong>: inclui os dados bancários recebidos pelo Open Finance.
         </li>
         <li>
           <strong>{FIRST_PUBLISHED}</strong>: versão inicial.

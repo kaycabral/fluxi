@@ -611,7 +611,11 @@ describe('who runs Fluxi', () => {
     expect(health.agents_connected).toContainEqual(
       expect.objectContaining({ agent: 'Test agent', access: 'operate' }),
     )
+    await ana.db
+      .rpc('record_signup_origin', { p_channel: 'ai', p_source: 'chatgpt' })
+      .throwOnError()
     const people = JSON.stringify(await call(admin, 'people_connections'))
+    expect(people).toContain('chatgpt')
     expect(people).toContain(bia.id)
     expect(people).not.toContain('agents-bia')
     expect(people).not.toContain('Corrente')

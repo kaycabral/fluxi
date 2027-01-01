@@ -1,0 +1,119 @@
+# Push to main: migrate the production schema, then build and deploy the app.
+# Vercel's Git integration is off (vercel.json): this workflow is the only path
+# to production, so the app can never go live before the schema it uses.
+#
+# `provenance` checks through the API that main's tree is the exact tree a PR
+# proved with `CI passed` (the ruleset requires it on an up-to-date branch), so
+# the checks don't run twice. When it can't (admin bypass, a PR merged while
+# stale), the full pipeline runs before anything touches production.
+name: Main
+
+on:
+  push:
+    branches: [main]
+  # Merges made with a GITHUB_TOKEN (dependabot-auto-merge.yml) don't fire
+  # `push`; they start this run explicitly. The `production` environment only
+  # accepts main, so a dispatch on any other ref can't deploy.
+  workflow_dispatch:
+
+# Never cancel: a run may be applying production migrations.
+concurrency:
+  group: main
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  provenance:
+    name: Provenance
+    uses: kaycabral/toolkit/.github/workflows/provenance.yml@bbf51e77698631fd010739c2f40a0061d24e6819 # main
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+
+  checks:
+    name: Checks
+    needs: provenance
+    if: needs.provenance.outputs.verified != 'true'
+    uses: ./.github/workflows/checks.yml
+    permissions:
+      contents: read
+
+  # `always()` matters: a skipped ancestor would skip this job silently, so it
+  # fails explicitly whenever the commit is not proven. `supabase db push` runs
+  # on the CLI's temporary login role: no database password in CI.
+  migrate-production:
+    name: migrate-production
+    needs: [provenance, checks]
+    if: always()
+    uses: kaycabral/toolkit/.github/workflows/supabase-migrate.yml@57a4ad92cdbdcbc1d7db3e1799af02cb6df33f4c # main
+    with:
+      project-ref: ${{ vars.SUPABASE_PROJECT_REF }}
+      proven: ${{ needs.provenance.result == 'success' && (needs.provenance.outputs.verified == 'true' || needs.checks.result == 'success') }}
+    # Required for the called job to read its environment's SUPABASE_ACCESS_TOKEN.
+    secrets: inherit # zizmor: ignore[secrets-inherit]
+    permissions:
+      contents: read
+
+  # The agents' server, deployed only after the schema it uses is migrated. The
+  # CLI is the pinned devDependency; `--use-api` bundles server-side (no Docker).
+  # It redeploys only when the push changed one of its inputs
+  # (scripts/edge-function-changed.ts). `always()` + the explicit result check:
+  # `checks` is usually skipped (provenance), and a skipped ancestor would
+  # otherwise skip this job silently.
+  deploy-edge-functions:
+    name: deploy-edge-functions (mcp)
+    needs: migrate-production
+    if: always() && needs.migrate-production.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The diff needs the previous main head (github.event.before).
+          fetch-depth: 0
+      - uses: kaycabral/toolkit/.github/actions/setup@bbf51e77698631fd010739c2f40a0061d24e6819 # main
+      - name: Did mcp change?
+        id: changed
+        env:
+          BASE: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: pnpm exec tsx scripts/edge-function-changed.ts "$BASE" "$HEAD_SHA"
+      # The app's own code in one file (scripts/build-mcp.ts).
+      - name: Build mcp
+        if: steps.changed.outputs.deploy == 'true'
+        run: pnpm mcp:build
+      - name: Deploy mcp
+        if: steps.changed.outputs.deploy == 'true'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        # A needed deploy never passes silently: missing credentials fail the job.
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_PROJECT_REF" ]; then
+            echo "::error::SUPABASE_ACCESS_TOKEN/SUPABASE_PROJECT_REF not set: mcp changed but cannot be deployed (see docs/production.md)"
+            exit 1
+          fi
+          pnpm exec supabase functions deploy mcp --workdir . --remote="$SUPABASE_PROJECT_REF" --use-api --yes
+
+  # Builds on this runner and uploads the prebuilt output (toolkit
+  # vercel-deploy.yml), only after the migrations: the old app keeps serving
+  # until the new one is promoted, which is why migrations are expand → contract.
+  deploy-production:
+    name: deploy-production
+    needs: migrate-production
+    if: always() && needs.migrate-production.result == 'success'
+    uses: kaycabral/toolkit/.github/workflows/vercel-deploy.yml@c905302b418b8f1bac084f49120324ee33429f5f # main
+    with:
+      environment: production
+      project-id: ${{ vars.VERCEL_PROJECT_ID }}
+    # Required for the called job to read its environment's VERCEL_TOKEN.
+    secrets: inherit # zizmor: ignore[secrets-inherit]
+    permissions:
+      contents: read
+      pull-requests: write

@@ -1,0 +1,32 @@
+import { Unavailable } from '@/app/(signed-in)/_components/unavailable'
+import { requirePainelScope, todayIso } from '@/app/(signed-in)/_lib/session'
+import { loadAccountBalances, loadRefs } from '@/features/ledger/adapters/views'
+import { addMonths } from '@/features/ledger/core/month'
+import { AccountsView } from '@/features/ledger/ui/accounts-view'
+import { Main, PageHeader } from '@cbrl/design'
+import type { Metadata } from 'next'
+import { connection } from 'next/server'
+
+export const metadata: Metadata = { title: 'Bancos e contas — Fluxi' }
+
+export default async function AccountsPage() {
+  await connection()
+  const scope = await requirePainelScope()
+  const today = await todayIso()
+  const refs = await loadRefs(scope, today)
+  const first = today.slice(0, 7)
+  const balances = await loadAccountBalances(scope, first, addMonths(first, 12), today)
+
+  return (
+    <Main>
+      {refs.ok && balances.ok ? (
+        <AccountsView banks={refs.data.banks} accounts={refs.data.accounts} {...balances.data} />
+      ) : (
+        <>
+          <PageHeader title="Bancos e contas" />
+          <Unavailable />
+        </>
+      )}
+    </Main>
+  )
+}

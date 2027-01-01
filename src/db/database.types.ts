@@ -1006,8 +1006,16 @@ isOneToOne: false
 "operator_quality":
 { Args: { "p_days": number,"p_grace": number,"p_income_group": string,"p_jargon": (string)[] }; Returns: Json
                            },
+"operator_signup_origins":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "campaign": string,"channel": string,"medium": string,"person": string,"source": string
+            }[]
+                           },
 "own_pluggy_access":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"record_signup_origin":
+{ Args: { "p_campaign"?: string,"p_channel": string,"p_medium"?: string,"p_source": string }; Returns: boolean
                            },
 "remember_party_category":
 { Args: { "p_budget_group"?: string,"p_category_id"?: string,"p_description_key": string,"p_kind": string,"p_party_key": string,"p_space_id": string }; Returns: undefined

@@ -31,8 +31,9 @@ describe('privacy policy', () => {
       'href',
       'mailto:privacidade@cbrl.dev',
     )
-    expect(screen.getAllByText(/30\/12\/2026/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/01\/01\/2027/).length).toBeGreaterThan(0)
     expect(screen.getByText(/Os dados bancários que você autoriza/)).toBeInTheDocument()
+    expect(screen.getByText('De onde você veio')).toBeInTheDocument()
   })
 })
 

@@ -15,6 +15,7 @@ describe('privacy policy', () => {
       'O que coletamos',
       'Dados obtidos do Google',
       'Compartilhamento',
+      'Agentes de IA que você conecta',
       'Segurança',
       'Retenção',
       'Seus direitos (LGPD Art. 18)',

@@ -76,12 +76,33 @@ function RulesSkeleton() {
   )
 }
 
+/** "Agentes de IA" loading: connecting Claude (`AgentsSettings`). */
+function AgentsSkeleton() {
+  return (
+    <SettingsGroup>
+      <SettingsItem
+        label={<VisualText text="Claude" />}
+        description={<TextSkeleton sample="Conectado uma vez, vale no celular e no computador." />}
+      >
+        <ButtonSkeleton variant="outline" size="sm" label="Conectar" />
+      </SettingsItem>
+    </SettingsGroup>
+  )
+}
+
+const SKELETONS = {
+  conexoes: ConnectionsSkeleton,
+  regras: RulesSkeleton,
+  agentes: AgentsSkeleton,
+}
+
 /** A section of the settings that reads its data, loading. */
-export function SettingsSkeleton({ section }: { section: 'conexoes' | 'regras' }) {
+export function SettingsSkeleton({ section }: { section: keyof typeof SKELETONS }) {
+  const Section = SKELETONS[section]
   return (
     <div role="status" aria-label="Carregando">
       <div {...SKELETON_ROOT}>
-        {section === 'regras' ? <RulesSkeleton /> : <ConnectionsSkeleton />}
+        <Section />
       </div>
     </div>
   )

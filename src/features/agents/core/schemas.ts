@@ -35,6 +35,9 @@ export function confirmedJustNow(claims: object, now: Date): boolean {
 /** The id Supabase Auth gives an authorization being asked for. */
 export const authorizationIdSchema = z.string().regex(/^[\w-]{8,200}$/, 'Pedido inválido.')
 
+/** Which agent to disconnect. */
+export const disconnectAgentSchema = z.object({ clientId: clientIdSchema })
+
 /** The answer of the consent page; `access: null` = no. */
 export const authorizationAnswerSchema = z.object({
   authorizationId: authorizationIdSchema,

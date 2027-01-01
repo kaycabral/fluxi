@@ -88,6 +88,17 @@ export default function PrivacidadePage() {
         quando exigido por lei ou ordem judicial.
       </p>
 
+      <h2>Agentes de IA que você conecta</h2>
+      <p>
+        Conectar um agente de IA, como o Claude, é opcional e só acontece se você autorizar. Ele
+        acessa apenas os dados da sua conta, para consultar ou também alterar, como você escolher. O
+        que ele consulta passa a ser tratado pela empresa que oferece o agente, segundo a política
+        dela. Do nosso lado, registramos por 180 dias qual ferramenta foi usada, quando e se
+        funcionou, nunca o conteúdo. A autorização vence em 90 dias, e você pode desconectar quando
+        quiser em Configurações → Agentes de IA; isso impede novas consultas, mas não apaga o que o
+        agente já recebeu. Base legal: execução de contrato (LGPD Art. 7º, V).
+      </p>
+
       <h2>Cookies</h2>
       <p>
         Usamos apenas cookies essenciais de sessão, necessários para manter você conectado. Não
@@ -138,7 +149,8 @@ export default function PrivacidadePage() {
       <h2>Histórico de versões</h2>
       <ul>
         <li>
-          <strong>{LAST_UPDATED}</strong>: inclui por qual caminho a pessoa chegou ao criar a conta.
+          <strong>{LAST_UPDATED}</strong>: inclui por qual caminho a pessoa chegou ao criar a conta
+          e os agentes de IA que ela pode conectar.
         </li>
         <li>
           <strong>{BANK_DATA_ADDED}</strong>: inclui os dados bancários recebidos pelo Open Finance.

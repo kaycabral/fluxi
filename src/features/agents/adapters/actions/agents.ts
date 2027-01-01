@@ -3,11 +3,13 @@
 import {
   allowAgent,
   answerAuthorization,
-  isOwner,
+  disconnectAgent,
+  listAgents,
   readAuthorization,
+  type ConnectedAgent,
 } from '@/features/agents/adapters/agents.repo'
 import { claudeConnectorLink } from '@/features/agents/core/access'
-import { authorizationAnswerSchema } from '@/features/agents/core/schemas'
+import { authorizationAnswerSchema, disconnectAgentSchema } from '@/features/agents/core/schemas'
 import { SESSION_EXPIRED } from '@/features/ledger/core/action-result'
 import { firstIssue } from '@/features/ledger/core/schemas'
 import { getServerUser } from '@/lib/auth/server'
@@ -48,9 +50,30 @@ export async function answerAuthorizationAction(
   }
 }
 
-/** Where to connect Claude; null to anyone who does not run Fluxi, who sees nothing of agents. */
-export async function claudeLinkAction(): Promise<string | null> {
+export type AgentsData = {
+  /** Where to connect Claude. */
+  claudeLink: string
+  agents: ConnectedAgent[]
+}
+
+/** Configurações → Agentes de IA. */
+export async function loadAgentsAction(): Promise<{ ok: true; data: AgentsData } | Failure> {
   const user = await getServerUser()
-  if (!user || !(await isOwner(user.id).catch(() => false))) return null
-  return claudeConnectorLink(requireEnv('NEXT_PUBLIC_SUPABASE_URL'))
+  if (!user) return { ok: false, error: SESSION_EXPIRED }
+  return {
+    ok: true,
+    data: {
+      claudeLink: claudeConnectorLink(requireEnv('NEXT_PUBLIC_SUPABASE_URL')),
+      agents: await listAgents(user.id),
+    },
+  }
+}
+
+export async function disconnectAgentAction(input: unknown): Promise<{ ok: true } | Failure> {
+  const user = await getServerUser()
+  if (!user) return { ok: false, error: SESSION_EXPIRED }
+  const parsed = disconnectAgentSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) }
+  await disconnectAgent(user.id, parsed.data.clientId)
+  return { ok: true }
 }

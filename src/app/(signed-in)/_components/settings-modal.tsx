@@ -2,7 +2,8 @@
 
 import { SettingsSkeleton } from '@/app/(signed-in)/_components/skeletons/settings-skeleton'
 import { deleteAccountAction } from '@/features/account/adapters/actions/account'
-import { ConnectClaude, useClaudeLink } from '@/features/agents/ui/connect-claude'
+import { loadAgentsAction, type AgentsData } from '@/features/agents/adapters/actions/agents'
+import { AgentsSettings } from '@/features/agents/ui/agents-settings'
 import { loadRulesAction } from '@/features/ledger/adapters/actions/categorize'
 import type { CategorizationRule } from '@/features/ledger/core/similar'
 import { RulesSettings } from '@/features/ledger/ui/rules-settings'
@@ -104,7 +105,6 @@ const SECTIONS = [
       'Transações novas do banco com essa descrição e valor na faixa ganham a categoria e o grupo sozinhos. Nunca mudam o que você já classificou.',
   },
   {
-    // Only for who runs Fluxi (`useClaudeLink`): no one else sees agents exist.
     key: 'agentes',
     group: 'fluxi',
     label: 'Agentes de IA',
@@ -114,14 +114,14 @@ const SECTIONS = [
 ] as const
 
 /** Larger screens switch spaces in the account menu, never in the settings (Oilio). */
-const sectionsFor = ({ phone, agents }: { phone: boolean; agents: boolean }) =>
-  SECTIONS.filter((s) => (phone || s.key !== 'espacos') && (agents || s.key !== 'agentes'))
+const sectionsFor = (phone: boolean) => SECTIONS.filter((s) => phone || s.key !== 'espacos')
 
 type SectionKey = (typeof SECTIONS)[number]['key']
 /** Sections drawn from what the client already has (no server load). */
-type LocalKey = Extract<SectionKey, 'aparencia' | 'conta' | 'espaco' | 'espacos' | 'agentes'>
+type LocalKey = Extract<SectionKey, 'aparencia' | 'conta' | 'espaco' | 'espacos'>
 type LoadedKey = Exclude<SectionKey, LocalKey>
-const isLocal = (key: SectionKey): key is LocalKey => key !== 'conexoes' && key !== 'regras'
+const isLocal = (key: SectionKey): key is LocalKey =>
+  key !== 'conexoes' && key !== 'regras' && key !== 'agentes'
 
 /** `contas` had a section of its own: its links open the one it moved into. */
 const OLD_ACCOUNTS = 'contas'
@@ -138,12 +138,20 @@ type Read<T> = { ok: true; data: T } | { ok: false; error: string }
 type Loaded =
   | { key: 'conexoes'; read: Read<ConnectionsData> }
   | { key: 'regras'; read: Read<CategorizationRule[]> }
+  | { key: 'agentes'; read: Read<AgentsData> }
 
 async function loadSection(key: LoadedKey): Promise<Loaded> {
   if (key === 'regras') {
     const read = await loadRulesAction().catch(() => ({
       ok: false as const,
       error: 'Não foi possível carregar as regras.',
+    }))
+    return { key, read }
+  }
+  if (key === 'agentes') {
+    const read = await loadAgentsAction().catch(() => ({
+      ok: false as const,
+      error: 'Não foi possível carregar os agentes.',
     }))
     return { key, read }
   }
@@ -172,6 +180,9 @@ function SectionBody({ loaded, reload: read, connectBank }: SectionProps<Loaded>
   if (!loaded.read.ok) return <Failed error={loaded.read.error} reload={reload} />
   if (loaded.key === 'regras') {
     return <RulesSettings rules={loaded.read.data} onChanged={reload} />
+  }
+  if (loaded.key === 'agentes') {
+    return <AgentsSettings data={loaded.read.data} onChanged={reload} />
   }
   return <ConnectionsSection data={loaded.read.data} reload={reload} connectBank={connectBank} />
 }
@@ -237,14 +248,11 @@ function LocalSection({
   section,
   account,
   space,
-  claudeLink,
 }: {
   section: Exclude<LocalKey, 'espacos'>
   account: SettingsAccount
   space: Space | null
-  claudeLink: string | null
 }) {
-  if (section === 'agentes') return claudeLink && <ConnectClaude link={claudeLink} />
   if (section === 'aparencia') return <AppearanceSection />
   if (section === 'espaco') {
     // Keyed by id only: the refresh after a save must not remount the form
@@ -279,7 +287,6 @@ export function SettingsModal({
     switchesHere ? SECTION_KEYS : DESKTOP_KEYS,
   )
   const key = section === OLD_ACCOUNTS ? 'conexoes' : section
-  const claudeLink = useClaudeLink(key !== null)
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const requestId = useRef(0)
 
@@ -316,7 +323,7 @@ export function SettingsModal({
         open
         // The dialog is only rendered open, so any change of it is a close.
         onOpenChange={close}
-        sections={sectionsFor({ phone: switchesHere, agents: claudeLink !== null })}
+        sections={sectionsFor(switchesHere)}
         value={key}
         onValueChange={open}
         appearance="aparencia"
@@ -348,7 +355,7 @@ export function SettingsModal({
           />
         )}
         {key !== 'espacos' && isLocal(key) && (
-          <LocalSection section={key} account={account} space={space} claudeLink={claudeLink} />
+          <LocalSection section={key} account={account} space={space} />
         )}
         {!isLocal(key) && (
           <LoadedSection

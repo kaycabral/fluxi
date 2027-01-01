@@ -1,3 +1,4 @@
+import type { AgentsData } from '@/features/agents/adapters/actions/agents'
 import { NEVER_CHECKED } from '@/features/bank-feed/core/health'
 import type { ActionResult } from '@/features/ledger/core/action-result'
 import type { CategorizationRule } from '@/features/ledger/core/similar'
@@ -10,12 +11,13 @@ import { SettingsModal, settingsHash } from './settings-modal'
 type Loaded = { ok: true; data: ConnectionsData } | { ok: false; error: string }
 const loadConnectionsAction = vi.fn<() => Promise<Loaded>>()
 const assignFeedItemAction = vi.fn<(input: unknown) => Promise<ActionResult>>()
+type AgentsLoaded = { ok: true; data: AgentsData } | { ok: false; error: string }
 type RulesLoaded = { ok: true; data: CategorizationRule[] } | { ok: false; error: string }
 const loadRulesAction = vi.fn<() => Promise<RulesLoaded>>()
 vi.mock('@/features/spaces/adapters/actions/connect-bank', () => ({}))
-let claudeLink: string | null = null
+const loadAgentsAction = vi.fn<() => Promise<AgentsLoaded>>()
 vi.mock('@/features/agents/adapters/actions/agents', () => ({
-  claudeLinkAction: () => Promise.resolve(claudeLink),
+  loadAgentsAction: () => loadAgentsAction(),
 }))
 vi.mock('@/features/ledger/adapters/actions/categorize', () => ({
   loadRulesAction: () => loadRulesAction(),
@@ -89,7 +91,6 @@ function openAt(hash: string) {
 
 afterEach(() => {
   vi.resetAllMocks()
-  claudeLink = null
   window.history.replaceState(null, '', '/painel')
 })
 
@@ -107,18 +108,21 @@ describe('SettingsModal', () => {
     expect(within(nav).queryByRole('button', { name: /Trocar/ })).not.toBeInTheDocument()
   })
 
-  it('offers agents only to who runs Fluxi', async () => {
-    claudeLink = 'https://claude.ai/connect'
+  it('offers agents to everyone', async () => {
+    const claudeLink = 'https://claude.ai/connect'
+    loadAgentsAction.mockResolvedValue({ ok: true, data: { claudeLink, agents: [] } })
     openAt(settingsHash('aparencia'))
     await userEvent.click(await screen.findByRole('button', { name: 'Agentes de IA' }))
-    expect(screen.getByRole('link', { name: 'Conectar' })).toHaveAttribute('href', claudeLink)
+    expect(await screen.findByRole('link', { name: 'Conectar' })).toHaveAttribute(
+      'href',
+      claudeLink,
+    )
   })
 
-  it('shows no one else that agents exist', async () => {
-    openAt(settingsHash('aparencia'))
-    await screen.findByRole('navigation', { name: 'Seções de configuração' })
-    await act(async () => Promise.resolve())
-    expect(screen.queryByRole('button', { name: 'Agentes de IA' })).not.toBeInTheDocument()
+  it('says when the agents could not be read', async () => {
+    loadAgentsAction.mockRejectedValue(new Error('down'))
+    openAt(settingsHash('agentes'))
+    expect(await screen.findByText('Não foi possível carregar os agentes.')).toBeInTheDocument()
   })
 
   it('opens on #configuracoes/conexoes with the sections nav and the connections', async () => {

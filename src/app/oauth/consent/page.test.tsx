@@ -40,19 +40,25 @@ beforeEach(() => {
   readAuthorization.mockResolvedValue(null)
 })
 
-it('does not exist for anyone who does not run Fluxi', async () => {
+const ASKING = {
+  clientId: 'c',
+  name: 'Claude',
+  returnsTo: 'https://claude.ai/callback',
+  email: 'ana@example.com',
+}
+
+it('opens the system only to who runs Fluxi', async () => {
+  readAuthorization.mockResolvedValue({ ...ASKING, name: 'Fluxi Admin' })
   isOwner.mockResolvedValue(false)
   await expect(open('request-1')).rejects.toThrow('not found')
-  expect(readAuthorization).not.toHaveBeenCalled()
+  isOwner.mockResolvedValue(true)
+  render(await open('request-1'))
+  expect(screen.getByText('consent for Fluxi Admin')).toBeVisible()
 })
 
-it('asks the person', async () => {
-  readAuthorization.mockResolvedValue({
-    clientId: 'c',
-    name: 'Claude',
-    returnsTo: 'https://claude.ai/callback',
-    email: 'ana@example.com',
-  })
+it('asks anyone about their own money', async () => {
+  isOwner.mockResolvedValue(false)
+  readAuthorization.mockResolvedValue(ASKING)
   render(await open('request-1'))
   expect(screen.getByText('consent for Claude')).toBeVisible()
 })

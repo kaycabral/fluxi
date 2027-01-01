@@ -108,7 +108,7 @@ jobs:
     name: deploy-production
     needs: migrate-production
     if: always() && needs.migrate-production.result == 'success'
-    uses: kaycabral/toolkit/.github/workflows/vercel-deploy.yml@c905302b418b8f1bac084f49120324ee33429f5f # main
+    uses: kaycabral/toolkit/.github/workflows/vercel-deploy.yml@b6634d7e1a4b009398f41cbd68182d7c39fe518f # main
     with:
       environment: production
       project-id: ${{ vars.VERCEL_PROJECT_ID }}
